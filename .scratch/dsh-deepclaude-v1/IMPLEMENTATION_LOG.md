@@ -33,3 +33,4 @@ Tracker: [issues/](issues/). Spec: [../deepseek-workbench/spec.md](../deepseek-w
 | 26 Settings density, accent, radius, and optional font | done | 2026-11-02 | Appearance controls apply through --dsc-*; 53 tests; bundle 109,414 bytes |
 | 27 Settings zh/en, persistence, live apply, integration auto-detect | done | 2026-11-02 | Live `<html lang>` copy switch, read-only integration chips, reload persistence; 56 tests; bundle 114,262 bytes |
 | 28 Compatibility matrix, unknown-build fallback, duplicate-UI checks | done | 2026-11-02 | Host-faithful matrix smoke, fallback matrix, web gate, duplicate-UI guard; 62 tests; bundle 114,395 bytes |
+| 29 Performance, bundle, forbidden-registration, and visual gates | done with exceptions | 2026-11-02 | 114,436-byte bundle; 4.5 ms model open / 6.4 ms Effort; observer+forbidden+ARIA tests; Chromium fixture screenshot; fixed sidebar-observer loop; real-host visual run deferred |

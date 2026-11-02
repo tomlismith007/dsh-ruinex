@@ -23,6 +23,11 @@ const ALLOWED_IMPORTS = {
 
 const TOKEN_SOURCE = 'src/client/theme/tokens.ts'
 const COLOR_LITERAL = /#[0-9a-f]{3,8}\b/i
+const OBSERVER_MODULES = new Set([
+  'src/client/compat/host-services.ts',
+  'src/client/compat/host-build.ts',
+  'src/client/core/locale.ts',
+])
 
 function normalize(path) {
   return path.split(sep).join('/')
@@ -62,6 +67,9 @@ for (const file of await list(sourceRoot)) {
   }
   if (path !== TOKEN_SOURCE && COLOR_LITERAL.test(source)) {
     problems.push(`${path}: use --dsc-* tokens instead of literal colors`)
+  }
+  if (source.includes('MutationObserver') && !OBSERVER_MODULES.has(path)) {
+    problems.push(`${path}: MutationObserver must live in a scoped compat/core module`)
   }
   for (const specifier of imports(source)) {
     if (!specifier.startsWith('.')) continue

@@ -289,6 +289,40 @@ test('optional integrations are detected automatically with no manual toggles', 
   act(() => dispose?.())
 })
 
+test('density control supports arrow keys and every control has an accessible name', async () => {
+  const document = createDocument()
+  const harness = createHarness()
+  const settings = createSettingsPort()
+
+  await act(async () => {
+    activateTheme(harness.ctx, {
+      document,
+      features: [settingsFeature],
+      host: { settings: settings.port, settingsSurface: createSurface(document) },
+      logger: harness.logger,
+    })
+  })
+
+  const group = document.querySelector<HTMLElement>('[role="radiogroup"]')
+  assert.ok(group)
+  await act(async () => {
+    Simulate.keyDown(group, { key: 'ArrowRight' })
+  })
+  assert.equal(settings.snapshot().density, 'compact')
+  assert.equal(document.body.getAttribute('data-dsc-density'), 'compact')
+
+  const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-dsc-settings] button'))
+  assert.ok(buttons.length > 0)
+  for (const button of buttons) {
+    assert.ok((button.getAttribute('aria-label') ?? button.textContent ?? '').trim().length > 0)
+    assert.ok(['switch', 'radio'].includes(button.getAttribute('role') ?? ''))
+  }
+  for (const input of document.querySelectorAll<HTMLInputElement>('[data-dsc-settings] input')) {
+    assert.ok((input.getAttribute('aria-label') ?? '').trim().length > 0)
+  }
+  harness.dispose()
+})
+
 test('accent, radius, and font controls write and apply through tokens', async () => {
   const document = createDocument()
   const harness = createHarness()

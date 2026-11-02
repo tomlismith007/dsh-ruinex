@@ -154,7 +154,7 @@ export const sidebarGroupsFeature: ThemeFeature = {
           headings.set(group.id, heading)
           list.append(heading)
         }
-        heading.textContent = group.label
+        if (heading.textContent !== group.label) heading.textContent = group.label
         heading.setAttribute('aria-expanded', String(!collapsed.has(group.id)))
         heading.style.setProperty('--dsc-group-order', String(index * stride - 1))
       }

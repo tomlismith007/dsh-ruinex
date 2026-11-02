@@ -96,6 +96,14 @@ test('status groups annotate host rows without moving them and sync pin/status c
     [...list.querySelectorAll('[data-dsc-group-heading]')].map(node => node.textContent),
     ['Pinned', 'Needs input', 'Working', 'Idle'],
   )
+  const heading = list.querySelector<HTMLButtonElement>('[data-dsc-group-heading]')
+  assert.ok(heading)
+  const textNode = heading.firstChild
+  surface.notify()
+  surface.notify()
+  assert.equal(list.querySelector('[data-dsc-group-heading]'), heading)
+  assert.equal(heading.firstChild, textNode, 'unchanged labels must not rewrite text nodes')
+
   assert.equal(rows[0]?.getAttribute('data-dsc-group'), 'pinned')
   assert.equal(rows[1]?.getAttribute('data-dsc-group'), 'working')
   assert.equal(rows[2]?.getAttribute('data-dsc-group'), 'ended')
