@@ -10,6 +10,7 @@ import type {
 import type {
   ConversationHeaderPort, ConversationHeaderSurfacePort, HeaderSnapshot,
 } from '../contracts/conversation-header.ts'
+import type { ConversationProcessSurfacePort } from '../contracts/conversation-process.ts'
 
 const SETTINGS_ENTRY = 'ui-skin-deepclaude'
 
@@ -418,6 +419,35 @@ function createConversationHeaderSurface(document: Document): ConversationHeader
   }
 }
 
+
+function createConversationProcessSurface(document: Document): ConversationProcessSurfacePort {
+  const root = document.querySelector<HTMLElement>('[data-slot="main.conversation"]') ?? document.body
+  const view = document.defaultView
+  const listeners = new Set<() => void>()
+  let observer: MutationObserver | null = null
+  return {
+    groups() {
+      return [...root.querySelectorAll<HTMLElement>('[data-turn-process], [data-step-process]')]
+    },
+    subscribe(listener) {
+      listeners.add(listener)
+      if (listeners.size === 1 && view !== null) {
+        observer = new view.MutationObserver(() => {
+          for (const item of listeners) item()
+        })
+        observer.observe(root, { childList: true, subtree: true })
+      }
+      return () => {
+        listeners.delete(listener)
+        if (listeners.size === 0) {
+          observer?.disconnect()
+          observer = null
+        }
+      }
+    },
+  }
+}
+
 function createSearchSurface(document: Document): SearchSurfacePort {
   return {
     mountEntry(open) {
@@ -464,6 +494,7 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
     sidebarPanelsSurface?: SidebarPanelsSurfacePort
     conversationHeader?: ConversationHeaderPort
     conversationHeaderSurface?: ConversationHeaderSurfacePort
+    conversationProcess?: ConversationProcessSurfacePort
   } = {}
 
   try {
@@ -493,6 +524,7 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
     services.conversationHeader = createConversationHeaderPort(document)
     services.conversationHeaderSurface = createConversationHeaderSurface(document)
   }
+  services.conversationProcess = createConversationProcessSurface(document)
 
   try {
     const panels = createSidebarPanelsPort(context, document)

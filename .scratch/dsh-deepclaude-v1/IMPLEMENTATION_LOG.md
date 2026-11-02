@@ -16,3 +16,4 @@ Tracker: [issues/](issues/). Spec: [../deepseek-workbench/spec.md](../deepseek-w
 | 09 Sidebar empty groups, workspace grouping, active/archived | done | 2026-11-02 | Workspace mode, empty sections, workspaceId mapping; 24 tests; bundle 40,494 bytes |
 | 10 Sidebar edit-panels dialog and generic panel list | done | 2026-11-02 | Host panel registry, hidden persistence, glyph/list dialog; 26 tests; bundle 51,964 bytes |
 | 11 Conversation header utilities and title actions | done | 2026-11-02 | Header utility + build status popover, native actions preserved; 28 tests; bundle 58,829 bytes |
+| 12 Conversation process fold and summary chrome | done | 2026-11-02 | Step-count summary, host folding preserved; 30 tests; bundle 62,047 bytes |
