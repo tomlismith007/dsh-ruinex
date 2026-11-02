@@ -169,6 +169,8 @@ function createSidebarGroupsPort(
       && cache.workspaces === workspaceList
       && cache.statuses === statusMap) return cache.value
     const pinned = new Set(workspaceList.pinnedSessionIds ?? [])
+    const owner = new Map<string, string>()
+    for (const item of workspaceList.items) for (const id of item.sessionIds) owner.set(id, item.workspaceId)
     const groups = []
     for (const id of sessionList.ids) {
       const row = sessionList.byId[id]
@@ -177,7 +179,10 @@ function createSidebarGroupsPort(
       const group: SessionGroup = status?.pendingInteraction !== undefined
         ? 'input'
         : (status?.running ?? row.running) === true ? 'working' : 'ended'
-      groups.push({ id, status: group, pinned: pinned.has(id) })
+      const workspaceId = owner.get(id)
+      groups.push(workspaceId === undefined
+        ? { id, status: group, pinned: pinned.has(id) }
+        : { id, status: group, pinned: pinned.has(id), workspaceId })
     }
     const value: SidebarGroupsSnapshot = {
       sessions: groups,

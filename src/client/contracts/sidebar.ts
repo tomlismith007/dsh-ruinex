@@ -6,11 +6,22 @@ export interface SidebarGroupSession {
   readonly id: string
   readonly status: SessionGroup
   readonly pinned: boolean
+  readonly workspaceId?: string
+}
+
+export interface SidebarWorkspace {
+  readonly id: string
+  readonly title: string
 }
 
 export interface SidebarGroupsSnapshot {
   readonly sessions: readonly SidebarGroupSession[]
   readonly currentId: string | null
+  /** `status` is the default; `workspace` groups by the host's project list. */
+  readonly mode?: 'status' | 'workspace'
+  readonly workspaces?: readonly SidebarWorkspace[]
+  /** Show empty status/workspace sections; the pinned section stays conditional. */
+  readonly showEmpty?: boolean
 }
 
 /** Host session/pin/status catalogs; the theme only reads and annotates rows. */

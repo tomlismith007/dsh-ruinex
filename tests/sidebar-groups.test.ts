@@ -136,3 +136,45 @@ test('status groups annotate host rows without moving them and sync pin/status c
     assert.equal(row.style.getPropertyValue('--dsc-group-order'), '')
   }
 })
+
+test('workspace mode groups host rows by project and can show empty project sections', () => {
+  const document = createDocument()
+  const harness = createHarness()
+  const state = createPort({
+    sessions: [
+      { id: 's1', status: 'ended', pinned: false, workspaceId: 'w1' },
+      { id: 's2', status: 'working', pinned: false, workspaceId: 'w2' },
+      { id: 's3', status: 'ended', pinned: false, workspaceId: 'w1' },
+      { id: 's4', status: 'ended', pinned: false, workspaceId: 'w3' },
+      { id: 's5', status: 'input', pinned: false, workspaceId: 'w2' },
+    ],
+    currentId: 's2',
+    mode: 'workspace',
+    workspaces: [
+      { id: 'w1', title: 'Alpha' },
+      { id: 'w2', title: 'Beta' },
+      { id: 'w3', title: 'Gamma' },
+    ],
+    showEmpty: true,
+  })
+  const surface = createSurface(document)
+  const list = document.querySelector<HTMLElement>('#list')
+  assert.ok(list)
+  const rows = [...list.querySelectorAll<HTMLElement>('[data-row-key]')]
+
+  const dispose = activateTheme(harness.ctx, {
+    document,
+    features: [sidebarGroupsFeature],
+    host: { sidebarGroups: state.port, sidebarGroupsSurface: surface.surface },
+    logger: harness.logger,
+  })
+
+  assert.deepEqual(
+    [...list.querySelectorAll('[data-dsc-group-heading]')].map(node => node.textContent),
+    ['Alpha', 'Beta', 'Gamma', 'Other'],
+  )
+  assert.equal(rows[0]?.getAttribute('data-dsc-group'), 'workspace:w1')
+  assert.equal(rows[1]?.getAttribute('data-dsc-group'), 'workspace:w2')
+  assert.equal(rows[3]?.getAttribute('data-dsc-group'), 'workspace:w3')
+  dispose()
+})
