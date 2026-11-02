@@ -10,3 +10,4 @@ Tracker: [issues/](issues/). Spec: [../deepseek-workbench/spec.md](../deepseek-w
 | 04 Compact settings shell and minimal UI kit | done | 2026-11-02 | Settings port/surface, row/switch/segmented, enable/density; 13 tests; client bundle 16,327 bytes |
 | 05 Sidebar feature shell and search surface | done | 2026-11-02 | Search entry/surface, focus/Esc/shortcut, recent/empty; 17 tests; client bundle 22,809 bytes |
 | 06 Sidebar search query, filters, results, and open actions | done | 2026-11-02 | Query/tabs/sections/active row/Enter open; 20 tests; client bundle 27,229 bytes |
+| 07 Sidebar search host fallback and degraded states | done | 2026-11-02 | Title-only scope, missing-host fallback, empty/no-result, cleanup; 20 tests |

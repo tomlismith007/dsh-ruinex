@@ -61,7 +61,7 @@ export function SearchSurface({ state, port, onClose }: SearchSurfaceProps) {
 
   useEffect(() => {
     setActive(0)
-  }, [query, tab, snapshot])
+  }, [query, tab])
 
   if (!open) return null
 
@@ -133,7 +133,7 @@ export function SearchSurface({ state, port, onClose }: SearchSurfaceProps) {
         </div>
         <div className="dsc-search-list" id="dsc-search-results" role="listbox" aria-label="Search results">
           {flat.length === 0 ? (
-            <div className="dsc-search-empty">{trimmed === '' ? 'No recent items' : 'No results'}</div>
+            <div className="dsc-search-empty" role="status">{trimmed === '' ? 'No recent items' : 'No results'}</div>
           ) : sections.map(section => (
             <div key={section.kind} className="dsc-search-section" role="group" aria-label={section.label}>
               <div className="dsc-search-section-title">{section.label}</div>
