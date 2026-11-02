@@ -1,5 +1,6 @@
 import type { ThemeFeature } from '../activation.ts'
 import { hostBuildFeature } from '../compat/host-build.ts'
+import { composerModelFeature } from './composer-model/mount.ts'
 import { conversationHeaderFeature } from './conversation-header/mount.ts'
 import { conversationNoticesFeature } from './conversation-notices/mount.ts'
 import { conversationProcessFeature } from './conversation-process/mount.ts'
@@ -11,4 +12,4 @@ import { settingsFeature } from './settings/mount.ts'
 import { themeTokensFeature } from '../theme/mount.ts'
 
 /** The assembly list: features installed by the public client entry. */
-export const FEATURES: readonly ThemeFeature[] = [themeTokensFeature, hostBuildFeature, settingsFeature, searchFeature, sidebarGroupsFeature, sidebarEditorFeature, conversationHeaderFeature, conversationProcessFeature, conversationNoticesFeature, conversationScrollFeature]
+export const FEATURES: readonly ThemeFeature[] = [themeTokensFeature, hostBuildFeature, settingsFeature, searchFeature, sidebarGroupsFeature, sidebarEditorFeature, conversationHeaderFeature, conversationProcessFeature, conversationNoticesFeature, conversationScrollFeature, composerModelFeature]

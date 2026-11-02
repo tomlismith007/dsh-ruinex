@@ -19,3 +19,4 @@ Tracker: [issues/](issues/). Spec: [../deepseek-workbench/spec.md](../deepseek-w
 | 12 Conversation process fold and summary chrome | done | 2026-11-02 | Step-count summary, host folding preserved; 30 tests; bundle 62,047 bytes |
 | 13 Conversation tool-call chrome and plan/task notices | done | 2026-11-02 | Tool/notice annotations, host content preserved; 32 tests |
 | 14 Conversation scroll pill | done | 2026-11-02 | Passive scroll progress pill, reduced motion; 32 tests; bundle 68,029 bytes |
+| 15 Composer model picker core and host fallback | done | 2026-11-02 | Provider groups, selection write, native seat restore; 34 tests; bundle 75,198 bytes |

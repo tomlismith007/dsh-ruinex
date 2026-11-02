@@ -13,6 +13,9 @@ import type {
 import type { ConversationProcessSurfacePort } from '../contracts/conversation-process.ts'
 import type { ConversationNoticesSurfacePort } from '../contracts/conversation-notices.ts'
 import type { ConversationScrollSurfacePort } from '../contracts/conversation-scroll.ts'
+import type {
+  ComposerModelPort, ComposerModelSurfacePort, ModelEntry, ModelSnapshot,
+} from '../contracts/composer-model.ts'
 
 const SETTINGS_ENTRY = 'ui-skin-deepclaude'
 
@@ -74,6 +77,20 @@ export interface RuntimeHostContext {
   readonly uiSession?: {
     readonly sessionStatus?: ListStore<ReadonlyMap<string, SessionStatus>>
     readonly currentSessionId?: string | null
+  }
+  readonly modelDirectories?: {
+    directoryFor(sessionId: string): {
+      readonly store: ListStore<{
+        readonly groups?: readonly {
+          readonly id: string
+          readonly name?: string
+          readonly models: readonly { readonly id: string; readonly name?: string }[]
+        }[]
+        readonly current?: { readonly provider: string; readonly model: string } | null
+      }>
+      select(selection: { readonly provider: string; readonly model: string }): unknown
+      load?(): Promise<unknown>
+    }
   }
   readonly slots?: {
     entriesOfSlot(key: string): readonly {
@@ -510,6 +527,59 @@ function createConversationScrollSurface(document: Document): ConversationScroll
   }
 }
 
+
+function createComposerModelPort(context: RuntimeHostContext): ComposerModelPort | null {
+  const sessionId = context.uiSession?.currentSessionId
+  const directories = context.modelDirectories
+  if (sessionId === undefined || sessionId === null || directories === undefined) return null
+  const directory = directories.directoryFor(sessionId)
+  let cache: { source: unknown; value: ModelSnapshot } | null = null
+  const read = (): ModelSnapshot => {
+    const source = directory.store.getSnapshot()
+    if (cache !== null && cache.source === source) return cache.value
+    const providers = (source.groups ?? []).map(group => ({
+      id: group.id,
+      name: group.name ?? group.id,
+      models: group.models.map(model => ({ id: model.id, provider: group.id, name: model.name ?? model.id })),
+    }))
+    const current = source.current
+    const selected: ModelEntry | null = current === null || current === undefined
+      ? null
+      : providers.flatMap(provider => provider.models)
+        .find(model => model.provider === current.provider && model.id === current.model) ?? null
+    const value: ModelSnapshot = { providers, selected }
+    cache = { source, value }
+    return value
+  }
+  return {
+    getSnapshot: read,
+    subscribe: listener => directory.store.subscribe(listener),
+    select(model) {
+      void directory.select({ provider: model.provider, model: model.id })
+    },
+    ...(directory.load === undefined ? {} : { load: () => { void directory.load?.() } }),
+  }
+}
+
+function createComposerModelSurface(document: Document): ComposerModelSurfacePort {
+  return {
+    mount(element) {
+      const host = document.querySelector<HTMLElement>('[data-slot="conversation.input.model"]')
+      if (host === null) return () => {}
+      const previous = [...host.children].map(child => ({
+        child: child as HTMLElement,
+        hidden: (child as HTMLElement).hidden,
+      }))
+      for (const entry of previous) entry.child.hidden = true
+      host.append(element)
+      return () => {
+        element.remove()
+        for (const entry of previous) entry.child.hidden = entry.hidden
+      }
+    },
+  }
+}
+
 function createSearchSurface(document: Document): SearchSurfacePort {
   return {
     mountEntry(open) {
@@ -559,6 +629,8 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
     conversationProcess?: ConversationProcessSurfacePort
     conversationNotices?: ConversationNoticesSurfacePort
     conversationScroll?: ConversationScrollSurfacePort
+    composerModel?: ComposerModelPort
+    composerModelSurface?: ComposerModelSurfacePort
   } = {}
 
   try {
@@ -591,6 +663,11 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
   services.conversationProcess = createConversationProcessSurface(document)
   services.conversationNotices = createConversationNoticesSurface(document)
   services.conversationScroll = createConversationScrollSurface(document)
+  const composerModel = createComposerModelPort(context)
+  if (composerModel !== null && document.querySelector('[data-slot="conversation.input.model"]') !== null) {
+    services.composerModel = composerModel
+    services.composerModelSurface = createComposerModelSurface(document)
+  }
 
   try {
     const panels = createSidebarPanelsPort(context, document)

@@ -6,6 +6,7 @@ import type { ConversationHeaderPort, ConversationHeaderSurfacePort } from './co
 import type { ConversationProcessSurfacePort } from './conversation-process.ts'
 import type { ConversationNoticesSurfacePort } from './conversation-notices.ts'
 import type { ConversationScrollSurfacePort } from './conversation-scroll.ts'
+import type { ComposerModelPort, ComposerModelSurfacePort } from './composer-model.ts'
 
 /** Ports the theme may receive from the host; every member is optional. */
 export interface HostServices {
@@ -22,4 +23,6 @@ export interface HostServices {
   readonly conversationProcess?: ConversationProcessSurfacePort
   readonly conversationNotices?: ConversationNoticesSurfacePort
   readonly conversationScroll?: ConversationScrollSurfacePort
+  readonly composerModel?: ComposerModelPort
+  readonly composerModelSurface?: ComposerModelSurfacePort
 }
