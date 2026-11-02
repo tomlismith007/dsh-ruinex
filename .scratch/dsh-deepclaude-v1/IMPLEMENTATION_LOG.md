@@ -24,3 +24,4 @@ Tracker: [issues/](issues/). Spec: [../deepseek-workbench/spec.md](../deepseek-w
 | 17 Composer Effort control and host fallback | done | 2026-11-02 | Range slider, reasoning selection, native seat restore; 38 tests; bundle 83,415 bytes |
 | 18 Composer permission card, confirmation, and host fallback | done | 2026-11-02 | Risk rows, selection write, host confirmation preserved; 40 tests; bundle 90,493 bytes |
 | 19 Composer context ring and missing-projection fallback | done | 2026-11-02 | Host pressure ring, native seat restore, no breakdown; 42 tests; bundle 95,331 bytes |
+| 20 Composer attachment rail and host question-card styling | done | 2026-11-02 | Host-surface annotations, no attachment/question state; 44 tests; bundle 97,807 bytes |

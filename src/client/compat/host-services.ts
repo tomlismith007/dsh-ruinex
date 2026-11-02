@@ -25,6 +25,7 @@ import type {
 import type {
   ComposerContextPort, ComposerContextSurfacePort, ContextRingSnapshot,
 } from '../contracts/composer-context.ts'
+import type { ComposerHostSurfacesPort } from '../contracts/composer-host-surfaces.ts'
 
 const SETTINGS_ENTRY = 'ui-skin-deepclaude'
 
@@ -769,6 +770,38 @@ function createComposerContextSurface(document: Document): ComposerContextSurfac
   }
 }
 
+
+function createComposerHostSurfaces(document: Document): ComposerHostSurfacesPort {
+  const root = document.querySelector<HTMLElement>('[data-slot="main.conversation"]') ?? document.body
+  const view = document.defaultView
+  const listeners = new Set<() => void>()
+  let observer: MutationObserver | null = null
+  return {
+    attachments() {
+      return [...root.querySelectorAll<HTMLElement>('[data-slot="conversation.input.attachments"], [data-composer-attachment]')]
+    },
+    questionCards() {
+      return [...root.querySelectorAll<HTMLElement>('[data-question-key]')]
+    },
+    subscribe(listener) {
+      listeners.add(listener)
+      if (listeners.size === 1 && view !== null) {
+        observer = new view.MutationObserver(() => {
+          for (const item of listeners) item()
+        })
+        observer.observe(root, { childList: true, subtree: true })
+      }
+      return () => {
+        listeners.delete(listener)
+        if (listeners.size === 0) {
+          observer?.disconnect()
+          observer = null
+        }
+      }
+    },
+  }
+}
+
 function createSearchSurface(document: Document): SearchSurfacePort {
   return {
     mountEntry(open) {
@@ -826,6 +859,7 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
     composerPermissionSurface?: ComposerPermissionSurfacePort
     composerContext?: ComposerContextPort
     composerContextSurface?: ComposerContextSurfacePort
+    composerHostSurfaces?: ComposerHostSurfacesPort
   } = {}
 
   try {
@@ -878,6 +912,7 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
     services.composerContext = composerContext
     services.composerContextSurface = createComposerContextSurface(document)
   }
+  services.composerHostSurfaces = createComposerHostSurfaces(document)
 
   try {
     const panels = createSidebarPanelsPort(context, document)
