@@ -4,14 +4,14 @@
 
 **Blocked by:** 15 (Composer model picker core and host fallback)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The permission card/menu lists levels, risk labels, and the current selection.
-- [ ] Selecting a level writes through the host service.
-- [ ] The host risk-confirmation/approval flow remains intact.
-- [ ] When the permission service is absent, no duplicate card is rendered and the host picker remains usable.
-- [ ] The control has an accessible name/value, keyboard operation, and clear destructive-action semantics.
-- [ ] Cleanup removes listeners/popovers on close/unmount.
+- [x] The permission card/menu lists levels, risk labels, and the current selection.
+- [x] Selecting a level writes through the host service.
+- [x] The host risk-confirmation/approval flow remains intact.
+- [x] When the permission service is absent, no duplicate card is rendered and the host picker remains usable.
+- [x] The control has an accessible name/value, keyboard operation, and clear destructive-action semantics.
+- [x] Cleanup removes listeners/popovers on close/unmount.
 
 **Not in this ticket:**
 - No Effort control (ticket 17), no context ring (ticket 19), no attachments/question card (ticket 20).
@@ -21,3 +21,11 @@
 **Constraints:**
 - Use host permission services/projection; preserve host confirmation.
 - Do not replace the host picker when the service is absent.
+
+## Implementation log
+
+- 2026-11-02: Implemented the composer permission card.
+- UI: trigger with current level, popover rows with low/medium/high risk labels and descriptions, `aria-expanded`/`aria-pressed`, Escape and focus restoration.
+- Data: `ComposerPermissionPort` reads host permission presets and writes selection through the host service; the host owns the confirmation/approval dialog.
+- Host adapter hides/restores the native permission seat; missing service/slot leaves the native control visible.
+- Tests: risk rows, selection write, native seat restore, missing-host fallback; 40 tests total; client bundle 90,493 bytes.

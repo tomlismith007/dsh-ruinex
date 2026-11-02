@@ -19,6 +19,9 @@ import type {
 import type {
   ComposerEffortPort, ComposerEffortSurfacePort, EffortOption, EffortSnapshot,
 } from '../contracts/composer-effort.ts'
+import type {
+  ComposerPermissionPort, ComposerPermissionSurfacePort, PermissionOption, PermissionSnapshot,
+} from '../contracts/composer-permissions.ts'
 
 const SETTINGS_ENTRY = 'ui-skin-deepclaude'
 
@@ -80,6 +83,19 @@ export interface RuntimeHostContext {
   readonly uiSession?: {
     readonly sessionStatus?: ListStore<ReadonlyMap<string, SessionStatus>>
     readonly currentSessionId?: string | null
+  }
+  readonly permissionPresets?: {
+    getSnapshot(): {
+      readonly options?: readonly {
+        readonly id: string
+        readonly label?: string
+        readonly description?: string
+        readonly risk?: 'low' | 'medium' | 'high'
+      }[]
+      readonly selected?: string
+    }
+    subscribe(listener: () => void): () => void
+    select?(id: string): unknown
   }
   readonly modelDirectories?: {
     directoryFor(sessionId: string): {
@@ -653,6 +669,53 @@ function createComposerEffortSurface(document: Document): ComposerEffortSurfaceP
   }
 }
 
+
+function createComposerPermissionPort(context: RuntimeHostContext): ComposerPermissionPort | null {
+  const presets = context.permissionPresets
+  if (presets === undefined || presets.select === undefined) return null
+  let cache: { source: unknown; value: PermissionSnapshot } | null = null
+  const read = (): PermissionSnapshot => {
+    const source = presets.getSnapshot()
+    if (cache !== null && cache.source === source) return cache.value
+    const options: PermissionOption[] = (source.options ?? []).map(option => ({
+      id: option.id,
+      label: option.label ?? option.id,
+      risk: option.risk ?? 'medium',
+      ...(option.description === undefined ? {} : { description: option.description }),
+    }))
+    const selected = options.find(option => option.id === source.selected) ?? null
+    const value: PermissionSnapshot = { options, selected }
+    cache = { source, value }
+    return value
+  }
+  return {
+    getSnapshot: read,
+    subscribe: listener => presets.subscribe(listener),
+    select(option) {
+      void presets.select?.(option.id)
+    },
+  }
+}
+
+function createComposerPermissionSurface(document: Document): ComposerPermissionSurfacePort {
+  return {
+    mount(element) {
+      const host = document.querySelector<HTMLElement>('[data-slot="conversation.input.permission"]')
+      if (host === null) return () => {}
+      const previous = [...host.children].map(child => ({
+        child: child as HTMLElement,
+        hidden: (child as HTMLElement).hidden,
+      }))
+      for (const entry of previous) entry.child.hidden = true
+      host.append(element)
+      return () => {
+        element.remove()
+        for (const entry of previous) entry.child.hidden = entry.hidden
+      }
+    },
+  }
+}
+
 function createSearchSurface(document: Document): SearchSurfacePort {
   return {
     mountEntry(open) {
@@ -706,6 +769,8 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
     composerModelSurface?: ComposerModelSurfacePort
     composerEffort?: ComposerEffortPort
     composerEffortSurface?: ComposerEffortSurfacePort
+    composerPermission?: ComposerPermissionPort
+    composerPermissionSurface?: ComposerPermissionSurfacePort
   } = {}
 
   try {
@@ -747,6 +812,11 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
   if (composerEffort !== null && document.querySelector('[data-slot="conversation.input.effort"]') !== null) {
     services.composerEffort = composerEffort
     services.composerEffortSurface = createComposerEffortSurface(document)
+  }
+  const composerPermission = createComposerPermissionPort(context)
+  if (composerPermission !== null && document.querySelector('[data-slot="conversation.input.permission"]') !== null) {
+    services.composerPermission = composerPermission
+    services.composerPermissionSurface = createComposerPermissionSurface(document)
   }
 
   try {
