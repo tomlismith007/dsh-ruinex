@@ -31,6 +31,13 @@ const SETTINGS_CSS = `
   font-weight: 600;
 }
 
+.dsc-settings-feature-title {
+  padding-top: 8px;
+  color: var(--dsc-muted);
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
 .dsc-settings-description {
   font-size: 12px;
   color: var(--dsc-muted);

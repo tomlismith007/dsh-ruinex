@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react'
+import { FEATURE_TOGGLES } from '../../contracts/settings.ts'
 import type { SettingsPort } from '../../contracts/settings.ts'
 import { Row, SegmentedControl, Switch } from '../../ui/controls.tsx'
 
@@ -27,6 +28,19 @@ export function ThemeSettings({ port, document }: ThemeSettingsProps) {
           onChange={enabled => port.write({ enabled })}
         />
       </Row>
+      <div className="dsc-settings-feature-title">Features</div>
+      {FEATURE_TOGGLES.map(toggle => (
+        <Row key={toggle.id} id={`dsc-feature-${toggle.id}`} label={toggle.label}>
+          <Switch
+            id={`dsc-feature-${toggle.id}`}
+            label={toggle.label}
+            checked={snapshot.features[toggle.id] !== false}
+            onChange={checked => port.write({
+              features: { ...snapshot.features, [toggle.id]: checked },
+            })}
+          />
+        </Row>
+      ))}
       <Row id="dsc-density" label="Density" description="Choose the spacing of the theme surfaces.">
         <SegmentedControl
           id="dsc-density"

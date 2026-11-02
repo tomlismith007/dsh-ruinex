@@ -6,6 +6,7 @@ import { activateTheme } from '../src/client/activation.ts'
 import { apply } from '../src/client/index.ts'
 import type { ThemeHostContext, ThemeLogger } from '../src/client/activation.ts'
 import { settingsFeature } from '../src/client/features/settings/mount.ts'
+import { DEFAULT_FEATURE_FLAGS } from '../src/client/contracts/settings.ts'
 import type {
   SettingsPort, SettingsSnapshot, SettingsSurfacePort,
 } from '../src/client/contracts/settings.ts'
@@ -49,7 +50,11 @@ function createHarness() {
 }
 
 function createSettingsPort() {
-  let snapshot: SettingsSnapshot = { enabled: true, density: 'comfortable' }
+  let snapshot: SettingsSnapshot = {
+    enabled: true,
+    density: 'comfortable',
+    features: DEFAULT_FEATURE_FLAGS,
+  }
   const writes: Partial<SettingsSnapshot>[] = []
   const listeners = new Set<() => void>()
   const port: SettingsPort = {
@@ -60,7 +65,11 @@ function createSettingsPort() {
     },
     write(patch) {
       writes.push(patch)
-      snapshot = { ...snapshot, ...patch }
+      snapshot = {
+        ...snapshot,
+        ...patch,
+        features: patch.features === undefined ? snapshot.features : { ...snapshot.features, ...patch.features },
+      }
       for (const listener of listeners) listener()
     },
   }
@@ -160,4 +169,34 @@ test('a disabled settings snapshot mounts only the settings shell', async () => 
   assert.deepEqual(installed, [])
   assert.ok(document.querySelector('[data-dsc-settings]'))
   await act(async () => harness.dispose())
+})
+
+test('feature toggles reinstall only the selected feature set', async () => {
+  const document = createDocument()
+  const harness = createHarness()
+  const settings = createSettingsPort()
+  const events: string[] = []
+  const probe = {
+    id: 'probe',
+    install(env: { cleanup: { add(cleanup: () => void): unknown } }) {
+      events.push('install')
+      env.cleanup.add(() => events.push('stop'))
+    },
+  }
+
+  await act(async () => {
+    apply(harness.ctx, {
+      document,
+      features: [probe, settingsFeature],
+      host: { settings: settings.port, settingsSurface: createSurface(document) },
+      logger: harness.logger,
+    })
+  })
+
+  assert.deepEqual(events, ['install'])
+  await act(async () => {
+    settings.port.write({ features: { ...DEFAULT_FEATURE_FLAGS, probe: false } })
+  })
+  assert.deepEqual(events, ['install', 'stop'])
+  harness.dispose()
 })

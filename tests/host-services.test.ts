@@ -57,7 +57,9 @@ test('host services adapt settings and search catalogs without writing session s
   assert.ok(services.sidebarGroups)
   assert.ok(services.sidebarGroupsSurface)
 
-  assert.deepEqual(services.settings.getSnapshot(), { enabled: true, density: 'compact' })
+  assert.equal(services.settings.getSnapshot().enabled, true)
+  assert.equal(services.settings.getSnapshot().density, 'compact')
+  assert.equal(services.settings.getSnapshot().features['sidebar-search'], true)
   services.settings.write({ enabled: false, density: 'comfortable' })
   assert.deepEqual(writes, [['enabled', false], ['density', 'comfortable']])
 

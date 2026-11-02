@@ -1,6 +1,7 @@
 import type { HostServices } from '../contracts/host.ts'
 import type { SearchItem, SearchPort, SearchSnapshot, SearchSurfacePort } from '../contracts/search.ts'
 import type { SettingsPort, SettingsSnapshot, SettingsSurfacePort } from '../contracts/settings.ts'
+import { FEATURE_TOGGLES } from '../contracts/settings.ts'
 import type {
   SessionGroup, SidebarGroupsPort, SidebarGroupsSnapshot, SidebarGroupsSurfacePort,
 } from '../contracts/sidebar.ts'
@@ -154,10 +155,15 @@ function createSettingsPort(form: ConfigFormPort): SettingsPort {
   const read = (): SettingsSnapshot => {
     const source = form.getSnapshot()
     if (cache !== null && cache.source === source) return cache.value
-    const value = (source.value ?? {}) as { enabled?: unknown; density?: unknown }
+    const value = (source.value ?? {}) as {
+      enabled?: unknown
+      density?: unknown
+      features?: Record<string, unknown>
+    }
     const next: SettingsSnapshot = {
       enabled: value.enabled !== false,
       density: value.density === 'compact' ? 'compact' : 'comfortable',
+      features: Object.fromEntries(FEATURE_TOGGLES.map(toggle => [toggle.id, value.features?.[toggle.id] !== false])),
     }
     cache = { source, value: next }
     return next
@@ -168,6 +174,7 @@ function createSettingsPort(form: ConfigFormPort): SettingsPort {
     write(patch) {
       if (patch.enabled !== undefined) void form.set('enabled', patch.enabled)
       if (patch.density !== undefined) void form.set('density', patch.density)
+      if (patch.features !== undefined) void form.set('features', patch.features)
     },
   }
 }

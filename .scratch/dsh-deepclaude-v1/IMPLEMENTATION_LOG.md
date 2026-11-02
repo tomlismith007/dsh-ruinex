@@ -29,3 +29,4 @@ Tracker: [issues/](issues/). Spec: [../deepseek-workbench/spec.md](../deepseek-w
 | 22 Right sidebar pane boundaries and missing-service fallback | done | 2026-11-02 | Availability marker, no entries/registrations; 47 tests; bundle 100,523 bytes |
 | 23 Optional bottom workbench with better-sidebar and absent fallback | done | 2026-11-02 | Availability detection, CSS-only bottom panel, no shell/geometry; 49 tests; bundle 102,365 bytes |
 | 24 Browser entry conditional and system-browser fallback | done | 2026-11-02 | Host browser kind entry, no webview/tab registration; 51 tests; bundle 104,295 bytes |
+| 25 Settings feature toggles | done | 2026-11-02 | 16 feature flags, live reinstall, config-form adapter; 52 tests; bundle 106,925 bytes |
