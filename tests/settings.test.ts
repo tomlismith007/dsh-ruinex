@@ -1,0 +1,129 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { JSDOM } from 'jsdom'
+import { act } from 'react'
+import { activateTheme } from '../src/client/activation.ts'
+import type { ThemeHostContext, ThemeLogger } from '../src/client/activation.ts'
+import { settingsFeature } from '../src/client/features/settings/mount.ts'
+import type {
+  SettingsPort, SettingsSnapshot, SettingsSurfacePort,
+} from '../src/client/contracts/settings.ts'
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+function createDocument() {
+  const dom = new JSDOM('<!doctype html><html><head></head><body><main id="host"></main></body></html>', {
+    url: 'http://localhost/',
+  })
+  Object.assign(globalThis, {
+    window: dom.window,
+    document: dom.window.document,
+  })
+  return dom.window.document
+}
+
+function createHarness() {
+  const disposers: (() => void)[] = []
+  const logger: ThemeLogger = { error() {} }
+  const ctx: ThemeHostContext = {
+    effect(run) {
+      const disposer = run()
+      if (typeof disposer === 'function') disposers.push(disposer)
+    },
+    logger,
+  }
+  return {
+    ctx,
+    logger,
+    dispose() {
+      for (const disposer of disposers.splice(0).reverse()) disposer()
+    },
+  }
+}
+
+function createSettingsPort() {
+  let snapshot: SettingsSnapshot = { enabled: true, density: 'comfortable' }
+  const writes: Partial<SettingsSnapshot>[] = []
+  const listeners = new Set<() => void>()
+  const port: SettingsPort = {
+    getSnapshot: () => snapshot,
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => { listeners.delete(listener) }
+    },
+    write(patch) {
+      writes.push(patch)
+      snapshot = { ...snapshot, ...patch }
+      for (const listener of listeners) listener()
+    },
+  }
+  return { port, writes, snapshot: () => snapshot }
+}
+
+function createSurface(document: Document): SettingsSurfacePort {
+  return {
+    mount(element) {
+      document.body.append(element)
+      return () => element.remove()
+    },
+  }
+}
+
+test('settings shell writes enable and density, applies density, and cleans up', async () => {
+  const document = createDocument()
+  const harness = createHarness()
+  const settings = createSettingsPort()
+  let dispose: (() => void) | undefined
+
+  await act(async () => {
+    dispose = activateTheme(harness.ctx, {
+      document,
+      features: [settingsFeature],
+      host: { settings: settings.port, settingsSurface: createSurface(document) },
+      logger: harness.logger,
+    })
+  })
+
+  const section = document.querySelector('[data-dsc-settings]')
+  assert.ok(section)
+  assert.ok(document.querySelector('style[data-dsc-settings-style]'))
+  const toggle = section.querySelector<HTMLButtonElement>('[role="switch"]')
+  assert.ok(toggle)
+  assert.equal(toggle.getAttribute('aria-checked'), 'true')
+
+  await act(async () => toggle.click())
+  assert.deepEqual(settings.writes, [{ enabled: false }])
+  assert.equal(toggle.getAttribute('aria-checked'), 'false')
+
+  const radios = Array.from(section.querySelectorAll<HTMLButtonElement>('[role="radio"]'))
+  const compact = radios.find(radio => radio.textContent === 'Compact')
+  assert.ok(compact)
+  await act(async () => compact.click())
+
+  assert.deepEqual(settings.writes[1], { density: 'compact' })
+  assert.equal(settings.snapshot().density, 'compact')
+  assert.equal(document.body.getAttribute('data-dsc-density'), 'compact')
+
+  act(() => dispose?.())
+
+  assert.equal(document.querySelector('[data-dsc-settings]'), null)
+  assert.equal(document.querySelector('style[data-dsc-settings-style]'), null)
+  assert.equal(document.body.hasAttribute('data-dsc-density'), false)
+})
+
+test('no settings host leaves the host settings surface untouched', () => {
+  const document = createDocument()
+  const harness = createHarness()
+
+  activateTheme(harness.ctx, {
+    document,
+    features: [settingsFeature],
+    host: {},
+    logger: harness.logger,
+  })
+
+  assert.equal(document.querySelector('[data-dsc-settings]'), null)
+  assert.equal(document.querySelector('style[data-dsc-settings-style]'), null)
+  assert.equal(document.body.getAttribute('data-dsh-deepclaude'), 'true')
+  harness.dispose()
+})

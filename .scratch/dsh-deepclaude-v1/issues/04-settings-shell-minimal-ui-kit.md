@@ -4,14 +4,14 @@
 
 **Blocked by:** 01 (Theme activation and root markers), 02 (Design tokens and base shell styling)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The settings section appears in the host settings area while the theme is active.
-- [ ] Enable and density persist through the host config form and apply without a restart where supported.
-- [ ] The switch/row/segmented controls use `--dsc-*` tokens, keyboard, and accessible names/states.
-- [ ] Disabling the theme removes the section and restores the host settings state.
-- [ ] The UI kit contains only primitives used by this slice; no speculative component library.
-- [ ] Cleanup removes listeners and injected nodes on teardown.
+- [x] The settings section appears in the host settings area while the theme is active.
+- [x] Enable and density persist through the host config form and apply without a restart where supported.
+- [x] The switch/row/segmented controls use `--dsc-*` tokens, keyboard, and accessible names/states.
+- [x] Disabling the theme removes the section and restores the host settings state.
+- [x] The UI kit contains only primitives used by this slice; no speculative component library.
+- [x] Cleanup removes listeners and injected nodes on teardown.
 
 **Not in this ticket:**
 - No feature toggles for sidebar/conversation/composer/right workbench (ticket 24).
@@ -21,3 +21,12 @@
 **Constraints:**
 - Use the host config form/port; no second settings transport.
 - Keep the section compact; no full appearance panel.
+
+## Implementation log
+
+- 2026-11-02: Implemented the compact settings shell.
+- Ports: `SettingsPort` (snapshot/subscribe/write) and `SettingsSurfacePort` (mount) model the host config form and settings section.
+- UI: row, switch, and segmented control in `src/client/ui`; enable and density settings; `data-dsc-density` applies live.
+- Tests: settings writes, density application, teardown, and missing-host fallback; full suite 13 passing.
+- Gates: `npm run check` passes; client bundle 16,327 bytes.
+- Note: the real host config-form adapter is still a later integration step; this ticket tests the port seam.

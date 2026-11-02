@@ -4,6 +4,9 @@ import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import vm from 'node:vm'
 import { JSDOM } from 'jsdom'
+import * as React from 'react'
+import * as ReactDOMClient from 'react-dom/client'
+import * as JSXRuntime from 'react/jsx-runtime'
 import type { ThemeHostContext } from '../src/client/activation.ts'
 
 const bundlePath = resolve('lib/client.js')
@@ -37,8 +40,11 @@ test('built client bundle registers the public activation entry', { skip: !exist
   const factory = loaded.factory
   if (factory === undefined) throw new Error('client bundle did not expose a factory')
 
-  const module = factory(() => {
-    throw new Error('unexpected external module request')
+  const module = factory((id) => {
+    if (id === 'react') return React
+    if (id === 'react-dom/client') return ReactDOMClient
+    if (id === 'react/jsx-runtime') return JSXRuntime
+    throw new Error(`unexpected external module request: ${id}`)
   }) as LoadedModule
   const disposers: (() => void)[] = []
   const ctx: ThemeHostContext = {

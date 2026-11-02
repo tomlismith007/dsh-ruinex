@@ -1,5 +1,6 @@
 import { CleanupScope } from './core/cleanup.ts'
 import type { Disposer } from './core/cleanup.ts'
+import type { HostServices } from './contracts/settings.ts'
 import { DEEPCLAUDE_MARKER_ATTR, PACKAGE_NAME, THEME_MARKER_ATTR } from '../shared/constants.ts'
 
 export interface ThemeLogger {
@@ -15,6 +16,7 @@ export interface ThemeFeatureEnvironment {
   readonly document: Document
   readonly logger: ThemeLogger
   readonly cleanup: CleanupScope
+  readonly host: HostServices
 }
 
 export interface ThemeFeature {
@@ -26,6 +28,7 @@ export interface ActivationOptions {
   document?: Document
   features?: readonly ThemeFeature[]
   logger?: ThemeLogger
+  host?: HostServices
 }
 
 const markerLeases = new WeakMap<Document, { count: number }>()
@@ -88,7 +91,7 @@ export function activateTheme(ctx: ThemeHostContext, options: ActivationOptions 
       report(`${PACKAGE_NAME}: feature "${feature.id}" cleanup failed`, error)
     })
     try {
-      feature.install({ document, logger, cleanup: featureScope })
+      feature.install({ document, logger, cleanup: featureScope, host: options.host ?? {} })
       scope.add(() => featureScope.dispose())
     } catch (error) {
       report(`${PACKAGE_NAME}: feature "${feature.id}" failed to install`, error)
