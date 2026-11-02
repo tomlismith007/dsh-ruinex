@@ -11,6 +11,8 @@ import type {
   ConversationHeaderPort, ConversationHeaderSurfacePort, HeaderSnapshot,
 } from '../contracts/conversation-header.ts'
 import type { ConversationProcessSurfacePort } from '../contracts/conversation-process.ts'
+import type { ConversationNoticesSurfacePort } from '../contracts/conversation-notices.ts'
+import type { ConversationScrollSurfacePort } from '../contracts/conversation-scroll.ts'
 
 const SETTINGS_ENTRY = 'ui-skin-deepclaude'
 
@@ -448,6 +450,66 @@ function createConversationProcessSurface(document: Document): ConversationProce
   }
 }
 
+
+function createConversationNoticesSurface(document: Document): ConversationNoticesSurfacePort {
+  const root = document.querySelector<HTMLElement>('[data-slot="main.conversation"]') ?? document.body
+  const view = document.defaultView
+  const listeners = new Set<() => void>()
+  let observer: MutationObserver | null = null
+  return {
+    toolCalls() {
+      return [...root.querySelectorAll<HTMLElement>('[data-chat-flow-kind="tool-call"], [data-chat-call-id]')]
+    },
+    notices() {
+      return [...root.querySelectorAll<HTMLElement>('[data-plan-notice], [data-plan], [data-task-notice]')]
+    },
+    subscribe(listener) {
+      listeners.add(listener)
+      if (listeners.size === 1 && view !== null) {
+        observer = new view.MutationObserver(() => {
+          for (const item of listeners) item()
+        })
+        observer.observe(root, { childList: true, subtree: true })
+      }
+      return () => {
+        listeners.delete(listener)
+        if (listeners.size === 0) {
+          observer?.disconnect()
+          observer = null
+        }
+      }
+    },
+  }
+}
+
+function createConversationScrollSurface(document: Document): ConversationScrollSurfacePort {
+  const root = document.querySelector<HTMLElement>('[data-slot="main.conversation"]') ?? document.body
+  const view = document.defaultView
+  const listeners = new Set<() => void>()
+  let observer: MutationObserver | null = null
+  return {
+    scrollers() {
+      return [...root.querySelectorAll<HTMLElement>('[data-conversation-scroll]')]
+    },
+    subscribe(listener) {
+      listeners.add(listener)
+      if (listeners.size === 1 && view !== null) {
+        observer = new view.MutationObserver(() => {
+          for (const item of listeners) item()
+        })
+        observer.observe(root, { childList: true, subtree: true })
+      }
+      return () => {
+        listeners.delete(listener)
+        if (listeners.size === 0) {
+          observer?.disconnect()
+          observer = null
+        }
+      }
+    },
+  }
+}
+
 function createSearchSurface(document: Document): SearchSurfacePort {
   return {
     mountEntry(open) {
@@ -495,6 +557,8 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
     conversationHeader?: ConversationHeaderPort
     conversationHeaderSurface?: ConversationHeaderSurfacePort
     conversationProcess?: ConversationProcessSurfacePort
+    conversationNotices?: ConversationNoticesSurfacePort
+    conversationScroll?: ConversationScrollSurfacePort
   } = {}
 
   try {
@@ -525,6 +589,8 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
     services.conversationHeaderSurface = createConversationHeaderSurface(document)
   }
   services.conversationProcess = createConversationProcessSurface(document)
+  services.conversationNotices = createConversationNoticesSurface(document)
+  services.conversationScroll = createConversationScrollSurface(document)
 
   try {
     const panels = createSidebarPanelsPort(context, document)

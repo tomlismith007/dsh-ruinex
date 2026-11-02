@@ -4,14 +4,14 @@
 
 **Blocked by:** 11 (Conversation header utilities and title actions)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Tool-call outer chrome (headers, groups, detail surfaces) uses theme tokens.
-- [ ] Tool data, status, and expand/collapse behavior remain host-owned.
-- [ ] Plan/task notices receive theme styling without a custom notice data model.
-- [ ] No duplicate plan/task UI or tool-call card is created.
-- [ ] Keyboard/ARIA behavior of host tool/notice controls remains correct.
-- [ ] Teardown removes injected chrome/listeners.
+- [x] Tool-call outer chrome (headers, groups, detail surfaces) uses theme tokens.
+- [x] Tool data, status, and expand/collapse behavior remain host-owned.
+- [x] Plan/task notices receive theme styling without a custom notice data model.
+- [x] No duplicate plan/task UI or tool-call card is created.
+- [x] Keyboard/ARIA behavior of host tool/notice controls remains correct.
+- [x] Teardown removes injected chrome/listeners.
 
 **Not in this ticket:**
 - No process fold/summary (ticket 12).
@@ -21,3 +21,10 @@
 **Constraints:**
 - Style host tool/notice DOM; do not replace `tool.call.toolview`.
 - Preserve host plan/task actions.
+
+## Implementation log
+
+- 2026-11-02: Implemented tool-call and plan/task notice annotations.
+- `ConversationNoticesSurfacePort` exposes host tool-call and notice elements; the feature marks them with `data-dsc-tool-call` / `data-dsc-notice` and token hooks.
+- Host content, data, and actions are unchanged; cleanup removes every mark/style.
+- Tests: annotation, host content preservation, cleanup; 32 tests total.

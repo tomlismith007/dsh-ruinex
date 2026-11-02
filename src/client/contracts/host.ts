@@ -4,6 +4,8 @@ import type { SidebarGroupsPort, SidebarGroupsSurfacePort } from './sidebar.ts'
 import type { SidebarPanelsPort, SidebarPanelsSurfacePort } from './sidebar-panels.ts'
 import type { ConversationHeaderPort, ConversationHeaderSurfacePort } from './conversation-header.ts'
 import type { ConversationProcessSurfacePort } from './conversation-process.ts'
+import type { ConversationNoticesSurfacePort } from './conversation-notices.ts'
+import type { ConversationScrollSurfacePort } from './conversation-scroll.ts'
 
 /** Ports the theme may receive from the host; every member is optional. */
 export interface HostServices {
@@ -18,4 +20,6 @@ export interface HostServices {
   readonly conversationHeader?: ConversationHeaderPort
   readonly conversationHeaderSurface?: ConversationHeaderSurfacePort
   readonly conversationProcess?: ConversationProcessSurfacePort
+  readonly conversationNotices?: ConversationNoticesSurfacePort
+  readonly conversationScroll?: ConversationScrollSurfacePort
 }
