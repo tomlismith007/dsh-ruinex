@@ -2,6 +2,7 @@ import type { SearchPort, SearchSurfacePort } from './search.ts'
 import type { SettingsPort, SettingsSurfacePort } from './settings.ts'
 import type { SidebarGroupsPort, SidebarGroupsSurfacePort } from './sidebar.ts'
 import type { SidebarPanelsPort, SidebarPanelsSurfacePort } from './sidebar-panels.ts'
+import type { ConversationHeaderPort, ConversationHeaderSurfacePort } from './conversation-header.ts'
 
 /** Ports the theme may receive from the host; every member is optional. */
 export interface HostServices {
@@ -13,4 +14,6 @@ export interface HostServices {
   readonly sidebarGroupsSurface?: SidebarGroupsSurfacePort
   readonly sidebarPanels?: SidebarPanelsPort
   readonly sidebarPanelsSurface?: SidebarPanelsSurfacePort
+  readonly conversationHeader?: ConversationHeaderPort
+  readonly conversationHeaderSurface?: ConversationHeaderSurfacePort
 }
