@@ -5,3 +5,4 @@ Tracker: [issues/](issues/). Spec: [../deepseek-workbench/spec.md](../deepseek-w
 | Ticket | Status | Date | Evidence |
 |---|---|---|---|
 | 01 Theme activation and root markers | done | 2026-11-02 | 6 activation/dist tests; `npm run check` passes; client bundle 4,015 bytes; cleanup scope + marker lease; code-review fixes applied |
+| 02 Design tokens and base shell styling | done | 2026-11-02 | `--dsc-*` token sheet + shell styling; 7 tests; literal-color gate; client bundle 5,734 bytes |

@@ -21,6 +21,9 @@ const ALLOWED_IMPORTS = {
   root: new Set(['client', 'host', 'shared', 'root']),
 }
 
+const TOKEN_SOURCE = 'src/client/theme/tokens.ts'
+const COLOR_LITERAL = /#[0-9a-f]{3,8}\b/i
+
 function normalize(path) {
   return path.split(sep).join('/')
 }
@@ -56,6 +59,9 @@ for (const file of await list(sourceRoot)) {
   const source = await readFile(file, 'utf8')
   for (const { needle, reason } of FORBIDDEN) {
     if (source.includes(needle)) problems.push(`${path}: ${reason} (${needle})`)
+  }
+  if (path !== TOKEN_SOURCE && COLOR_LITERAL.test(source)) {
+    problems.push(`${path}: use --dsc-* tokens instead of literal colors`)
   }
   for (const specifier of imports(source)) {
     if (!specifier.startsWith('.')) continue
