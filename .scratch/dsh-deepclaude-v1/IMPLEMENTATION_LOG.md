@@ -8,3 +8,4 @@ Tracker: [issues/](issues/). Spec: [../deepseek-workbench/spec.md](../deepseek-w
 | 02 Design tokens and base shell styling | done | 2026-11-02 | `--dsc-*` token sheet + shell styling; 7 tests; literal-color gate; client bundle 5,734 bytes |
 | 03 Host-build probe and unknown-build fallback | done | 2026-11-02 | Windows/macOS/unknown/pending detection; diagnostic; 11 tests; client bundle 9,412 bytes |
 | 04 Compact settings shell and minimal UI kit | done | 2026-11-02 | Settings port/surface, row/switch/segmented, enable/density; 13 tests; client bundle 16,327 bytes |
+| 05 Sidebar feature shell and search surface | done | 2026-11-02 | Search entry/surface, focus/Esc/shortcut, recent/empty; 17 tests; client bundle 22,809 bytes |

@@ -1,6 +1,6 @@
 import { CleanupScope } from './core/cleanup.ts'
 import type { Disposer } from './core/cleanup.ts'
-import type { HostServices } from './contracts/settings.ts'
+import type { HostServices } from './contracts/host.ts'
 import { DEEPCLAUDE_MARKER_ATTR, PACKAGE_NAME, THEME_MARKER_ATTR } from '../shared/constants.ts'
 
 export interface ThemeLogger {

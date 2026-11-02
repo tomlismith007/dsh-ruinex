@@ -1,7 +1,8 @@
 import type { ThemeFeature } from '../activation.ts'
 import { hostBuildFeature } from '../compat/host-build.ts'
+import { searchFeature } from './search/mount.ts'
 import { settingsFeature } from './settings/mount.ts'
 import { themeTokensFeature } from '../theme/mount.ts'
 
 /** The assembly list: features installed by the public client entry. */
-export const FEATURES: readonly ThemeFeature[] = [themeTokensFeature, hostBuildFeature, settingsFeature]
+export const FEATURES: readonly ThemeFeature[] = [themeTokensFeature, hostBuildFeature, settingsFeature, searchFeature]

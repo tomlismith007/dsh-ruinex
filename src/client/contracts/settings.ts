@@ -18,8 +18,3 @@ export interface SettingsPort {
 export interface SettingsSurfacePort {
   mount(element: HTMLElement): Disposer
 }
-
-export interface HostServices {
-  readonly settings?: SettingsPort
-  readonly settingsSurface?: SettingsSurfacePort
-}
