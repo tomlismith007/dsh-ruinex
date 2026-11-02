@@ -11,9 +11,9 @@ export const rightSidebarStatusFeature: ThemeFeature = {
   id: 'right-sidebar-status',
   install(env) {
     const port: RightSidebarStatusPort | undefined = env.host.rightSidebarStatus
-    if (port === undefined) return
-    const status = port.getSnapshot()
-    env.document.body.setAttribute('data-dsc-right-sidebar', status.available ? 'available' : 'unavailable')
+    const status = port?.getSnapshot()
+    const available = status?.available === true
+    env.document.body.setAttribute('data-dsc-right-sidebar', available ? 'available' : 'unavailable')
     const style = env.document.createElement('style')
     style.setAttribute('data-dsc-right-sidebar-status-style', 'true')
     style.textContent = STYLE

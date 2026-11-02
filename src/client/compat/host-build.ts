@@ -51,6 +51,10 @@ export function detectHostBuild(document: Document): HostBuildInfo {
   if (frameClass === null) {
     return { state: 'pending', support: 'unknown', platform, buildId: null, frameClass: null }
   }
+  // DSH Web is out of scope; a colliding frame class must not claim desktop support.
+  if (platform === 'web') {
+    return { state: 'unknown', support: 'unknown', platform, buildId: null, frameClass }
+  }
   const build = KNOWN_BUILDS.find(candidate => candidate.frameClass === frameClass)
   if (build === undefined) {
     return { state: 'unknown', support: 'unknown', platform, buildId: null, frameClass }
