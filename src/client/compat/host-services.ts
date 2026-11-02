@@ -28,6 +28,7 @@ import type {
 import type { ComposerHostSurfacesPort } from '../contracts/composer-host-surfaces.ts'
 import type { RightSidebarStatusPort } from '../contracts/right-sidebar-status.ts'
 import type { BottomWorkbenchPort } from '../contracts/bottom-workbench.ts'
+import type { BrowserEntryPort } from '../contracts/browser-entry.ts'
 
 const SETTINGS_ENTRY = 'ui-skin-deepclaude'
 
@@ -835,6 +836,20 @@ function createBottomWorkbenchPort(context: RuntimeHostContext): BottomWorkbench
   return { getSnapshot: () => ({ available, features }) }
 }
 
+function createBrowserEntryPort(context: RuntimeHostContext): BrowserEntryPort {
+  const tabs = context.sidebarRightTabs
+  const sidebar = context.sidebarRight
+  const available = typeof tabs?.get === 'function'
+    && tabs.get('browser') !== undefined
+    && typeof sidebar?.openTab === 'function'
+  return {
+    available,
+    open() {
+      if (available) sidebar?.openTab?.('browser')
+    },
+  }
+}
+
 function createSearchSurface(document: Document): SearchSurfacePort {
   return {
     mountEntry(open) {
@@ -895,6 +910,7 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
     composerHostSurfaces?: ComposerHostSurfacesPort
     rightSidebarStatus?: RightSidebarStatusPort
     bottomWorkbench?: BottomWorkbenchPort
+    browserEntry?: BrowserEntryPort
   } = {}
 
   try {
@@ -950,6 +966,7 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
   services.composerHostSurfaces = createComposerHostSurfaces(document)
   services.rightSidebarStatus = createRightSidebarStatusPort(context)
   services.bottomWorkbench = createBottomWorkbenchPort(context)
+  services.browserEntry = createBrowserEntryPort(context)
 
   try {
     const panels = createSidebarPanelsPort(context, document)

@@ -13,6 +13,7 @@ import type { ComposerContextPort, ComposerContextSurfacePort } from './composer
 import type { ComposerHostSurfacesPort } from './composer-host-surfaces.ts'
 import type { RightSidebarStatusPort } from './right-sidebar-status.ts'
 import type { BottomWorkbenchPort } from './bottom-workbench.ts'
+import type { BrowserEntryPort } from './browser-entry.ts'
 
 /** Ports the theme may receive from the host; every member is optional. */
 export interface HostServices {
@@ -40,4 +41,5 @@ export interface HostServices {
   readonly composerHostSurfaces?: ComposerHostSurfacesPort
   readonly rightSidebarStatus?: RightSidebarStatusPort
   readonly bottomWorkbench?: BottomWorkbenchPort
+  readonly browserEntry?: BrowserEntryPort
 }
