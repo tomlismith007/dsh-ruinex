@@ -57,19 +57,63 @@ const SEARCH_CSS = `
   cursor: pointer;
 }
 
+.dsc-search-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--dsc-border);
+}
+
+.dsc-search-tab {
+  border: 0;
+  border-radius: calc(var(--dsc-radius) - 4px);
+  padding: 4px 8px;
+  background: transparent;
+  color: var(--dsc-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.dsc-search-tab[aria-selected="true"] {
+  background: var(--dsc-border);
+  color: var(--dsc-text);
+}
+
 .dsc-search-list {
   overflow: auto;
   padding: 8px;
 }
 
+.dsc-search-section {
+  display: grid;
+  gap: 2px;
+  padding: 4px 0;
+}
+
+.dsc-search-section-title {
+  padding: 4px 10px;
+  color: var(--dsc-muted);
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
 .dsc-search-item {
   display: grid;
   gap: 2px;
-  padding: 8px 10px;
+  width: 100%;
+  border: 0;
   border-radius: calc(var(--dsc-radius) - 2px);
+  padding: 8px 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
 }
 
-.dsc-search-item:hover {
+.dsc-search-item:hover,
+.dsc-search-item[aria-selected="true"] {
   background: var(--dsc-border);
 }
 

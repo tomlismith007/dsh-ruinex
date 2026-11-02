@@ -19,6 +19,8 @@ function createDocument() {
     window: dom.window,
     document: dom.window.document,
   })
+  const elementProto = dom.window.Element.prototype as unknown as { detachEvent?: (...args: unknown[]) => void }
+  if (elementProto.detachEvent === undefined) elementProto.detachEvent = () => {}
   return dom.window.document
 }
 
