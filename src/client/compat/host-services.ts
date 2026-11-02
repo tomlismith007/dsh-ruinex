@@ -27,6 +27,7 @@ import type {
 } from '../contracts/composer-context.ts'
 import type { ComposerHostSurfacesPort } from '../contracts/composer-host-surfaces.ts'
 import type { RightSidebarStatusPort } from '../contracts/right-sidebar-status.ts'
+import type { BottomWorkbenchPort } from '../contracts/bottom-workbench.ts'
 
 const SETTINGS_ENTRY = 'ui-skin-deepclaude'
 
@@ -93,6 +94,8 @@ export interface RuntimeHostContext {
     beginNavigation?(): void
     selectPanel?(id: string): void
   }
+  readonly get?: (name: string) => unknown
+  readonly betterSidebar?: { readonly version?: string; readonly features?: readonly string[] }
   readonly sidebarRight?: { openTab?(kind: string, options?: unknown): void }
   readonly sidebarRightTabs?: { get?(kind: string): unknown }
   readonly uiSession?: {
@@ -820,6 +823,18 @@ function createRightSidebarStatusPort(context: RuntimeHostContext): RightSidebar
   }
 }
 
+function createBottomWorkbenchPort(context: RuntimeHostContext): BottomWorkbenchPort {
+  const service = (context.betterSidebar
+    ?? (typeof context.get === 'function' ? context.get('betterSidebar') : undefined)) as
+    | { readonly version?: string; readonly features?: readonly string[] }
+    | undefined
+  const available = service !== undefined && service !== null
+  const features = Array.isArray(service?.features)
+    ? service.features.filter((item): item is string => typeof item === 'string')
+    : []
+  return { getSnapshot: () => ({ available, features }) }
+}
+
 function createSearchSurface(document: Document): SearchSurfacePort {
   return {
     mountEntry(open) {
@@ -879,6 +894,7 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
     composerContextSurface?: ComposerContextSurfacePort
     composerHostSurfaces?: ComposerHostSurfacesPort
     rightSidebarStatus?: RightSidebarStatusPort
+    bottomWorkbench?: BottomWorkbenchPort
   } = {}
 
   try {
@@ -933,6 +949,7 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
   }
   services.composerHostSurfaces = createComposerHostSurfaces(document)
   services.rightSidebarStatus = createRightSidebarStatusPort(context)
+  services.bottomWorkbench = createBottomWorkbenchPort(context)
 
   try {
     const panels = createSidebarPanelsPort(context, document)
