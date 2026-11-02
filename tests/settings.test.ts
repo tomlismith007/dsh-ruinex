@@ -6,7 +6,8 @@ import { activateTheme } from '../src/client/activation.ts'
 import { apply } from '../src/client/index.ts'
 import type { ThemeHostContext, ThemeLogger } from '../src/client/activation.ts'
 import { settingsFeature } from '../src/client/features/settings/mount.ts'
-import { DEFAULT_FEATURE_FLAGS } from '../src/client/contracts/settings.ts'
+import { DEFAULT_APPEARANCE, DEFAULT_FEATURE_FLAGS } from '../src/client/contracts/settings.ts'
+import { Simulate } from 'react-dom/test-utils'
 import type {
   SettingsPort, SettingsSnapshot, SettingsSurfacePort,
 } from '../src/client/contracts/settings.ts'
@@ -54,6 +55,9 @@ function createSettingsPort() {
     enabled: true,
     density: 'comfortable',
     features: DEFAULT_FEATURE_FLAGS,
+    accent: DEFAULT_APPEARANCE.accent,
+    radius: DEFAULT_APPEARANCE.radius,
+    font: DEFAULT_APPEARANCE.font,
   }
   const writes: Partial<SettingsSnapshot>[] = []
   const listeners = new Set<() => void>()
@@ -69,6 +73,9 @@ function createSettingsPort() {
         ...snapshot,
         ...patch,
         features: patch.features === undefined ? snapshot.features : { ...snapshot.features, ...patch.features },
+        accent: patch.accent ?? snapshot.accent,
+        radius: patch.radius ?? snapshot.radius,
+        font: patch.font ?? snapshot.font,
       }
       for (const listener of listeners) listener()
     },
@@ -198,5 +205,40 @@ test('feature toggles reinstall only the selected feature set', async () => {
     settings.port.write({ features: { ...DEFAULT_FEATURE_FLAGS, probe: false } })
   })
   assert.deepEqual(events, ['install', 'stop'])
+  harness.dispose()
+})
+
+test('accent, radius, and font controls write and apply through tokens', async () => {
+  const document = createDocument()
+  const harness = createHarness()
+  const settings = createSettingsPort()
+
+  await act(async () => {
+    activateTheme(harness.ctx, {
+      document,
+      features: [settingsFeature],
+      host: { settings: settings.port, settingsSurface: createSurface(document) },
+      logger: harness.logger,
+    })
+  })
+
+  const accent = document.querySelector<HTMLInputElement>('input[aria-label="Accent"]')
+  const radius = document.querySelector<HTMLInputElement>('input[aria-label="Radius"]')
+  const font = document.querySelector<HTMLInputElement>('input[aria-label="UI font"]')
+  assert.ok(accent)
+  assert.ok(radius)
+  assert.ok(font)
+  await act(async () => {
+    accent.value = '#123456'
+    Simulate.change(accent)
+    radius.value = '12'
+    Simulate.change(radius)
+    font.value = 'Inter'
+    Simulate.change(font)
+  })
+  assert.deepEqual(settings.writes.slice(-3), [{ accent: '#123456' }, { radius: 12 }, { font: 'Inter' }])
+  assert.equal(document.body.style.getPropertyValue('--dsc-accent'), '#123456')
+  assert.equal(document.body.style.getPropertyValue('--dsc-radius'), '12px')
+  assert.match(document.body.style.getPropertyValue('--dsc-font-ui'), /Inter/)
   harness.dispose()
 })

@@ -1,4 +1,7 @@
 export const THEME_TOKENS_ATTRIBUTE = 'data-dsc-theme-tokens'
+export const DEFAULT_ACCENT = '#4d6bfe'
+export const DEFAULT_RADIUS = 8
+export const DEFAULT_FONT = ''
 
 /**
  * The only source of theme color literals. Feature styles read `--dsc-*`;

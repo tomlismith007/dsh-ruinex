@@ -30,3 +30,4 @@ Tracker: [issues/](issues/). Spec: [../deepseek-workbench/spec.md](../deepseek-w
 | 23 Optional bottom workbench with better-sidebar and absent fallback | done | 2026-11-02 | Availability detection, CSS-only bottom panel, no shell/geometry; 49 tests; bundle 102,365 bytes |
 | 24 Browser entry conditional and system-browser fallback | done | 2026-11-02 | Host browser kind entry, no webview/tab registration; 51 tests; bundle 104,295 bytes |
 | 25 Settings feature toggles | done | 2026-11-02 | 16 feature flags, live reinstall, config-form adapter; 52 tests; bundle 106,925 bytes |
+| 26 Settings density, accent, radius, and optional font | done | 2026-11-02 | Appearance controls apply through --dsc-*; 53 tests; bundle 109,414 bytes |

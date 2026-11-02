@@ -31,6 +31,14 @@ const SETTINGS_CSS = `
   font-weight: 600;
 }
 
+.dsc-settings-input {
+  width: 120px;
+  accent-color: var(--dsc-accent);
+  color: var(--dsc-text);
+  font: inherit;
+  font-size: 12px;
+}
+
 .dsc-settings-feature-title {
   padding-top: 8px;
   color: var(--dsc-muted);

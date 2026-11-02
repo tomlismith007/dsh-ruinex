@@ -1,7 +1,7 @@
 import type { HostServices } from '../contracts/host.ts'
 import type { SearchItem, SearchPort, SearchSnapshot, SearchSurfacePort } from '../contracts/search.ts'
 import type { SettingsPort, SettingsSnapshot, SettingsSurfacePort } from '../contracts/settings.ts'
-import { FEATURE_TOGGLES } from '../contracts/settings.ts'
+import { DEFAULT_APPEARANCE, FEATURE_TOGGLES } from '../contracts/settings.ts'
 import type {
   SessionGroup, SidebarGroupsPort, SidebarGroupsSnapshot, SidebarGroupsSurfacePort,
 } from '../contracts/sidebar.ts'
@@ -159,11 +159,19 @@ function createSettingsPort(form: ConfigFormPort): SettingsPort {
       enabled?: unknown
       density?: unknown
       features?: Record<string, unknown>
+      accent?: unknown
+      radius?: unknown
+      font?: unknown
     }
     const next: SettingsSnapshot = {
       enabled: value.enabled !== false,
       density: value.density === 'compact' ? 'compact' : 'comfortable',
       features: Object.fromEntries(FEATURE_TOGGLES.map(toggle => [toggle.id, value.features?.[toggle.id] !== false])),
+      accent: typeof value.accent === 'string' && /^#[0-9a-f]{6}$/i.test(value.accent)
+        ? value.accent : DEFAULT_APPEARANCE.accent,
+      radius: typeof value.radius === 'number' && Number.isFinite(value.radius)
+        ? Math.max(0, Math.min(16, value.radius)) : DEFAULT_APPEARANCE.radius,
+      font: typeof value.font === 'string' ? value.font.slice(0, 64) : DEFAULT_APPEARANCE.font,
     }
     cache = { source, value: next }
     return next
@@ -175,6 +183,9 @@ function createSettingsPort(form: ConfigFormPort): SettingsPort {
       if (patch.enabled !== undefined) void form.set('enabled', patch.enabled)
       if (patch.density !== undefined) void form.set('density', patch.density)
       if (patch.features !== undefined) void form.set('features', patch.features)
+      if (patch.accent !== undefined) void form.set('accent', patch.accent)
+      if (patch.radius !== undefined) void form.set('radius', patch.radius)
+      if (patch.font !== undefined) void form.set('font', patch.font)
     },
   }
 }
