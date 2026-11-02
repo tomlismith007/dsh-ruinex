@@ -26,3 +26,4 @@ Tracker: [issues/](issues/). Spec: [../deepseek-workbench/spec.md](../deepseek-w
 | 19 Composer context ring and missing-projection fallback | done | 2026-11-02 | Host pressure ring, native seat restore, no breakdown; 42 tests; bundle 95,331 bytes |
 | 20 Composer attachment rail and host question-card styling | done | 2026-11-02 | Host-surface annotations, no attachment/question state; 44 tests; bundle 97,807 bytes |
 | 21 Right sidebar DockKit shell and tab styling | done | 2026-11-02 | CSS-only DockKit token theme, no tab/geometry ownership; 45 tests; bundle 99,204 bytes |
+| 22 Right sidebar pane boundaries and missing-service fallback | done | 2026-11-02 | Availability marker, no entries/registrations; 47 tests; bundle 100,523 bytes |

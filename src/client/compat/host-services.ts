@@ -26,6 +26,7 @@ import type {
   ComposerContextPort, ComposerContextSurfacePort, ContextRingSnapshot,
 } from '../contracts/composer-context.ts'
 import type { ComposerHostSurfacesPort } from '../contracts/composer-host-surfaces.ts'
+import type { RightSidebarStatusPort } from '../contracts/right-sidebar-status.ts'
 
 const SETTINGS_ENTRY = 'ui-skin-deepclaude'
 
@@ -92,6 +93,8 @@ export interface RuntimeHostContext {
     beginNavigation?(): void
     selectPanel?(id: string): void
   }
+  readonly sidebarRight?: { openTab?(kind: string, options?: unknown): void }
+  readonly sidebarRightTabs?: { get?(kind: string): unknown }
   readonly uiSession?: {
     readonly sessionStatus?: ListStore<ReadonlyMap<string, SessionStatus>>
     readonly currentSessionId?: string | null
@@ -802,6 +805,21 @@ function createComposerHostSurfaces(document: Document): ComposerHostSurfacesPor
   }
 }
 
+
+function createRightSidebarStatusPort(context: RuntimeHostContext): RightSidebarStatusPort {
+  const sidebar = context.sidebarRight
+  const tabs = context.sidebarRightTabs
+  const available = typeof sidebar?.openTab === 'function'
+  return {
+    getSnapshot: () => ({
+      available,
+      tabs: available && typeof tabs?.get === 'function'
+        ? ['files', 'terminal', 'browser', 'dsh-context'].filter(kind => tabs.get?.(kind) !== undefined)
+        : [],
+    }),
+  }
+}
+
 function createSearchSurface(document: Document): SearchSurfacePort {
   return {
     mountEntry(open) {
@@ -860,6 +878,7 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
     composerContext?: ComposerContextPort
     composerContextSurface?: ComposerContextSurfacePort
     composerHostSurfaces?: ComposerHostSurfacesPort
+    rightSidebarStatus?: RightSidebarStatusPort
   } = {}
 
   try {
@@ -913,6 +932,7 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
     services.composerContextSurface = createComposerContextSurface(document)
   }
   services.composerHostSurfaces = createComposerHostSurfaces(document)
+  services.rightSidebarStatus = createRightSidebarStatusPort(context)
 
   try {
     const panels = createSidebarPanelsPort(context, document)

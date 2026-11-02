@@ -11,6 +11,7 @@ import type { ComposerEffortPort, ComposerEffortSurfacePort } from './composer-e
 import type { ComposerPermissionPort, ComposerPermissionSurfacePort } from './composer-permissions.ts'
 import type { ComposerContextPort, ComposerContextSurfacePort } from './composer-context.ts'
 import type { ComposerHostSurfacesPort } from './composer-host-surfaces.ts'
+import type { RightSidebarStatusPort } from './right-sidebar-status.ts'
 
 /** Ports the theme may receive from the host; every member is optional. */
 export interface HostServices {
@@ -36,4 +37,5 @@ export interface HostServices {
   readonly composerContext?: ComposerContextPort
   readonly composerContextSurface?: ComposerContextSurfacePort
   readonly composerHostSurfaces?: ComposerHostSurfacesPort
+  readonly rightSidebarStatus?: RightSidebarStatusPort
 }

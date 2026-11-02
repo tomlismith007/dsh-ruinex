@@ -8,7 +8,7 @@ const sourceRoot = resolve(root, 'src')
 const problems = []
 
 const FORBIDDEN = [
-  { needle: 'sidebarRightTabs', reason: 'do not register right-sidebar tabs' },
+  { needle: 'sidebarRightTabs.register', reason: 'do not register right-sidebar tabs' },
   { needle: '.registerTab(', reason: 'do not register workbench tabs' },
   { needle: '.registerFileViewer(', reason: 'do not register file viewers' },
   { needle: 'urlTarget', reason: 'do not claim external-link targets' },

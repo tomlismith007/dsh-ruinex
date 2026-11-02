@@ -9,6 +9,7 @@ import { conversationHeaderFeature } from './conversation-header/mount.ts'
 import { conversationNoticesFeature } from './conversation-notices/mount.ts'
 import { conversationProcessFeature } from './conversation-process/mount.ts'
 import { conversationScrollFeature } from './conversation-scroll/mount.ts'
+import { rightSidebarStatusFeature } from './right-sidebar-status/mount.ts'
 import { rightSidebarThemeFeature } from './right-sidebar/mount.ts'
 import { searchFeature } from './search/mount.ts'
 import { sidebarEditorFeature } from './sidebar-editor/mount.ts'
@@ -17,4 +18,4 @@ import { settingsFeature } from './settings/mount.ts'
 import { themeTokensFeature } from '../theme/mount.ts'
 
 /** The assembly list: features installed by the public client entry. */
-export const FEATURES: readonly ThemeFeature[] = [themeTokensFeature, hostBuildFeature, settingsFeature, searchFeature, sidebarGroupsFeature, sidebarEditorFeature, conversationHeaderFeature, conversationProcessFeature, conversationNoticesFeature, conversationScrollFeature, composerModelFeature, composerEffortFeature, composerPermissionFeature, composerContextFeature, composerHostSurfacesFeature, rightSidebarThemeFeature]
+export const FEATURES: readonly ThemeFeature[] = [themeTokensFeature, hostBuildFeature, settingsFeature, searchFeature, sidebarGroupsFeature, sidebarEditorFeature, conversationHeaderFeature, conversationProcessFeature, conversationNoticesFeature, conversationScrollFeature, composerModelFeature, composerEffortFeature, composerPermissionFeature, composerContextFeature, composerHostSurfacesFeature, rightSidebarStatusFeature, rightSidebarThemeFeature]
