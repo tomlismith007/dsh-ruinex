@@ -8,11 +8,18 @@ const sourceRoot = resolve(root, 'src')
 const problems = []
 
 const FORBIDDEN = [
-  ['sidebarRightTabs', 'do not register right-sidebar tabs'],
-  ['.registerTab(', 'do not register workbench tabs'],
-  ['.registerFileViewer(', 'do not register file viewers'],
-  ['urlTarget', 'do not claim external-link targets'],
+  { needle: 'sidebarRightTabs', reason: 'do not register right-sidebar tabs' },
+  { needle: '.registerTab(', reason: 'do not register workbench tabs' },
+  { needle: '.registerFileViewer(', reason: 'do not register file viewers' },
+  { needle: 'urlTarget', reason: 'do not claim external-link targets' },
 ]
+
+const ALLOWED_IMPORTS = {
+  client: new Set(['client', 'shared']),
+  host: new Set(['host', 'shared']),
+  shared: new Set(['shared']),
+  root: new Set(['client', 'host', 'shared', 'root']),
+}
 
 function normalize(path) {
   return path.split(sep).join('/')
@@ -36,7 +43,7 @@ function layer(path) {
 
 function imports(source) {
   const found = []
-  const pattern = /(?:from\s+|import\s*\()\s*['"]([^'"]+)['"]/g
+  const pattern = /(?:from|import)\s*(?:\(\s*)?['"]([^'"]+)['"]/g
   for (const match of source.matchAll(pattern)) {
     if (match[1] !== undefined) found.push(match[1])
   }
@@ -47,17 +54,19 @@ for (const file of await list(sourceRoot)) {
   if (!/\.(ts|tsx)$/.test(file)) continue
   const path = normalize(relative(root, file))
   const source = await readFile(file, 'utf8')
-  for (const [needle, reason] of FORBIDDEN) {
+  for (const { needle, reason } of FORBIDDEN) {
     if (source.includes(needle)) problems.push(`${path}: ${reason} (${needle})`)
   }
   for (const specifier of imports(source)) {
     if (!specifier.startsWith('.')) continue
     const target = normalize(relative(root, resolve(dirname(file), specifier)))
+    if (!target.startsWith('src/')) {
+      problems.push(`${path}: source import leaves src (${specifier})`)
+      continue
+    }
     const from = layer(path)
     const to = layer(target)
-    if (from === 'client' && to === 'host') problems.push(`${path}: client must not import host`)
-    if (from === 'host' && to === 'client') problems.push(`${path}: host must not import client`)
-    if (from === 'shared' && (to === 'client' || to === 'host')) problems.push(`${path}: shared must not import ${to}`)
+    if (!ALLOWED_IMPORTS[from].has(to)) problems.push(`${path}: ${from} cannot import ${to}`)
   }
 }
 

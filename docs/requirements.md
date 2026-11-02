@@ -119,7 +119,7 @@ Acceptance criteria:
 - FR7: The theme must support zh/en copy where it owns copy; host copy remains host-owned.
 - FR8: Keyboard and ARIA behavior must match the host controls the theme replaces or extends.
 - FR9: All observers, timers, listeners, and injected nodes must clean up on unmount.
-- FR10: The theme must build as one package with a browser client half and no host half unless a Node-side capability is proven necessary.
+- FR10: The theme must build as one package with a browser client half and no host half beyond the minimal Cordis/DSH loader entry, unless a Node-side capability is proven necessary. The loader entry stays route-free and service-free until then.
 
 ## 7. Non-functional requirements
 

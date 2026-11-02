@@ -26,7 +26,7 @@
 ## Implementation log
 
 - 2026-11-02: Implemented at the activation seam.
-- Behavior: activation publishes `data-dsh-deepclaude` + `data-dsc-theme`, preserves `data-ds-dark-theme`, isolates feature failures, and tears down idempotently without moving host nodes.
-- Tests: 3 passing in `tests/activation.test.ts` (markers/teardown, failure isolation, idempotent cleanup).
-- Gates: `npm run check` passes (typecheck, architecture, tests, build).
-- Artifacts: client and host bundles build under `lib/`.
+- Behavior: activation publishes `data-dsh-deepclaude` + `data-dsc-theme`, preserves `data-ds-dark-theme`, isolates feature failures, provides a per-feature cleanup scope, keeps markers leased across overlapping activations, and tears down idempotently without moving host nodes.
+- Tests: 6 passing (`tests/activation.test.ts`, `tests/dist.test.ts`) covering markers/teardown, failure isolation, cleanup order, overlapping activations, idempotent teardown, and the built client bundle entry.
+- Code review fixes: added cleanup scope, marker lease, public bundle smoke, bundle-size gate, side-effect import detection, README, and clarified the minimal host loader entry in the spec/requirements.
+- Gates: `npm run check` passes (typecheck, architecture, 6 tests, build, 4,015-byte client bundle vs 1.5 MB budget).

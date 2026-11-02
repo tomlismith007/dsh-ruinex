@@ -131,7 +131,7 @@ The user gets a coherent DeepSeek workbench without losing the host or their plu
 
 ### Architecture
 
-- Use React 18 + TypeScript + esbuild, one package, client-side plugin entry. The host provides React and Cordis services; the theme does not bundle them.
+- Use React 18 + TypeScript + esbuild, one package, client-side plugin entry, plus the minimal Cordis/DSH host loader entry. The host provides React and Cordis services; the theme does not bundle them. No Node-side routes/services until a feature proves they are necessary.
 - Use the host's slots for new UI, host services/ports for data, and a small compat layer only where the host exposes no service. Do not build a custom scheduler or manifest engine in v1.
 - Feature modules own their components, ports, and styles. A typed feature environment provides config, host ports, logger, and a cleanup scope; teardown runs in reverse acquisition order and isolates failures.
 - Keep the top-level service injection minimal (`slots`, `theme`, `locale`); use feature-level injection or `ctx.get` for optional services.
@@ -168,7 +168,7 @@ The user gets a coherent DeepSeek workbench without losing the host or their plu
 
 ### Root markers, tokens, and appearance
 
-- Publish `data-dsh-deepclaude` and `data-dsc-theme` on the document, and preserve `data-ds-dark-theme` / `color-scheme`.
+- Publish `data-dsh-deepclaude` and `data-dsc-theme` on `document.body`, and preserve `data-ds-dark-theme` / `color-scheme`.
 - Token prefix: `--dsc-*`. One CSS token source and one TypeScript token map; no JSON-generated token pipeline in v1.
 - DeepSeek-only: DeepSeek accent and brand, Claude-Code-Desktop-like density and layout, no brand skin switch. Light/dark follows the host.
 - Use semantic surface/ink/border tokens and a small public token set; feature-private tokens stay private.

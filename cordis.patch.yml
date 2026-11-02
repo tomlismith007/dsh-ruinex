@@ -1,5 +1,3 @@
 - insert:
     - id: ui-skin-deepclaude
       name: dsh-deepclaude
-      config:
-        enabled: true

@@ -1,6 +1,6 @@
 /**
- * The host half is intentionally empty for the activation slice. The theme's
- * browser half owns the root markers and lifecycle; host-side services will
- * only be added when a feature genuinely needs Node-side capability.
+ * The DSH/Cordis loader registers the package through this host entry. It stays
+ * route-free and service-free until a feature proves that Node-side capability
+ * is required; the browser half owns the theme itself.
  */
 export function apply(): void {}

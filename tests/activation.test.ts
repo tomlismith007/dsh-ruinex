@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
-import { activateTheme, apply } from '../src/client/activation.ts'
+import { apply } from '../src/client/index.ts'
+import { activateTheme } from '../src/client/activation.ts'
 import type { ThemeFeature, ThemeHostContext, ThemeLogger } from '../src/client/activation.ts'
 
 function createDocument() {
@@ -77,11 +78,11 @@ test('a failing feature does not prevent later features from installing and clea
     },
     {
       id: 'working',
-      install() {
+      install(env) {
         events.push('working')
-        return () => {
+        env.cleanup.add(() => {
           events.push('working:stop')
-        }
+        })
       },
     },
   ]
@@ -98,6 +99,42 @@ test('a failing feature does not prevent later features from installing and clea
   assert.equal(document.body.hasAttribute('data-dsh-deepclaude'), false)
 })
 
+test('feature cleanup runs before the root markers are removed', () => {
+  const document = createDocument()
+  const harness = createHarness()
+  let markerDuringCleanup = false
+  const dispose = activateTheme(harness.ctx, {
+    document,
+    features: [{
+      id: 'cleanup-order',
+      install(env) {
+        env.cleanup.add(() => {
+          markerDuringCleanup = document.body.hasAttribute('data-dsh-deepclaude')
+        })
+      },
+    }],
+    logger: harness.logger,
+  })
+
+  dispose()
+
+  assert.equal(markerDuringCleanup, true)
+  assert.equal(document.body.hasAttribute('data-dsh-deepclaude'), false)
+})
+
+test('overlapping activations keep the root markers until the last teardown', () => {
+  const document = createDocument()
+  const harness = createHarness()
+  const first = activateTheme(harness.ctx, { document, logger: harness.logger })
+  const second = activateTheme(harness.ctx, { document, logger: harness.logger })
+
+  assert.equal(document.body.getAttribute('data-dsh-deepclaude'), 'true')
+  first()
+  assert.equal(document.body.getAttribute('data-dsh-deepclaude'), 'true')
+  second()
+  assert.equal(document.body.hasAttribute('data-dsh-deepclaude'), false)
+})
+
 test('teardown is idempotent', () => {
   const document = createDocument()
   const harness = createHarness()
@@ -106,10 +143,10 @@ test('teardown is idempotent', () => {
     document,
     features: [{
       id: 'one',
-      install() {
-        return () => {
+      install(env) {
+        env.cleanup.add(() => {
           stops += 1
-        }
+        })
       },
     }],
     logger: harness.logger,
