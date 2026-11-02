@@ -4,14 +4,14 @@
 
 **Blocked by:** 15 (Composer model picker core and host fallback)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The Effort control shows available levels and current value.
-- [ ] Keyboard/pointer changes write through the host effort service.
-- [ ] The top level keeps the required visual/motion treatment; reduced motion is respected.
-- [ ] When the host effort service is absent, no duplicate slider is rendered and the host control remains usable.
-- [ ] The control has an accessible name/value and keyboard operation.
-- [ ] Opening Effort stays within the performance target; cleanup removes listeners.
+- [x] The Effort control shows available levels and current value.
+- [x] Keyboard/pointer changes write through the host effort service.
+- [x] The top level keeps the required visual/motion treatment; reduced motion is respected.
+- [x] When the host effort service is absent, no duplicate slider is rendered and the host control remains usable.
+- [x] The control has an accessible name/value and keyboard operation.
+- [x] Opening Effort stays within the performance target; cleanup removes listeners.
 
 **Not in this ticket:**
 - No permission card (ticket 18), no context ring (ticket 19), no attachments/question card (ticket 20).
@@ -21,3 +21,11 @@
 **Constraints:**
 - Use the host effort port; no duplicate effort state.
 - Do not replace the host control when the service is absent.
+
+## Implementation log
+
+- 2026-11-02: Implemented the composer Effort range slider.
+- UI: native range input over the host effort seat, current level caption, `aria-valuetext`, max-level styling, token focus ring.
+- Data: `ComposerEffortPort` reads the selected model's `reasoning.efforts`; changes write through `directory.select({provider,model,reasoningEffort})`.
+- Host adapter hides/restores the native effort seat; missing directory/slot leaves the native control visible.
+- Tests: slider value/selection write, native seat restore, missing-host fallback; 38 tests total; client bundle 83,415 bytes.

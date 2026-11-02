@@ -21,3 +21,4 @@ Tracker: [issues/](issues/). Spec: [../deepseek-workbench/spec.md](../deepseek-w
 | 14 Conversation scroll pill | done | 2026-11-02 | Passive scroll progress pill, reduced motion; 32 tests; bundle 68,029 bytes |
 | 15 Composer model picker core and host fallback | done | 2026-11-02 | Provider groups, selection write, native seat restore; 34 tests; bundle 75,198 bytes |
 | 16 Composer model search, submenu, and unknown-model icons | done | 2026-11-02 | Search, provider collapse, icon fallback, Enter; 36 tests; bundle 77,897 bytes |
+| 17 Composer Effort control and host fallback | done | 2026-11-02 | Range slider, reasoning selection, native seat restore; 38 tests; bundle 83,415 bytes |

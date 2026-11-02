@@ -16,6 +16,9 @@ import type { ConversationScrollSurfacePort } from '../contracts/conversation-sc
 import type {
   ComposerModelPort, ComposerModelSurfacePort, ModelEntry, ModelSnapshot,
 } from '../contracts/composer-model.ts'
+import type {
+  ComposerEffortPort, ComposerEffortSurfacePort, EffortOption, EffortSnapshot,
+} from '../contracts/composer-effort.ts'
 
 const SETTINGS_ENTRY = 'ui-skin-deepclaude'
 
@@ -84,7 +87,14 @@ export interface RuntimeHostContext {
         readonly groups?: readonly {
           readonly id: string
           readonly name?: string
-          readonly models: readonly { readonly id: string; readonly name?: string }[]
+          readonly models: readonly {
+            readonly id: string
+            readonly name?: string
+            readonly reasoning?: {
+              readonly efforts?: readonly { readonly id: string; readonly name: string }[]
+              readonly defaultEffort?: string
+            }
+          }[]
         }[]
         readonly current?: { readonly provider: string; readonly model: string } | null
       }>
@@ -580,6 +590,69 @@ function createComposerModelSurface(document: Document): ComposerModelSurfacePor
   }
 }
 
+
+function createComposerEffortPort(context: RuntimeHostContext): ComposerEffortPort | null {
+  const sessionId = context.uiSession?.currentSessionId
+  const directories = context.modelDirectories
+  if (sessionId === undefined || sessionId === null || directories === undefined) return null
+  const directory = directories.directoryFor(sessionId)
+  let cache: { source: unknown; value: EffortSnapshot } | null = null
+  const read = (): EffortSnapshot => {
+    const source = directory.store.getSnapshot()
+    if (cache !== null && cache.source === source) return cache.value
+    const current = source.current
+    const model = current === null || current === undefined
+      ? undefined
+      : (source.groups ?? []).find(group => group.id === current.provider)
+        ?.models.find(entry => entry.id === current.model)
+    const options: EffortOption[] = (model?.reasoning?.efforts ?? []).map(effort => ({
+      id: effort.id,
+      name: effort.name,
+    }))
+    const selected = current === null || current === undefined
+      ? undefined
+      : (source as { readonly currentReasoningEffort?: string }).currentReasoningEffort
+        ?? model?.reasoning?.defaultEffort
+    const value: EffortSnapshot = { options, selected }
+    cache = { source, value }
+    return value
+  }
+  return {
+    getSnapshot: read,
+    subscribe: listener => directory.store.subscribe(listener),
+    select(effort) {
+      const state = directory.store.getSnapshot()
+      const current = state.current
+      if (current === null || current === undefined) return
+      void directory.select({
+        provider: current.provider,
+        model: current.model,
+        ...(effort === undefined ? {} : { reasoningEffort: effort }),
+      })
+    },
+    ...(directory.load === undefined ? {} : { load: () => { void directory.load?.() } }),
+  }
+}
+
+function createComposerEffortSurface(document: Document): ComposerEffortSurfacePort {
+  return {
+    mount(element) {
+      const host = document.querySelector<HTMLElement>('[data-slot="conversation.input.effort"]')
+      if (host === null) return () => {}
+      const previous = [...host.children].map(child => ({
+        child: child as HTMLElement,
+        hidden: (child as HTMLElement).hidden,
+      }))
+      for (const entry of previous) entry.child.hidden = true
+      host.append(element)
+      return () => {
+        element.remove()
+        for (const entry of previous) entry.child.hidden = entry.hidden
+      }
+    },
+  }
+}
+
 function createSearchSurface(document: Document): SearchSurfacePort {
   return {
     mountEntry(open) {
@@ -631,6 +704,8 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
     conversationScroll?: ConversationScrollSurfacePort
     composerModel?: ComposerModelPort
     composerModelSurface?: ComposerModelSurfacePort
+    composerEffort?: ComposerEffortPort
+    composerEffortSurface?: ComposerEffortSurfacePort
   } = {}
 
   try {
@@ -667,6 +742,11 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
   if (composerModel !== null && document.querySelector('[data-slot="conversation.input.model"]') !== null) {
     services.composerModel = composerModel
     services.composerModelSurface = createComposerModelSurface(document)
+  }
+  const composerEffort = createComposerEffortPort(context)
+  if (composerEffort !== null && document.querySelector('[data-slot="conversation.input.effort"]') !== null) {
+    services.composerEffort = composerEffort
+    services.composerEffortSurface = createComposerEffortSurface(document)
   }
 
   try {
