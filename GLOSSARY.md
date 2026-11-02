@@ -1,0 +1,85 @@
+# dsh-deepclaude Glossary
+
+Project language for the `dsh-deepclaude` effort. This is a glossary, not a spec; decisions, requirements, and implementation details live elsewhere.
+
+## Scope
+
+**架构包 (Architecture package)**:
+This Wayfinder effort's deliverable: requirements, architecture, design system, compatibility contract, component roadmap, and a `src/` interface skeleton, with no business implementation.
+_Avoid_: "v1", "the plan" when the deliverable is meant.
+
+**v1 实现 (v1 implementation)**:
+The later first workbench implementation: left sidebar, conversation, composer core, and right dual workbench.
+_Avoid_: "v1" without saying whether it means the architecture package or the implementation.
+
+## Actors and ownership
+
+**宿主 (Host)**:
+DSH Desktop itself (the macOS/Windows application) and its UI runtime.
+_Avoid_: "the app" when the host is meant.
+
+**主题插件 (Theme plugin)**:
+`dsh-deepclaude`, the plugin this repository will build. It adds a DeepSeek-branded workbench layer; it is not the host.
+_Avoid_: "theme" alone.
+
+**第三方插件 (Third-party plugin)**:
+Any other DSH plugin installed alongside the theme plugin, for example `dsh-better-sidebar`, `dsh-context`, `dshmarket`.
+_Avoid_: "plugin" when the theme plugin is meant.
+
+**组件 (Component)**:
+A user-visible UI unit. It is not the same thing as a source file, a feature module, or a host slot.
+_Avoid_: "widget" for a whole feature.
+
+**功能模块 (Feature)**:
+A cohesive installable slice of the theme plugin, usually owning a component set, its ports, and its styles.
+_Avoid_: "component" when the installable slice is meant.
+
+**所有权层级 (Ownership tier)**:
+The party responsible for a surface: **host-owned**, **theme-owned**, **host-slot extension**, **plugin-owned/integrated**, or **out of scope**.
+_Avoid_: "owner" without naming the tier.
+
+## Surfaces
+
+**右侧栏 (Right sidebar)**:
+The host's native right-side column and its DockKit tabs and panes.
+_Avoid_: "right panel" when the host column is meant.
+
+**底部工作台 (Bottom workbench)**:
+The self-drawn bottom panel provided by `dsh-better-sidebar`, used for terminal tabs and split panes.
+_Avoid_: "bottom panel" when the plugin-owned workbench is meant.
+
+**双工作台 (Dual workbench)**:
+The combined right sidebar + bottom workbench layout.
+_Avoid_: "workbench" alone.
+
+## Compatibility
+
+**兼容性分级 (Compatibility tier)**:
+The tested level of coexistence: **Supported** (verified installed matrix), **Best-effort** (public slots/ports only), or **Unsupported** (custom renderers, other themes, DOM replacers).
+_Avoid_: "compatible" without a tier.
+
+**共存 (Coexistence)**:
+The host and third-party plugins keep working when the theme is installed; visual identity is not required to match.
+_Avoid_: using "compatibility" to promise pixel identity.
+
+**回退 (Fallback)**:
+The defined behavior when a host service or optional plugin is absent; it is part of the requirement, not an implementation afterthought.
+_Avoid_: "graceful degradation" without naming the fallback.
+
+## Architecture
+
+**端口 (Port)**:
+A narrow typed adapter between the theme plugin and a host or third-party service. Ports isolate the plugin from host internals.
+_Avoid_: "API" when the adapter is meant.
+
+**宿主契约 (Host contract)**:
+The set of selectors, services, slots, attributes, and build characteristics the plugin relies on. It must be explicit and testable.
+_Avoid_: "host internals" as a synonym for the contract.
+
+**设计令牌 (Design token)**:
+A named visual value (`--dsc-*`) shared by CSS and TypeScript. Tokens are the theme's styling contract.
+_Avoid_: "CSS variable" when the contract is meant.
+
+**根标记 (Root marker)**:
+The document attributes that identify the theme as installed: `data-dsh-deepclaude` and `data-dsc-theme`.
+_Avoid_: "theme class".

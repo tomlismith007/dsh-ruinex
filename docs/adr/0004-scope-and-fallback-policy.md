@@ -1,0 +1,11 @@
+---
+status: accepted
+---
+
+# v1 scope and fallback policy
+
+The architecture package is separate from the v1 implementation. V1 covers the left sidebar, conversation, composer core, and right dual workbench; it owns only the host-projection-driven context ring as a context fallback, and provides no custom context breakdown, cost, balance, or peak UI. Compatibility is tiered as Supported (verified installed matrix), Best-effort (public slots/ports), and Unsupported (custom renderers, other themes, DOM replacers).
+
+Consequences: v1 is narrower and more testable; users without `dsh-context` keep the host context surface, and there is no fee UI unless a plugin owns it. `dsh-cost-meter` is uninstalled and removed from the supported matrix.
+
+Considered options: duplicating Context and fee panels (rejected: duplicate UI and inconsistent data), and promising arbitrary plugin compatibility (rejected: untestable).

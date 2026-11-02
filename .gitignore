@@ -1,0 +1,8 @@
+node_modules/
+lib/
+.cache/
+artifacts/
+dsh-claude-style/
+dsh-claude-desktop-theme/
+*.log
+.DS_Store
