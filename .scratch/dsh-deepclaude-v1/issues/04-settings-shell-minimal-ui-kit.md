@@ -29,4 +29,4 @@
 - UI: row, switch, and segmented control in `src/client/ui`; enable and density settings; `data-dsc-density` applies live.
 - Tests: settings writes, density application, teardown, and missing-host fallback; full suite 13 passing.
 - Gates: `npm run check` passes; client bundle 16,327 bytes.
-- Note: the real host config-form adapter is still a later integration step; this ticket tests the port seam.
+- Host adapter: `compat/host-services.ts` now builds the settings port from the real config-form service; the port seam is also tested directly.

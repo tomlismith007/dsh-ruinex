@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { act } from 'react'
 import { activateTheme } from '../src/client/activation.ts'
+import { apply } from '../src/client/index.ts'
 import type { ThemeHostContext, ThemeLogger } from '../src/client/activation.ts'
 import { settingsFeature } from '../src/client/features/settings/mount.ts'
 import type {
@@ -131,5 +132,32 @@ test('no settings host leaves the host settings surface untouched', () => {
   assert.equal(document.querySelector('[data-dsc-settings]'), null)
   assert.equal(document.querySelector('style[data-dsc-settings-style]'), null)
   assert.equal(document.body.getAttribute('data-dsh-deepclaude'), 'true')
+  harness.dispose()
+})
+
+test('a disabled settings snapshot mounts only the settings shell', async () => {
+  const document = createDocument()
+  const harness = createHarness()
+  const settings = createSettingsPort()
+  settings.port.write({ enabled: false })
+  const installed: string[] = []
+  const probe = {
+    id: 'probe',
+    install() {
+      installed.push('probe')
+    },
+  }
+
+  await act(async () => {
+    apply(harness.ctx, {
+      document,
+      features: [probe, settingsFeature],
+      host: { settings: settings.port, settingsSurface: createSurface(document) },
+      logger: harness.logger,
+    })
+  })
+
+  assert.deepEqual(installed, [])
+  assert.ok(document.querySelector('[data-dsc-settings]'))
   harness.dispose()
 })

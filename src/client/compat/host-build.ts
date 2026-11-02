@@ -13,15 +13,14 @@ export interface HostBuildInfo {
 
 interface KnownBuild {
   readonly id: string
-  readonly platform: string
   readonly frameClass: string
   readonly support: HostSupport
 }
 
 /** Frame classes verified from the shipped host builds. macOS rc.5 still needs an app.asar check. */
 const KNOWN_BUILDS: readonly KnownBuild[] = [
-  { id: 'dsh-0.2.1-rc.5-win32', platform: 'win32', frameClass: 'mP3x-q_frame', support: 'supported' },
-  { id: 'dsh-0.2.1-rc.3-darwin', platform: 'darwin', frameClass: 'PIRFFq_frame', support: 'best-effort' },
+  { id: 'dsh-0.2.1-rc.5-win32', frameClass: 'mP3x-q_frame', support: 'supported' },
+  { id: 'dsh-0.2.1-rc.3-darwin', frameClass: 'PIRFFq_frame', support: 'best-effort' },
 ]
 
 const HOST_BUILD_ATTR = 'data-dsc-host-build'

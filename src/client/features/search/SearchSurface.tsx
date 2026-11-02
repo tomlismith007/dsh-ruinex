@@ -63,6 +63,13 @@ export function SearchSurface({ state, port, onClose }: SearchSurfaceProps) {
     setActive(0)
   }, [query, tab])
 
+  useEffect(() => {
+    if (!open) return
+    setQuery('')
+    setTab('all')
+    setActive(0)
+  }, [open])
+
   if (!open) return null
 
   const trimmed = query.trim()
@@ -81,6 +88,17 @@ export function SearchSurface({ state, port, onClose }: SearchSurfaceProps) {
     onClose()
   }
 
+  const onTabKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    const index = TABS.findIndex(option => option.id === tab)
+    const step = event.key === 'ArrowRight' ? 1 : -1
+    const next = TABS[(index + step + TABS.length) % TABS.length]
+    if (next === undefined) return
+    setTab(next.id)
+    event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[TABS.indexOf(next)]?.focus()
+  }
+
   const onKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
@@ -97,13 +115,13 @@ export function SearchSurface({ state, port, onClose }: SearchSurfaceProps) {
 
   return (
     <div className="dsc-search-overlay" data-dsc-search>
-      <div className="dsc-search-dialog" role="dialog" aria-modal="true" aria-label="Search">
+      <div className="dsc-search-dialog" role="dialog" aria-modal="true" aria-label="Search titles and recent items">
         <div className="dsc-search-head">
           <input
             ref={field}
             className="dsc-search-field"
-            placeholder="Search"
-            aria-label="Search"
+            placeholder="Search titles"
+            aria-label="Search titles"
             role="combobox"
             aria-expanded="true"
             aria-autocomplete="list"
@@ -117,7 +135,7 @@ export function SearchSurface({ state, port, onClose }: SearchSurfaceProps) {
             Close
           </button>
         </div>
-        <div className="dsc-search-tabs" role="tablist" aria-label="Search type">
+        <div className="dsc-search-tabs" role="tablist" aria-label="Search type" onKeyDown={onTabKey}>
           {TABS.map(option => (
             <button
               key={option.id}
@@ -125,6 +143,7 @@ export function SearchSurface({ state, port, onClose }: SearchSurfaceProps) {
               className="dsc-search-tab"
               role="tab"
               aria-selected={tab === option.id}
+              aria-controls="dsc-search-results"
               onClick={() => setTab(option.id)}
             >
               {option.label}

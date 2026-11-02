@@ -18,17 +18,10 @@ body[data-dsh-deepclaude] {
   --dsc-font-ui: "Geist", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --dsc-font-code: "Geist Mono", "JetBrains Mono", ui-monospace, monospace;
   --dsc-radius: 8px;
+  --dsc-row-padding: 10px;
   background: var(--dsc-canvas);
   color: var(--dsc-text);
   font-family: var(--dsc-font-ui);
-}
-
-body[data-dsh-deepclaude] :where([data-slot="sidebar"]) {
-  background: var(--dsc-sidebar);
-}
-
-body[data-dsh-deepclaude] :where([data-slot="main"]) {
-  background: var(--dsc-canvas);
 }
 
 body[data-dsh-deepclaude] :focus-visible {
@@ -36,8 +29,11 @@ body[data-dsh-deepclaude] :focus-visible {
   outline-offset: 2px;
 }
 
-body[data-dsh-deepclaude][data-ds-dark-theme],
-body[data-dsh-deepclaude][data-theme="dark"] {
+body[data-dsh-deepclaude][data-dsc-density="compact"] {
+  --dsc-row-padding: 6px;
+}
+
+body[data-dsh-deepclaude][data-ds-dark-theme] {
   --dsc-accent: #7f9bff;
   --dsc-canvas: #141414;
   --dsc-sidebar: #111111;

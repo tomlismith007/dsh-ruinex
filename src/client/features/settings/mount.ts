@@ -17,7 +17,7 @@ const SETTINGS_CSS = `
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 10px 0;
+  padding: var(--dsc-row-padding) 0;
   border-bottom: 1px solid var(--dsc-border);
 }
 

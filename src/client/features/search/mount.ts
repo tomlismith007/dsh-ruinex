@@ -198,6 +198,7 @@ export const searchFeature: ThemeFeature = {
     }
 
     const onShortcut = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return
       if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return
       event.preventDefault()
       openSurface()

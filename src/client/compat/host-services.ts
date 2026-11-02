@@ -1,0 +1,201 @@
+import type { HostServices } from '../contracts/host.ts'
+import type { SearchItem, SearchPort, SearchSnapshot, SearchSurfacePort } from '../contracts/search.ts'
+import type { SettingsPort, SettingsSnapshot, SettingsSurfacePort } from '../contracts/settings.ts'
+
+const SETTINGS_ENTRY = 'ui-skin-deepclaude'
+
+interface ConfigFormPort {
+  getSnapshot(): { readonly value?: unknown }
+  subscribe(listener: () => void): () => void
+  set(field: string, value: unknown): unknown
+}
+
+interface SessionRow {
+  readonly displayTitle?: string
+  readonly title?: string
+  readonly updatedAt?: number
+  readonly running?: boolean
+  readonly blank?: boolean
+  readonly origin?: string
+}
+
+interface SessionList {
+  readonly ids: readonly string[]
+  readonly byId: Readonly<Record<string, SessionRow>>
+}
+
+interface WorkspaceItem {
+  readonly workspaceId: string
+  readonly title: string
+  readonly path: string
+  readonly sessionIds: readonly string[]
+}
+
+interface WorkspaceList {
+  readonly items: readonly WorkspaceItem[]
+}
+
+interface ListStore<T> {
+  getSnapshot(): T
+  subscribe(listener: () => void): () => void
+}
+
+/** The subset of the DSH/Cordis context the theme's host adapter reads. */
+export interface RuntimeHostContext {
+  readonly configForms?: { get(id: string): ConfigFormPort | undefined }
+  readonly sessions?: { readonly list?: ListStore<SessionList> }
+  readonly workspaces?: { readonly list?: ListStore<WorkspaceList> }
+  readonly uiWorkspace?: {
+    openSession?(id: string): void
+    openWorkspace?(id: string): void
+  }
+  readonly layout?: {
+    beginNavigation?(): void
+    selectPanel?(id: string): void
+  }
+}
+
+function createSettingsPort(form: ConfigFormPort): SettingsPort {
+  let cache: { source: unknown; value: SettingsSnapshot } | null = null
+  const read = (): SettingsSnapshot => {
+    const source = form.getSnapshot()
+    if (cache !== null && cache.source === source) return cache.value
+    const value = (source.value ?? {}) as { enabled?: unknown; density?: unknown }
+    const next: SettingsSnapshot = {
+      enabled: value.enabled !== false,
+      density: value.density === 'compact' ? 'compact' : 'comfortable',
+    }
+    cache = { source, value: next }
+    return next
+  }
+  return {
+    getSnapshot: read,
+    subscribe: listener => form.subscribe(listener),
+    write(patch) {
+      if (patch.enabled !== undefined) void form.set('enabled', patch.enabled)
+      if (patch.density !== undefined) void form.set('density', patch.density)
+    },
+  }
+}
+
+function createSearchPort(
+  sessions: ListStore<SessionList>,
+  workspaces: ListStore<WorkspaceList>,
+  context: RuntimeHostContext,
+): SearchPort {
+  let cache: { sessions: SessionList; workspaces: WorkspaceList; value: SearchSnapshot } | null = null
+  const read = (): SearchSnapshot => {
+    const sessionList = sessions.getSnapshot()
+    const workspaceList = workspaces.getSnapshot()
+    if (cache !== null && cache.sessions === sessionList && cache.workspaces === workspaceList) return cache.value
+    const sessionsItems: SearchItem[] = []
+    for (const id of sessionList.ids) {
+      const row = sessionList.byId[id]
+      if (row === undefined || row.blank === true || row.origin === 'subagent') continue
+      const title = row.displayTitle ?? row.title ?? id
+      sessionsItems.push(row.running === true
+        ? { id, kind: 'session', title, subtitle: 'Running' }
+        : { id, kind: 'session', title })
+    }
+    const projects: SearchItem[] = workspaceList.items.map(item => ({
+      id: item.workspaceId,
+      kind: 'project',
+      title: item.title,
+      subtitle: item.path,
+    }))
+    const all = [...sessionsItems, ...projects]
+    const recent = [...sessionsItems]
+      .sort((left, right) => {
+        const a = sessionList.byId[left.id]?.updatedAt ?? 0
+        const b = sessionList.byId[right.id]?.updatedAt ?? 0
+        return b - a
+      })
+      .slice(0, 8)
+    const value: SearchSnapshot = { recent, items: all }
+    cache = { sessions: sessionList, workspaces: workspaceList, value }
+    return value
+  }
+  return {
+    getSnapshot: read,
+    subscribe(listener) {
+      const offSessions = sessions.subscribe(listener)
+      const offWorkspaces = workspaces.subscribe(listener)
+      return () => {
+        offWorkspaces()
+        offSessions()
+      }
+    },
+    open(item) {
+      context.layout?.beginNavigation?.()
+      if (item.kind === 'session') context.uiWorkspace?.openSession?.(item.id)
+      else if (item.kind === 'project') context.uiWorkspace?.openWorkspace?.(item.id)
+      else context.layout?.selectPanel?.('schedules')
+    },
+  }
+}
+
+function createSearchSurface(document: Document): SearchSurfacePort {
+  return {
+    mountEntry(open) {
+      const sidebar = document.querySelector<HTMLElement>('[data-slot="sidebar"]')
+      if (sidebar === null) return () => {}
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.setAttribute('data-dsc-search-entry', 'true')
+      button.setAttribute('aria-haspopup', 'dialog')
+      button.textContent = 'Search'
+      button.addEventListener('click', open)
+      sidebar.prepend(button)
+      return () => button.remove()
+    },
+  }
+}
+
+function createSettingsSurface(document: Document): SettingsSurfacePort {
+  return {
+    mount(element) {
+      const host = document.querySelector<HTMLElement>('[data-slot="settings.section"]')
+        ?? document.querySelector<HTMLElement>('[data-slot="settings"]')
+      if (host === null) return () => {}
+      host.append(element)
+      return () => element.remove()
+    },
+  }
+}
+
+/**
+ * Build the optional host ports from the running DSH context. A missing
+ * service means the matching feature simply does not mount; the stock host
+ * surface remains in charge.
+ */
+export function createHostServices(context: RuntimeHostContext, document: Document): HostServices {
+  const services: {
+    settings?: SettingsPort
+    settingsSurface?: SettingsSurfacePort
+    search?: SearchPort
+    searchSurface?: SearchSurfacePort
+  } = {}
+
+  try {
+    const form = context.configForms?.get(SETTINGS_ENTRY)
+    if (form !== undefined) {
+      services.settings = createSettingsPort(form)
+      services.settingsSurface = createSettingsSurface(document)
+    }
+  } catch {
+    // A missing settings transport is a normal degraded host.
+  }
+
+  try {
+    const sessions = context.sessions?.list
+    const workspaces = context.workspaces?.list
+    if (sessions !== undefined && workspaces !== undefined) {
+      services.search = createSearchPort(sessions, workspaces, context)
+      services.searchSurface = createSearchSurface(document)
+    }
+  } catch {
+    // A missing session/workspace catalog is a normal degraded host.
+  }
+
+  return services
+}
