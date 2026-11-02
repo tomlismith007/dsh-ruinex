@@ -134,3 +134,81 @@ test('missing model host leaves the native picker visible', () => {
   assert.equal(document.querySelector<HTMLButtonElement>('#native-model')?.hidden, false)
   harness.dispose()
 })
+
+test('model search filters rows, uses icon fallbacks, and Enter selects the first match', async () => {
+  const document = createDocument()
+  const harness = createHarness()
+  const alpha: ModelEntry = { id: 'alpha', provider: 'p', name: 'Alpha', icon: 'A' }
+  const beta: ModelEntry = { id: 'beta', provider: 'p', name: 'Beta' }
+  const snapshot: ModelSnapshot = {
+    providers: [{ id: 'p', name: 'Provider', models: [alpha, beta] }],
+    selected: null,
+  }
+  const selected: ModelEntry[] = []
+  const port: ComposerModelPort = {
+    getSnapshot: () => snapshot,
+    subscribe: () => () => {},
+    select(model) { selected.push(model) },
+  }
+
+  await act(async () => {
+    activateTheme(harness.ctx, {
+      document,
+      features: [composerModelFeature],
+      host: { composerModel: port, composerModelSurface: createSurface(document) },
+      logger: harness.logger,
+    })
+  })
+
+  const trigger = document.querySelector<HTMLButtonElement>('[data-dsc-model-picker] .dsc-model-trigger')
+  assert.ok(trigger)
+  await act(async () => trigger.click())
+  const search = document.querySelector<HTMLInputElement>('.dsc-model-search')
+  assert.ok(search)
+  assert.equal(document.activeElement, search)
+
+  const rows = () => [...document.querySelectorAll<HTMLButtonElement>('.dsc-model-row')]
+  assert.deepEqual(rows().map(row => row.textContent), ['Alpha', 'Beta'])
+  assert.equal(rows()[0]?.getAttribute('data-icon'), 'A')
+  assert.equal(rows()[1]?.getAttribute('data-icon'), 'B')
+
+  const inputEvent = { target: { value: 'Beta' } } as never
+  const { Simulate } = await import('react-dom/test-utils')
+  await act(async () => Simulate.change(search, inputEvent))
+  assert.deepEqual(rows().map(row => row.textContent), ['Beta'])
+
+  await act(async () => {
+    search.dispatchEvent(new document.defaultView!.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+  })
+  assert.deepEqual(selected.map(model => model.id), ['beta'])
+  assert.equal(document.querySelector('[role="dialog"]'), null)
+
+  harness.dispose()
+})
+
+test('provider submenu collapses and expands its model rows', async () => {
+  const document = createDocument()
+  const harness = createHarness()
+  const port = createPort()
+
+  await act(async () => {
+    activateTheme(harness.ctx, {
+      document,
+      features: [composerModelFeature],
+      host: { composerModel: port.port, composerModelSurface: createSurface(document) },
+      logger: harness.logger,
+    })
+  })
+
+  const trigger = document.querySelector<HTMLButtonElement>('[data-dsc-model-picker] .dsc-model-trigger')
+  assert.ok(trigger)
+  await act(async () => trigger.click())
+  const provider = document.querySelector<HTMLButtonElement>('.dsc-model-provider-name')
+  assert.ok(provider)
+  assert.equal(provider.getAttribute('aria-expanded'), 'true')
+  assert.equal(document.querySelectorAll('.dsc-model-row').length, 2)
+  await act(async () => provider.click())
+  assert.equal(provider.getAttribute('aria-expanded'), 'false')
+  assert.equal(document.querySelectorAll('.dsc-model-row').length, 0)
+  harness.dispose()
+})

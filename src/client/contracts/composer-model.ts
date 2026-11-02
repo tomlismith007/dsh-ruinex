@@ -4,6 +4,8 @@ export interface ModelEntry {
   readonly id: string
   readonly provider: string
   readonly name: string
+  /** A short glyph/letter; the picker falls back to the name initial. */
+  readonly icon?: string
 }
 
 export interface ModelProvider {

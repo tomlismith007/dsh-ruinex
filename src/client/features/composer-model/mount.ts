@@ -57,10 +57,40 @@ const STYLE = `
   padding: 2px 0;
 }
 
-.dsc-model-provider-name {
-  padding: 4px 8px;
+.dsc-model-search {
+  margin: 4px 4px 6px;
+  border: 1px solid var(--dsc-border);
+  border-radius: calc(var(--dsc-radius) - 3px);
+  padding: 6px 8px;
+  background: var(--dsc-canvas);
+  color: var(--dsc-text);
+  font: inherit;
+  font-size: 12px;
+}
+
+.dsc-model-empty {
+  padding: 8px;
   color: var(--dsc-muted);
+  font-size: 12px;
+}
+
+.dsc-model-provider-name {
+  border: 0;
+  padding: 4px 8px;
+  background: transparent;
+  color: var(--dsc-muted);
+  font: inherit;
   font-size: 11px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.dsc-model-row::before {
+  content: attr(data-icon);
+  display: inline-flex;
+  width: 16px;
+  color: var(--dsc-muted);
+  font-size: 10px;
 }
 
 .dsc-model-row {
