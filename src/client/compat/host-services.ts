@@ -22,6 +22,9 @@ import type {
 import type {
   ComposerPermissionPort, ComposerPermissionSurfacePort, PermissionOption, PermissionSnapshot,
 } from '../contracts/composer-permissions.ts'
+import type {
+  ComposerContextPort, ComposerContextSurfacePort, ContextRingSnapshot,
+} from '../contracts/composer-context.ts'
 
 const SETTINGS_ENTRY = 'ui-skin-deepclaude'
 
@@ -43,6 +46,14 @@ interface SessionRow {
 interface SessionList {
   readonly ids: readonly string[]
   readonly byId: Readonly<Record<string, SessionRow>>
+  readonly projectionsBySession?: Readonly<Record<string, {
+    readonly values?: {
+      readonly contextPressure?: {
+        readonly contextWindow?: number
+        readonly pressureTokens?: number
+      }
+    }
+  }>>
 }
 
 interface WorkspaceItem {
@@ -716,6 +727,48 @@ function createComposerPermissionSurface(document: Document): ComposerPermission
   }
 }
 
+
+function createComposerContextPort(context: RuntimeHostContext): ComposerContextPort | null {
+  const sessionId = context.uiSession?.currentSessionId
+  const sessions = context.sessions?.list
+  if (sessionId === undefined || sessionId === null || sessions === undefined) return null
+  let cache: { source: unknown; value: ContextRingSnapshot | null } | null = null
+  const read = (): ContextRingSnapshot | null => {
+    const source = sessions.getSnapshot()
+    if (cache !== null && cache.source === source) return cache.value
+    const pressure = source.projectionsBySession?.[sessionId]?.values?.contextPressure
+    const window = pressure?.contextWindow
+    const value = window === undefined || window <= 0
+      ? null
+      : { used: Math.max(0, pressure?.pressureTokens ?? 0), window }
+    cache = { source, value }
+    return value
+  }
+  return {
+    getSnapshot: read,
+    subscribe: listener => sessions.subscribe(listener),
+  }
+}
+
+function createComposerContextSurface(document: Document): ComposerContextSurfacePort {
+  return {
+    mount(element) {
+      const host = document.querySelector<HTMLElement>('[data-slot="conversation.input.context"]')
+      if (host === null) return () => {}
+      const previous = [...host.children].map(child => ({
+        child: child as HTMLElement,
+        hidden: (child as HTMLElement).hidden,
+      }))
+      for (const entry of previous) entry.child.hidden = true
+      host.append(element)
+      return () => {
+        element.remove()
+        for (const entry of previous) entry.child.hidden = entry.hidden
+      }
+    },
+  }
+}
+
 function createSearchSurface(document: Document): SearchSurfacePort {
   return {
     mountEntry(open) {
@@ -771,6 +824,8 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
     composerEffortSurface?: ComposerEffortSurfacePort
     composerPermission?: ComposerPermissionPort
     composerPermissionSurface?: ComposerPermissionSurfacePort
+    composerContext?: ComposerContextPort
+    composerContextSurface?: ComposerContextSurfacePort
   } = {}
 
   try {
@@ -817,6 +872,11 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
   if (composerPermission !== null && document.querySelector('[data-slot="conversation.input.permission"]') !== null) {
     services.composerPermission = composerPermission
     services.composerPermissionSurface = createComposerPermissionSurface(document)
+  }
+  const composerContext = createComposerContextPort(context)
+  if (composerContext !== null && composerContext.getSnapshot() !== null && document.querySelector('[data-slot="conversation.input.context"]') !== null) {
+    services.composerContext = composerContext
+    services.composerContextSurface = createComposerContextSurface(document)
   }
 
   try {
