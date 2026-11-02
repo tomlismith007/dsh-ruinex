@@ -1,0 +1,151 @@
+import type { ThemeFeature } from '../../activation.ts'
+import type { SessionGroup, SidebarGroupsPort, SidebarGroupsSurfacePort } from '../../contracts/sidebar.ts'
+
+type GroupId = 'pinned' | SessionGroup
+
+const GROUPS: readonly { readonly id: GroupId; readonly label: string }[] = [
+  { id: 'pinned', label: 'Pinned' },
+  { id: 'input', label: 'Needs input' },
+  { id: 'working', label: 'Working' },
+  { id: 'ended', label: 'Idle' },
+]
+
+const STYLE = `
+.dsc-status-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  border: 0;
+  padding: 8px 10px 4px;
+  background: transparent;
+  color: var(--dsc-muted);
+  font: inherit;
+  font-size: 11px;
+  text-transform: uppercase;
+  order: var(--dsc-group-order);
+  cursor: pointer;
+}
+
+.dsc-status-heading[aria-expanded="false"]::after {
+  content: "+";
+}
+
+.dsc-status-heading[aria-expanded="true"]::after {
+  content: "−";
+}
+
+[data-dsc-grouped="true"] [data-row-key^="session:"] {
+  order: var(--dsc-group-order);
+}
+
+[data-dsc-grouped="true"] [data-dsc-group-hidden] {
+  display: none;
+}
+`
+
+const HEADING_ATTR = 'data-dsc-group-heading'
+const GROUP_ATTR = 'data-dsc-group'
+const HIDDEN_ATTR = 'data-dsc-group-hidden'
+
+function groupOf(pinned: boolean, status: SessionGroup): GroupId {
+  return pinned ? 'pinned' : status
+}
+
+export const sidebarGroupsFeature: ThemeFeature = {
+  id: 'sidebar-groups',
+  install(env) {
+    const port: SidebarGroupsPort | undefined = env.host.sidebarGroups
+    const surface: SidebarGroupsSurfacePort | undefined = env.host.sidebarGroupsSurface
+    if (port === undefined || surface === undefined) return
+
+    const style = env.document.createElement('style')
+    style.setAttribute('data-dsc-sidebar-groups', 'true')
+    style.textContent = STYLE
+    env.document.head.append(style)
+
+    const collapsed = new Set<GroupId>()
+    const headings = new Map<GroupId, HTMLButtonElement>()
+    let list: HTMLElement | null = null
+
+    const clearMarks = () => {
+      for (const heading of headings.values()) heading.remove()
+      headings.clear()
+      if (list !== null) {
+        list.removeAttribute('data-dsc-grouped')
+        for (const row of list.querySelectorAll<HTMLElement>('[data-row-key^="session:"]')) {
+          row.removeAttribute(GROUP_ATTR)
+          row.removeAttribute(HIDDEN_ATTR)
+          row.style.removeProperty('--dsc-group-order')
+        }
+      }
+      list = null
+    }
+
+    const sync = () => {
+      const next = surface.list()
+      if (next !== list) {
+        clearMarks()
+        list = next
+      }
+      if (list === null) return
+
+      const snapshot = port.getSnapshot()
+      const sessions = new Map(snapshot.sessions.map(session => [session.id, session]))
+      const rows = [...list.querySelectorAll<HTMLElement>('[data-row-key^="session:"]')]
+      const counts = new Map<GroupId, number>(GROUPS.map(group => [group.id, 0]))
+      const stride = (rows.length + 1) * 2
+
+      list.setAttribute('data-dsc-grouped', 'true')
+      for (const row of rows) {
+        const id = row.dataset.rowKey?.slice('session:'.length)
+        const session = id === undefined ? undefined : sessions.get(id)
+        const group = session === undefined ? 'ended' : groupOf(session.pinned, session.status)
+        const groupIndex = GROUPS.findIndex(entry => entry.id === group)
+        const count = (counts.get(group) ?? 0) + 1
+        counts.set(group, count)
+        row.setAttribute(GROUP_ATTR, group)
+        row.style.setProperty('--dsc-group-order', String(groupIndex * stride + count * 2))
+        if (collapsed.has(group) && snapshot.currentId !== id) row.setAttribute(HIDDEN_ATTR, '')
+        else row.removeAttribute(HIDDEN_ATTR)
+      }
+
+      for (const [index, group] of GROUPS.entries()) {
+        const count = counts.get(group.id) ?? 0
+        const existing = headings.get(group.id)
+        if (count === 0) {
+          existing?.remove()
+          headings.delete(group.id)
+          continue
+        }
+        const heading = existing ?? env.document.createElement('button')
+        if (existing === undefined) {
+          heading.type = 'button'
+          heading.className = 'dsc-status-heading'
+          heading.setAttribute(HEADING_ATTR, group.id)
+          heading.addEventListener('click', () => {
+            if (collapsed.has(group.id)) collapsed.delete(group.id)
+            else collapsed.add(group.id)
+            sync()
+          })
+          headings.set(group.id, heading)
+          list.append(heading)
+        }
+        heading.textContent = group.label
+        heading.setAttribute('aria-expanded', String(!collapsed.has(group.id)))
+        heading.style.setProperty('--dsc-group-order', String(index * stride - 1))
+      }
+    }
+
+    const offPort = port.subscribe(sync)
+    const offSurface = surface.subscribe(sync)
+    sync()
+
+    env.cleanup.add(() => {
+      offPort()
+      offSurface()
+      clearMarks()
+      style.remove()
+    })
+  },
+}

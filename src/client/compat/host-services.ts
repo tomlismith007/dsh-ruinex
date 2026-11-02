@@ -1,6 +1,9 @@
 import type { HostServices } from '../contracts/host.ts'
 import type { SearchItem, SearchPort, SearchSnapshot, SearchSurfacePort } from '../contracts/search.ts'
 import type { SettingsPort, SettingsSnapshot, SettingsSurfacePort } from '../contracts/settings.ts'
+import type {
+  SessionGroup, SidebarGroupsPort, SidebarGroupsSnapshot, SidebarGroupsSurfacePort,
+} from '../contracts/sidebar.ts'
 
 const SETTINGS_ENTRY = 'ui-skin-deepclaude'
 
@@ -33,6 +36,12 @@ interface WorkspaceItem {
 
 interface WorkspaceList {
   readonly items: readonly WorkspaceItem[]
+  readonly pinnedSessionIds?: readonly string[]
+}
+
+interface SessionStatus {
+  readonly running?: boolean
+  readonly pendingInteraction?: { readonly kind: string }
 }
 
 interface ListStore<T> {
@@ -52,6 +61,10 @@ export interface RuntimeHostContext {
   readonly layout?: {
     beginNavigation?(): void
     selectPanel?(id: string): void
+  }
+  readonly uiSession?: {
+    readonly sessionStatus?: ListStore<ReadonlyMap<string, SessionStatus>>
+    readonly currentSessionId?: string | null
   }
 }
 
@@ -134,6 +147,92 @@ function createSearchPort(
   }
 }
 
+
+function createSidebarGroupsPort(
+  sessions: ListStore<SessionList>,
+  workspaces: ListStore<WorkspaceList>,
+  context: RuntimeHostContext,
+): SidebarGroupsPort {
+  let cache: {
+    sessions: SessionList
+    workspaces: WorkspaceList
+    statuses: ReadonlyMap<string, SessionStatus> | undefined
+    value: SidebarGroupsSnapshot
+  } | null = null
+  const statuses = context.uiSession?.sessionStatus
+  const read = (): SidebarGroupsSnapshot => {
+    const sessionList = sessions.getSnapshot()
+    const workspaceList = workspaces.getSnapshot()
+    const statusMap = statuses?.getSnapshot()
+    if (cache !== null
+      && cache.sessions === sessionList
+      && cache.workspaces === workspaceList
+      && cache.statuses === statusMap) return cache.value
+    const pinned = new Set(workspaceList.pinnedSessionIds ?? [])
+    const groups = []
+    for (const id of sessionList.ids) {
+      const row = sessionList.byId[id]
+      if (row === undefined || row.blank === true || row.origin === 'subagent') continue
+      const status = statusMap?.get(id)
+      const group: SessionGroup = status?.pendingInteraction !== undefined
+        ? 'input'
+        : (status?.running ?? row.running) === true ? 'working' : 'ended'
+      groups.push({ id, status: group, pinned: pinned.has(id) })
+    }
+    const value: SidebarGroupsSnapshot = {
+      sessions: groups,
+      currentId: context.uiSession?.currentSessionId ?? null,
+    }
+    cache = { sessions: sessionList, workspaces: workspaceList, statuses: statusMap, value }
+    return value
+  }
+  return {
+    getSnapshot: read,
+    subscribe(listener) {
+      const offSessions = sessions.subscribe(listener)
+      const offWorkspaces = workspaces.subscribe(listener)
+      const offStatuses = statuses?.subscribe(listener)
+      return () => {
+        offStatuses?.()
+        offWorkspaces()
+        offSessions()
+      }
+    },
+  }
+}
+
+function createSidebarGroupsSurface(document: Document): SidebarGroupsSurfacePort {
+  const root = document.querySelector<HTMLElement>('[data-slot="sidebar"]')
+  const view = document.defaultView
+  const listeners = new Set<() => void>()
+  let observer: MutationObserver | null = null
+  const ensureObserver = () => {
+    if (observer !== null || root === null || view === null) return
+    observer = new view.MutationObserver(() => {
+      for (const listener of listeners) listener()
+    })
+    observer.observe(root, { childList: true, subtree: true })
+  }
+  return {
+    list() {
+      if (root === null) return null
+      const row = root.querySelector<HTMLElement>('[data-row-key^="session:"]')
+      return row?.parentElement ?? null
+    },
+    subscribe(listener) {
+      ensureObserver()
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+        if (listeners.size === 0) {
+          observer?.disconnect()
+          observer = null
+        }
+      }
+    },
+  }
+}
+
 function createSearchSurface(document: Document): SearchSurfacePort {
   return {
     mountEntry(open) {
@@ -174,6 +273,8 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
     settingsSurface?: SettingsSurfacePort
     search?: SearchPort
     searchSurface?: SearchSurfacePort
+    sidebarGroups?: SidebarGroupsPort
+    sidebarGroupsSurface?: SidebarGroupsSurfacePort
   } = {}
 
   try {
@@ -192,6 +293,8 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
     if (sessions !== undefined && workspaces !== undefined) {
       services.search = createSearchPort(sessions, workspaces, context)
       services.searchSurface = createSearchSurface(document)
+      services.sidebarGroups = createSidebarGroupsPort(sessions, workspaces, context)
+      services.sidebarGroupsSurface = createSidebarGroupsSurface(document)
     }
   } catch {
     // A missing session/workspace catalog is a normal degraded host.

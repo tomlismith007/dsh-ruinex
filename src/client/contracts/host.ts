@@ -1,5 +1,6 @@
 import type { SearchPort, SearchSurfacePort } from './search.ts'
 import type { SettingsPort, SettingsSurfacePort } from './settings.ts'
+import type { SidebarGroupsPort, SidebarGroupsSurfacePort } from './sidebar.ts'
 
 /** Ports the theme may receive from the host; every member is optional. */
 export interface HostServices {
@@ -7,4 +8,6 @@ export interface HostServices {
   readonly searchSurface?: SearchSurfacePort
   readonly settings?: SettingsPort
   readonly settingsSurface?: SettingsSurfacePort
+  readonly sidebarGroups?: SidebarGroupsPort
+  readonly sidebarGroupsSurface?: SidebarGroupsSurfacePort
 }

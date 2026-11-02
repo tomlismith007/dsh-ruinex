@@ -159,5 +159,5 @@ test('a disabled settings snapshot mounts only the settings shell', async () => 
 
   assert.deepEqual(installed, [])
   assert.ok(document.querySelector('[data-dsc-settings]'))
-  harness.dispose()
+  await act(async () => harness.dispose())
 })

@@ -54,6 +54,8 @@ test('host services adapt settings and search catalogs without writing session s
   assert.ok(services.settingsSurface)
   assert.ok(services.search)
   assert.ok(services.searchSurface)
+  assert.ok(services.sidebarGroups)
+  assert.ok(services.sidebarGroupsSurface)
 
   assert.deepEqual(services.settings.getSnapshot(), { enabled: true, density: 'compact' })
   services.settings.write({ enabled: false, density: 'comfortable' })
@@ -62,6 +64,7 @@ test('host services adapt settings and search catalogs without writing session s
   const snapshot = services.search.getSnapshot()
   assert.deepEqual(snapshot.recent.map(item => item.id), ['s1', 's2'])
   assert.deepEqual(snapshot.items.map(item => item.kind), ['session', 'session', 'project'])
+  assert.deepEqual(services.sidebarGroups.getSnapshot().sessions.map(session => session.status), ['working', 'ended'])
 
   services.search.open(snapshot.items[0]!)
   services.search.open(snapshot.items[2]!)

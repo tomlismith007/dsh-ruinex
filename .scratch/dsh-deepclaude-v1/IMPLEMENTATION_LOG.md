@@ -12,3 +12,4 @@ Tracker: [issues/](issues/). Spec: [../deepseek-workbench/spec.md](../deepseek-w
 | 06 Sidebar search query, filters, results, and open actions | done | 2026-11-02 | Query/tabs/sections/active row/Enter open; 20 tests; client bundle 27,229 bytes |
 | 07 Sidebar search host fallback and degraded states | done | 2026-11-02 | Title-only scope, missing-host fallback, empty/no-result, cleanup; 20 tests |
 | 02–07 review fixes | done | 2026-11-02 | Real host adapter for settings/search; density token; enabled gating; search reset/tabs/ARIA; 22 tests; bundle 32,341 bytes |
+| 08 Sidebar status groups and pinned rows | done | 2026-11-02 | Host-row grouping, pinned/current/collapse, sync; 23 tests; bundle 39,573 bytes |
