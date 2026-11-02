@@ -1,12 +1,12 @@
 # Spec: dsh-deepclaude v1 DeepSeek Workbench
 
-Status: ready-for-agent
+Status: implemented (v1); see [release notes](../../docs/release-notes.md)
 Scope: v1 实现 (v1 implementation)
 Host: DSH Desktop `0.2.1-rc.5`; Windows = Supported, macOS = Best-effort/unverified, DSH Web = Out of scope
-Source documents: [Map](map.md), [Ownership matrix](../../docs/ownership-matrix.md), [Requirements draft](../../docs/requirements.md), [Glossary](../../GLOSSARY.md), [ADRs](../../docs/adr/), [Host API audit](research/host-api-audit.md), [Plugin integration audit](research/plugin-integration-audit.md)
-Implementation tickets: [../dsh-deepclaude-v1/issues/](../dsh-deepclaude-v1/issues/) — 30 ready-for-agent vertical slices
+Source documents: [Map](map.md), [Ownership matrix](../../docs/ownership-matrix.md), [Requirements](../../docs/requirements.md), [Glossary](../../GLOSSARY.md), [ADRs](../../docs/adr/), [Host API audit](research/host-api-audit.md), [Plugin integration audit](research/plugin-integration-audit.md)
+Implementation tickets: [../dsh-deepclaude-v1/issues/](../dsh-deepclaude-v1/issues/) — 30 completed vertical slices
 
-> The **架构包 (architecture package)** is the planning effort that produced this spec. This spec governs the later **v1 实现 (v1 implementation)**. It does not authorize business implementation inside the architecture-package effort.
+> The **架构包 (architecture package)** is the planning effort that produced this spec. This spec governed the **v1 实现 (v1 implementation)**, which is now complete. It did not authorize business implementation inside the original architecture-package effort.
 
 ---
 

@@ -1,11 +1,11 @@
 # Ownership Matrix
 
-Status: draft aligned with [Boundary, ownership, and requirements clarifications](../.scratch/deepseek-workbench/issues/12-boundary-requirements-clarifications.md). Component tickets 05–08 may refine individual rows; they may not silently change the ownership tiers. The v1 behavior contract is [requirements.md](requirements.md); the hard trade-offs are recorded in [docs/adr](adr/).
+Status: v1 implemented. Rows reflect the assembled feature set; see the [release notes](release-notes.md) and the [implementation log](../.scratch/dsh-deepclaude-v1/IMPLEMENTATION_LOG.md). The original boundaries came from [Boundary, ownership, and requirements clarifications](../.scratch/deepseek-workbench/issues/12-boundary-requirements-clarifications.md); component tickets refined individual rows without changing the ownership tiers. The v1 behavior contract is [requirements.md](requirements.md); the hard trade-offs are recorded in [docs/adr](adr/).
 
 ## Scope layers
 
-- **架构包 (architecture package)** — this Wayfinder deliverable: requirements, architecture, design system, compatibility contract, roadmap, and `src/` interface skeleton. It does not implement business logic.
-- **v1 实现 (v1 implementation)** — the later first workbench slice. The `v1?` column below refers to this layer.
+- **架构包 (architecture package)** — the completed Wayfinder deliverable: requirements, architecture, design system, compatibility contract, roadmap, and `src/` interface skeleton.
+- **v1 实现 (v1 implementation)** — the implemented first workbench slice. The `v1?` column below refers to this layer.
 
 ## Ownership tiers
 

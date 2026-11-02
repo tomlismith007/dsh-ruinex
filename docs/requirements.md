@@ -1,6 +1,6 @@
-# Requirements — v1 Draft
+# Requirements — v1 (implemented)
 
-Status: draft. Scope and boundaries come from [Boundary, ownership, and requirements clarifications](../.scratch/deepseek-workbench/issues/12-boundary-requirements-clarifications.md); component-level details are refined by tickets 04–08. This is an engineering requirements spec, not a product PRD.
+Status: implemented and verified by the v1 ticket series; see [release notes](release-notes.md). Scope and boundaries come from [Boundary, ownership, and requirements clarifications](../.scratch/deepseek-workbench/issues/12-boundary-requirements-clarifications.md); component-level details are refined by tickets 04–08. This is an engineering requirements spec, not a product PRD.
 
 Related decisions: [React-first hybrid](adr/0001-react-first-hybrid.md), [host/plugin boundary](adr/0002-host-plugin-boundary.md), [host build compatibility](adr/0003-host-build-compatibility.md), [scope and fallback policy](adr/0004-scope-and-fallback-policy.md), [DeepSeek token contract](adr/0005-deepseek-token-contract.md). Implementation-facing synthesis: [spec.md](../.scratch/deepseek-workbench/spec.md).
 
@@ -10,8 +10,8 @@ Build `dsh-deepclaude`, a DeepSeek-branded DSH Desktop theme plugin that adds a 
 
 ## 2. Scope layers
 
-- **架构包** — this planning effort: requirements, architecture, design system, compatibility contract, roadmap, `src/` interface skeleton. No business logic.
-- **v1 实现** — the later implementation of the workbench slice described here.
+- **架构包** — the completed planning deliverable: requirements, architecture, design system, compatibility contract, roadmap, and the `src/` interface skeleton.
+- **v1 实现** — the implemented workbench slice described here and recorded in the [release notes](release-notes.md).
 
 The `v1?` column in [ownership-matrix.md](ownership-matrix.md) refers to the implementation layer.
 
@@ -157,16 +157,12 @@ Targets:
 
 ## 10. Out of scope
 
-See [ownership-matrix.md](ownership-matrix.md) §6. In short: home/statistics/pets/greetings, brand switching, full settings center, custom Markdown/message renderer, custom file/terminal/browser engines, deep third-party DOM theming, DSH Web, and implementation beyond the interface skeleton.
+See [ownership-matrix.md](ownership-matrix.md) §6. In short: home/statistics/pets/greetings, brand switching, full settings center, custom Markdown/message renderer, custom file/terminal/browser engines, deep third-party DOM theming, DSH Web, and business work beyond the v1 workbench slice.
 
-## 11. Open decisions
+## 11. Verification limits
 
-- Design-system palette/typography/density/token table: ticket 04.
-- Left sidebar exact component set and host ownership: ticket 05.
-- Conversation injection points and host-rendered boundary: ticket 06.
-- Composer control ports and question-card fallback: ticket 07.
-- Right workbench tab set and optional-peer fallbacks: ticket 08.
-- Final acceptance criteria and compatibility document: ticket 09.
-- Directory/interface skeleton: ticket 10.
-- Architecture-package assembly: ticket 11.
-- macOS rc.5 verification, runtime DockKit verification, accessibility depth: map fog.
+- Windows rc.5 is Supported; macOS rc.5 remains Best-effort/unverified until its `app.asar` prefix/shell is checked.
+- Runtime DockKit and composer-chain behavior are verified by the host-faithful harness, not a live rc.5 debug session.
+- The final browser visual checklist used a host-faithful Chromium fixture; a live-host visual pass remains a manual follow-up because the running app exposes no debug endpoint and profile installation was not authorized.
+- Accessibility coverage is behavioral (roles, names, keyboard paths), not a full WCAG audit.
+- `dsh-cost-meter` is removed; no cost/balance/peak fallback exists.

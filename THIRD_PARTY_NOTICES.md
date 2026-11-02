@@ -21,6 +21,10 @@ This repository is MIT licensed. The following third-party works inform or are r
 
 DSH Desktop and its `@deepseek-ai/*` packages are provided by the host runtime. This repository does not bundle the host application. Any host code or assets reused in tests or fixtures retain their original licenses.
 
-## Planned font: Geist
+## Fonts
 
-If the Geist Variable font from `dsh-claude-desktop-theme` is copied into this repository, keep its OFL license file beside the font and record it here. Do not copy Anthropic fonts.
+This repository bundles no font files. The theme uses the host font stack and an optional user-supplied UI font name; it does not copy Anthropic fonts or the Geist Variable font.
+
+## Dependency boundary
+
+`dsh-deepclaude` does not depend on `dsh-cost-meter`, the Sodium rendering engine, Anthropic fonts, or Clawd art. No cost, balance, or peak UI is included.
