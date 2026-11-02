@@ -4,6 +4,9 @@ import type { SettingsPort, SettingsSnapshot, SettingsSurfacePort } from '../con
 import type {
   SessionGroup, SidebarGroupsPort, SidebarGroupsSnapshot, SidebarGroupsSurfacePort,
 } from '../contracts/sidebar.ts'
+import type {
+  SidebarPanel, SidebarPanelsPort, SidebarPanelsSnapshot, SidebarPanelsSurfacePort,
+} from '../contracts/sidebar-panels.ts'
 
 const SETTINGS_ENTRY = 'ui-skin-deepclaude'
 
@@ -65,6 +68,16 @@ export interface RuntimeHostContext {
   readonly uiSession?: {
     readonly sessionStatus?: ListStore<ReadonlyMap<string, SessionStatus>>
     readonly currentSessionId?: string | null
+  }
+  readonly slots?: {
+    entriesOfSlot(key: string): readonly {
+      readonly options: {
+        readonly id?: string
+        readonly order?: number
+        readonly label?: string | (() => string)
+      }
+    }[]
+    subscribe(key: string, listener: () => void): () => void
   }
 }
 
@@ -238,6 +251,111 @@ function createSidebarGroupsSurface(document: Document): SidebarGroupsSurfacePor
   }
 }
 
+
+const HIDDEN_PANELS_KEY = 'dsh-deepclaude.sidebar-hidden'
+
+function readHiddenPanels(document: Document): ReadonlySet<string> {
+  try {
+    const value: unknown = JSON.parse(document.defaultView?.localStorage.getItem(HIDDEN_PANELS_KEY) ?? '[]')
+    return new Set(Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [])
+  } catch {
+    return new Set()
+  }
+}
+
+function writeHiddenPanels(document: Document, hidden: ReadonlySet<string>) {
+  try {
+    const storage = document.defaultView?.localStorage
+    if (storage === null || storage === undefined) return
+    if (hidden.size === 0) storage.removeItem(HIDDEN_PANELS_KEY)
+    else storage.setItem(HIDDEN_PANELS_KEY, JSON.stringify([...hidden]))
+  } catch {
+    // Storage is a preference enhancement; the mounted column still follows the set.
+  }
+}
+
+function panelRows(document: Document): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>('[data-slot="sidebar"] button, [data-slot="sidebar"] a')]
+}
+
+function rowForLabel(document: Document, label: string): HTMLElement | null {
+  return panelRows(document).find(row => (row.textContent ?? '').trim() === label)
+    ?? panelRows(document).find(row => (row.textContent ?? '').includes(label))
+    ?? null
+}
+
+function createSidebarPanelsPort(context: RuntimeHostContext, document: Document): SidebarPanelsPort | null {
+  const slots = context.slots
+  if (slots === undefined) return null
+  const readPanels = (): SidebarPanel[] => slots.entriesOfSlot('sidebar.panellist').flatMap(entry => {
+    const options = entry.options
+    if (typeof options.id !== 'string') return []
+    const label = typeof options.label === 'function' ? options.label() : options.label
+    return [{ id: options.id, label: label ?? options.id }]
+  })
+  let hidden = readHiddenPanels(document)
+  let snapshot: SidebarPanelsSnapshot = { panels: readPanels(), hidden }
+  const listeners = new Set<() => void>()
+  const notify = () => {
+    for (const listener of listeners) listener()
+  }
+  const refresh = () => {
+    snapshot = { panels: readPanels(), hidden }
+    notify()
+  }
+  return {
+    getSnapshot: () => snapshot,
+    subscribe(listener) {
+      listeners.add(listener)
+      if (listeners.size > 1) return () => { listeners.delete(listener) }
+      const offSlots = slots.subscribe('sidebar.panellist', refresh)
+      return () => {
+        listeners.delete(listener)
+        if (listeners.size === 0) offSlots()
+      }
+    },
+    setHidden(id, hide) {
+      if (hidden.has(id) === hide) return
+      const next = new Set(hidden)
+      if (hide) next.add(id)
+      else next.delete(id)
+      hidden = next
+      snapshot = { panels: snapshot.panels, hidden }
+      writeHiddenPanels(document, hidden)
+      notify()
+    },
+  }
+}
+
+function createSidebarPanelsSurface(document: Document): SidebarPanelsSurfacePort {
+  return {
+    mountEntry(open) {
+      const sidebar = document.querySelector<HTMLElement>('[data-slot="sidebar"]')
+      if (sidebar === null) return () => {}
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.setAttribute('data-dsc-edit-sidebar', 'true')
+      button.textContent = 'Edit sidebar'
+      button.addEventListener('click', open)
+      sidebar.append(button)
+      return () => button.remove()
+    },
+    applyHidden(hidden, panels) {
+      const rows = panelRows(document)
+      for (const row of rows) row.removeAttribute('data-dsc-panel-hidden')
+      for (const panel of panels) {
+        if (!hidden.has(panel.id)) continue
+        const row = rowForLabel(document, panel.label)
+        row?.setAttribute('data-dsc-panel-hidden', 'true')
+      }
+    },
+    glyph(panel) {
+      const row = rowForLabel(document, panel.label)
+      return row?.querySelector('svg, img') ?? null
+    },
+  }
+}
+
 function createSearchSurface(document: Document): SearchSurfacePort {
   return {
     mountEntry(open) {
@@ -280,6 +398,8 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
     searchSurface?: SearchSurfacePort
     sidebarGroups?: SidebarGroupsPort
     sidebarGroupsSurface?: SidebarGroupsSurfacePort
+    sidebarPanels?: SidebarPanelsPort
+    sidebarPanelsSurface?: SidebarPanelsSurfacePort
   } = {}
 
   try {
@@ -303,6 +423,16 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
     }
   } catch {
     // A missing session/workspace catalog is a normal degraded host.
+  }
+
+  try {
+    const panels = createSidebarPanelsPort(context, document)
+    if (panels !== null) {
+      services.sidebarPanels = panels
+      services.sidebarPanelsSurface = createSidebarPanelsSurface(document)
+    }
+  } catch {
+    // A missing panel registry is a normal degraded host.
   }
 
   return services

@@ -14,3 +14,4 @@ Tracker: [issues/](issues/). Spec: [../deepseek-workbench/spec.md](../deepseek-w
 | 02–07 review fixes | done | 2026-11-02 | Real host adapter for settings/search; density token; enabled gating; search reset/tabs/ARIA; 22 tests; bundle 32,341 bytes |
 | 08 Sidebar status groups and pinned rows | done | 2026-11-02 | Host-row grouping, pinned/current/collapse, sync; 23 tests; bundle 39,573 bytes |
 | 09 Sidebar empty groups, workspace grouping, active/archived | done | 2026-11-02 | Workspace mode, empty sections, workspaceId mapping; 24 tests; bundle 40,494 bytes |
+| 10 Sidebar edit-panels dialog and generic panel list | done | 2026-11-02 | Host panel registry, hidden persistence, glyph/list dialog; 26 tests; bundle 51,964 bytes |
