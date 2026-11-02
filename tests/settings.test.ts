@@ -6,7 +6,7 @@ import { activateTheme } from '../src/client/activation.ts'
 import { apply } from '../src/client/index.ts'
 import type { ThemeHostContext, ThemeLogger } from '../src/client/activation.ts'
 import { settingsFeature } from '../src/client/features/settings/mount.ts'
-import { DEFAULT_APPEARANCE, DEFAULT_FEATURE_FLAGS } from '../src/client/contracts/settings.ts'
+import { DEFAULT_APPEARANCE, DEFAULT_FEATURE_FLAGS, FEATURE_TOGGLES } from '../src/client/contracts/settings.ts'
 import { Simulate } from 'react-dom/test-utils'
 import type {
   SettingsPort, SettingsSnapshot, SettingsSurfacePort,
@@ -206,6 +206,87 @@ test('feature toggles reinstall only the selected feature set', async () => {
   })
   assert.deepEqual(events, ['install', 'stop'])
   harness.dispose()
+})
+
+test('theme-owned settings copy follows the host language live', async () => {
+  const document = createDocument()
+  document.documentElement.lang = 'en'
+  const harness = createHarness()
+  const settings = createSettingsPort()
+  let dispose: (() => void) | undefined
+
+  await act(async () => {
+    dispose = activateTheme(harness.ctx, {
+      document,
+      features: [settingsFeature],
+      host: { settings: settings.port, settingsSurface: createSurface(document) },
+      logger: harness.logger,
+    })
+  })
+
+  const section = document.querySelector<HTMLElement>('[data-dsc-settings]')
+  assert.ok(section)
+  assert.ok(section.querySelector('[aria-label="Enabled"]'))
+  assert.ok(section.querySelector('[aria-label="Search"]'))
+
+  await act(async () => {
+    document.documentElement.lang = 'zh-CN'
+    await Promise.resolve()
+  })
+
+  assert.ok(section.querySelector('[aria-label="启用"]'))
+  assert.ok(section.querySelector('[aria-label="搜索"]'))
+  assert.equal(section.querySelector('[aria-label="Enabled"]'), null)
+  assert.match(section.textContent ?? '', /底部工作台: 未安装/)
+
+  act(() => dispose?.())
+})
+
+test('optional integrations are detected automatically with no manual toggles', async () => {
+  const document = createDocument()
+  const harness = createHarness()
+  const settings = createSettingsPort()
+  let dispose: (() => void) | undefined
+
+  await act(async () => {
+    dispose = activateTheme(harness.ctx, {
+      document,
+      features: [settingsFeature],
+      host: {
+        settings: settings.port,
+        settingsSurface: createSurface(document),
+        bottomWorkbench: { getSnapshot: () => ({ available: true, features: ['terminal'] }) },
+        browserEntry: { available: true, open() {} },
+      },
+      logger: harness.logger,
+    })
+  })
+
+  const chips = Array.from(document.querySelectorAll<HTMLElement>('.dsc-settings-integration'))
+    .map(chip => chip.textContent)
+  assert.ok(chips.includes('Bottom workbench: available'))
+  assert.ok(chips.includes('Browser: available'))
+  assert.ok(chips.includes('Search: not installed'))
+  const switches = document.querySelectorAll('[data-dsc-settings] [role="switch"]')
+  assert.equal(switches.length, 1 + FEATURE_TOGGLES.length)
+
+  act(() => dispose?.())
+
+  await act(async () => {
+    dispose = activateTheme(harness.ctx, {
+      document,
+      features: [settingsFeature],
+      host: { settings: settings.port, settingsSurface: createSurface(document) },
+      logger: harness.logger,
+    })
+  })
+
+  const remounted = Array.from(document.querySelectorAll<HTMLElement>('.dsc-settings-integration'))
+    .map(chip => chip.textContent)
+  assert.ok(remounted.includes('Bottom workbench: not installed'))
+  assert.ok(remounted.includes('Browser: not installed'))
+
+  act(() => dispose?.())
 })
 
 test('accent, radius, and font controls write and apply through tokens', async () => {

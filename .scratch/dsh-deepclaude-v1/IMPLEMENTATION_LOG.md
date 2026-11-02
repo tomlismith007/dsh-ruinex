@@ -31,3 +31,4 @@ Tracker: [issues/](issues/). Spec: [../deepseek-workbench/spec.md](../deepseek-w
 | 24 Browser entry conditional and system-browser fallback | done | 2026-11-02 | Host browser kind entry, no webview/tab registration; 51 tests; bundle 104,295 bytes |
 | 25 Settings feature toggles | done | 2026-11-02 | 16 feature flags, live reinstall, config-form adapter; 52 tests; bundle 106,925 bytes |
 | 26 Settings density, accent, radius, and optional font | done | 2026-11-02 | Appearance controls apply through --dsc-*; 53 tests; bundle 109,414 bytes |
+| 27 Settings zh/en, persistence, live apply, integration auto-detect | done | 2026-11-02 | Live `<html lang>` copy switch, read-only integration chips, reload persistence; 56 tests; bundle 114,262 bytes |

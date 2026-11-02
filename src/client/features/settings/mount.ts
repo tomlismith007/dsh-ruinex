@@ -39,6 +39,25 @@ const SETTINGS_CSS = `
   font-size: 12px;
 }
 
+.dsc-settings-integrations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 0;
+}
+
+.dsc-settings-integration {
+  border: 1px solid var(--dsc-border);
+  border-radius: 999px;
+  padding: 3px 8px;
+  color: var(--dsc-muted);
+  font-size: 11px;
+}
+
+.dsc-settings-integration[data-active="true"] {
+  color: var(--dsc-text);
+}
+
 .dsc-settings-feature-title {
   padding-top: 8px;
   color: var(--dsc-muted);
@@ -134,7 +153,7 @@ export const settingsFeature: ThemeFeature = {
     try {
       unmountSurface = surface.mount(container)
       const root = createRoot(container)
-      root.render(createElement(ThemeSettings, { port: settings, document: env.document }))
+      root.render(createElement(ThemeSettings, { port: settings, document: env.document, host: env.host }))
       env.cleanup.add(() => {
         root.unmount()
         unmountSurface?.()

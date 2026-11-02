@@ -4,25 +4,26 @@ import { DEFAULT_ACCENT, DEFAULT_RADIUS } from '../theme/tokens.ts'
 export type ThemeDensity = 'comfortable' | 'compact'
 
 export const FEATURE_TOGGLES = [
-  { id: 'sidebar-search', label: 'Search' },
-  { id: 'sidebar-groups', label: 'Status groups' },
-  { id: 'sidebar-editor', label: 'Edit sidebar' },
-  { id: 'conversation-header', label: 'Header utility' },
-  { id: 'conversation-process', label: 'Process summary' },
-  { id: 'conversation-notices', label: 'Tool / notices' },
-  { id: 'conversation-scroll', label: 'Scroll pill' },
-  { id: 'composer-model', label: 'Model picker' },
-  { id: 'composer-effort', label: 'Effort slider' },
-  { id: 'composer-permission', label: 'Permission card' },
-  { id: 'composer-context', label: 'Context ring' },
-  { id: 'composer-host-surfaces', label: 'Attachments / question card' },
-  { id: 'right-sidebar-theme', label: 'Right sidebar theme' },
-  { id: 'right-sidebar-status', label: 'Right sidebar guard' },
-  { id: 'bottom-workbench', label: 'Bottom workbench' },
-  { id: 'browser-entry', label: 'Browser entry' },
+  { id: 'sidebar-search', label: 'Search', labelZh: '搜索' },
+  { id: 'sidebar-groups', label: 'Status groups', labelZh: '状态分组' },
+  { id: 'sidebar-editor', label: 'Edit sidebar', labelZh: '编辑侧栏' },
+  { id: 'conversation-header', label: 'Header utility', labelZh: '顶栏工具' },
+  { id: 'conversation-process', label: 'Process summary', labelZh: '过程摘要' },
+  { id: 'conversation-notices', label: 'Tool / notices', labelZh: '工具/提示' },
+  { id: 'conversation-scroll', label: 'Scroll pill', labelZh: '滚动胶囊' },
+  { id: 'composer-model', label: 'Model picker', labelZh: '模型选择器' },
+  { id: 'composer-effort', label: 'Effort slider', labelZh: 'Effort 滑块' },
+  { id: 'composer-permission', label: 'Permission card', labelZh: '权限卡' },
+  { id: 'composer-context', label: 'Context ring', labelZh: '上下文环' },
+  { id: 'composer-host-surfaces', label: 'Attachments / question card', labelZh: '附件/问题卡' },
+  { id: 'right-sidebar-theme', label: 'Right sidebar theme', labelZh: '右侧栏主题' },
+  { id: 'right-sidebar-status', label: 'Right sidebar guard', labelZh: '右侧栏守卫' },
+  { id: 'bottom-workbench', label: 'Bottom workbench', labelZh: '底部工作台' },
+  { id: 'browser-entry', label: 'Browser entry', labelZh: '浏览器入口' },
 ] as const
 
 export type FeatureToggleId = typeof FEATURE_TOGGLES[number]['id']
+export type FeatureToggleLabel = { readonly label: string; readonly labelZh: string }
 
 export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureToggleId, boolean>> = Object.freeze(
   Object.fromEntries(FEATURE_TOGGLES.map(toggle => [toggle.id, true])) as Record<FeatureToggleId, boolean>,

@@ -1,4 +1,5 @@
 import type { ThemeFeature } from '../activation.ts'
+import { themeLanguageOf } from '../core/locale.ts'
 
 export type HostBuildState = 'identified' | 'pending' | 'unknown'
 export type HostSupport = 'supported' | 'best-effort' | 'unknown'
@@ -61,7 +62,10 @@ function diagnosticElement(document: Document): HTMLElement {
   const node = document.createElement('div')
   node.setAttribute(DIAGNOSTIC_ATTR, 'true')
   node.setAttribute('role', 'status')
-  node.textContent = 'dsh-deepclaude: 无法识别当前 DSH 构建，主题以 token-only 模式运行。'
+  const zh = themeLanguageOf(document) === 'zh'
+  node.textContent = zh
+    ? 'dsh-deepclaude: 无法识别当前 DSH 构建，主题以 token-only 模式运行。'
+    : 'dsh-deepclaude: unrecognized DSH build; running in token-only mode.'
   Object.assign(node.style, {
     position: 'fixed',
     insetInlineStart: '50%',
