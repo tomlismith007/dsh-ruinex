@@ -1,0 +1,123 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { JSDOM } from 'jsdom'
+import { activateTheme, apply } from '../src/client/activation.ts'
+import type { ThemeFeature, ThemeHostContext, ThemeLogger } from '../src/client/activation.ts'
+
+function createDocument() {
+  return new JSDOM('<!doctype html><html><body><main id="host"></main></body></html>', {
+    url: 'http://localhost/',
+  }).window.document
+}
+
+interface Harness {
+  readonly ctx: ThemeHostContext
+  readonly logger: ThemeLogger
+  readonly errors: unknown[]
+  dispose(): void
+}
+
+function createHarness(): Harness {
+  const disposers: (() => void)[] = []
+  const errors: unknown[] = []
+  const logger: ThemeLogger = {
+    error(message, error) {
+      errors.push({ message, error })
+    },
+  }
+  const ctx: ThemeHostContext = {
+    effect(run) {
+      const disposer = run()
+      if (typeof disposer === 'function') disposers.push(disposer)
+    },
+    logger,
+  }
+  return {
+    ctx,
+    logger,
+    errors,
+    dispose() {
+      for (const disposer of disposers.splice(0).reverse()) disposer()
+    },
+  }
+}
+
+test('activation publishes both root markers and teardown restores the stock document', () => {
+  const document = createDocument()
+  const harness = createHarness()
+  document.body.setAttribute('data-ds-dark-theme', 'true')
+  const hostNode = document.querySelector('#host')
+
+  apply(harness.ctx, { document, logger: harness.logger })
+
+  assert.equal(document.body.getAttribute('data-dsh-deepclaude'), 'true')
+  assert.equal(document.body.getAttribute('data-dsc-theme'), 'true')
+  assert.equal(document.body.getAttribute('data-ds-dark-theme'), 'true')
+  assert.equal(document.querySelector('#host'), hostNode)
+
+  harness.dispose()
+
+  assert.equal(document.body.hasAttribute('data-dsh-deepclaude'), false)
+  assert.equal(document.body.hasAttribute('data-dsc-theme'), false)
+  assert.equal(document.body.getAttribute('data-ds-dark-theme'), 'true')
+  assert.equal(document.querySelector('#host'), hostNode)
+})
+
+test('a failing feature does not prevent later features from installing and cleaning up', () => {
+  const document = createDocument()
+  const harness = createHarness()
+  const events: string[] = []
+  const features: ThemeFeature[] = [
+    {
+      id: 'failing',
+      install() {
+        events.push('failing')
+        throw new Error('boom')
+      },
+    },
+    {
+      id: 'working',
+      install() {
+        events.push('working')
+        return () => {
+          events.push('working:stop')
+        }
+      },
+    },
+  ]
+
+  const dispose = activateTheme(harness.ctx, { document, features, logger: harness.logger })
+
+  assert.deepEqual(events, ['failing', 'working'])
+  assert.equal(harness.errors.length, 1)
+  assert.equal(document.body.getAttribute('data-dsh-deepclaude'), 'true')
+
+  dispose()
+
+  assert.deepEqual(events, ['failing', 'working', 'working:stop'])
+  assert.equal(document.body.hasAttribute('data-dsh-deepclaude'), false)
+})
+
+test('teardown is idempotent', () => {
+  const document = createDocument()
+  const harness = createHarness()
+  let stops = 0
+  const dispose = activateTheme(harness.ctx, {
+    document,
+    features: [{
+      id: 'one',
+      install() {
+        return () => {
+          stops += 1
+        }
+      },
+    }],
+    logger: harness.logger,
+  })
+
+  dispose()
+  dispose()
+
+  assert.equal(stops, 1)
+  assert.equal(document.body.hasAttribute('data-dsc-theme'), false)
+})
