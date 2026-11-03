@@ -17,6 +17,18 @@ This repository is MIT licensed. The following third-party works inform or are r
   - Clawd character frames are not covered by MIT.
 - Use in `dsh-deepclaude`: design patterns and interaction ideas only. No Sodium code, no Anthropic font files, and no Clawd art are copied.
 
+## zanwei/claude-model-selector
+
+- Source: https://github.com/zanwei/claude-model-selector
+- License: MIT (Copyright (c) 2026 Zanwei Guo)
+- Use: the reasoning-effort pixel field animation, adapted for the composer effort slider in `src/client/features/composer-effort/pixels.ts`. The original MIT permission notice is retained by the source repositories above.
+
+## dsh-better-sidebar
+
+- Source: https://github.com/omdsh-dev/DSH-better-sidebar
+- License: MIT
+- Use: the right file-workbench feature styles that plugin's real editor DOM through its semantic CSS-module suffixes (`editorHeader`, `explorerRow`, …) and the host's stable data hooks. No code or assets are copied; the editor keeps its own open/edit/save/split behavior.
+
 ## DSH Desktop host
 
 DSH Desktop and its `@deepseek-ai/*` packages are provided by the host runtime. This repository does not bundle the host application. Any host code or assets reused in tests or fixtures retain their original licenses.

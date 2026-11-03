@@ -93,6 +93,8 @@ Acceptance criteria:
 Acceptance criteria:
 
 - Given the host right sidebar is present, when I open Files/Git/Tasks/Terminal/Context, host DockKit behavior remains; the theme applies CSS/tokens only.
+- Given a file is open in the Better Sidebar editor, when I read it, the panel card, path header, tree and Markdown/code surface use the theme's tokens; opening, editing, saving, splitting, reloading and closing remain host-owned.
+- Given the file editor is narrower than 560px, when the tree is open, the tree overlays the document instead of squeezing it into an unreadable column; closing the tree returns the full-width document.
 - Given `dsh-better-sidebar` is present, when I use the bottom workbench, drag/dual/float/zoom behavior remains plugin-owned; the theme does not move geometry.
 - Given `dsh-better-sidebar` is absent, when I open the right panel, no bottom shell is rendered; the native right sidebar remains.
 - Given the host has no `browser` kind, when I look for Browser, the entry is hidden and external links use the system browser.

@@ -28,6 +28,8 @@ export function HeaderUtility({ port }: HeaderUtilityProps) {
         ref={button}
         type="button"
         className="dsc-header-utility-button"
+        aria-label="DeepSeek theme status"
+        title="DeepSeek theme status"
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen(value => !value)}

@@ -1,7 +1,7 @@
 import type { SearchPort, SearchSurfacePort } from './search.ts'
-import type { SettingsPort, SettingsSurfacePort } from './settings.ts'
+import type { SettingsPort, SettingsSectionPort, SettingsSurfacePort } from './settings.ts'
 import type { SidebarGroupsPort, SidebarGroupsSurfacePort } from './sidebar.ts'
-import type { SidebarPanelsPort, SidebarPanelsSurfacePort } from './sidebar-panels.ts'
+import type { SidebarActionsPort, SidebarPanelsPort, SidebarPanelsSurfacePort } from './sidebar-panels.ts'
 import type { ConversationHeaderPort, ConversationHeaderSurfacePort } from './conversation-header.ts'
 import type { ConversationProcessSurfacePort } from './conversation-process.ts'
 import type { ConversationNoticesSurfacePort } from './conversation-notices.ts'
@@ -21,10 +21,12 @@ export interface HostServices {
   readonly searchSurface?: SearchSurfacePort
   readonly settings?: SettingsPort
   readonly settingsSurface?: SettingsSurfacePort
+  readonly settingsSection?: SettingsSectionPort
   readonly sidebarGroups?: SidebarGroupsPort
   readonly sidebarGroupsSurface?: SidebarGroupsSurfacePort
   readonly sidebarPanels?: SidebarPanelsPort
   readonly sidebarPanelsSurface?: SidebarPanelsSurfacePort
+  readonly sidebarActions?: SidebarActionsPort
   readonly conversationHeader?: ConversationHeaderPort
   readonly conversationHeaderSurface?: ConversationHeaderSurfacePort
   readonly conversationProcess?: ConversationProcessSurfacePort

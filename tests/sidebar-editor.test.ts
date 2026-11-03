@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
-import { act } from 'react'
+import { act, createElement } from 'react'
+import type { ReactElement } from 'react'
+import { createRoot } from 'react-dom/client'
 import { activateTheme } from '../src/client/activation.ts'
 import type { ThemeHostContext, ThemeLogger } from '../src/client/activation.ts'
 import { sidebarEditorFeature } from '../src/client/features/sidebar-editor/mount.ts'
@@ -156,8 +158,11 @@ test('edit-sidebar lists panels in host order, toggles visibility, and cleans up
   assert.equal(document.querySelector('[data-dsc-sidebar-editor]'), null)
   assert.equal(document.activeElement, entry)
 
+  document.querySelector('#row-market')?.setAttribute('data-dsc-panel-hidden', 'true')
+
   act(() => dispose?.())
   assert.equal(document.querySelector('[data-dsc-edit-sidebar]'), null)
+  assert.equal(document.querySelector('[data-dsc-panel-hidden]'), null)
   assert.equal(document.querySelector('[data-dsc-sidebar-editor]'), null)
   assert.equal(document.querySelector('[data-dsc-sidebar-editor-style]'), null)
   assert.equal(document.querySelector('#row-context')?.hasAttribute('data-dsc-panel-hidden'), false)
@@ -177,4 +182,53 @@ test('missing panel host leaves the sidebar untouched', () => {
   assert.equal(document.querySelector('[data-dsc-edit-sidebar]'), null)
   assert.equal(document.querySelector('[data-dsc-sidebar-editor]'), null)
   harness.dispose()
+})
+
+test('edit-sidebar registers a More menu row when the host exposes the actions slot', async () => {
+  const document = createDocument()
+  const harness = createHarness()
+  const port = createPort()
+  const surface = createSurface(document)
+  const registrations: { id: string; order: number; component: (props: { onDismiss?: () => void }) => ReactElement | null }[] = []
+  let fallbackMounted = false
+  const mountEntry = surface.surface.mountEntry.bind(surface.surface)
+  surface.surface.mountEntry = open => {
+    fallbackMounted = true
+    return mountEntry(open)
+  }
+  const actions = {
+    register(options: { id: string; order: number; component: (props: { onDismiss?: () => void }) => ReactElement | null }) {
+      registrations.push(options)
+      return () => {}
+    },
+  }
+  let dispose: (() => void) | undefined
+
+  await act(async () => {
+    dispose = activateTheme(harness.ctx, {
+      document,
+      features: [sidebarEditorFeature],
+      host: { sidebarPanels: port.port, sidebarPanelsSurface: surface.surface, sidebarActions: actions },
+      logger: harness.logger,
+    })
+  })
+
+  assert.equal(fallbackMounted, false)
+  assert.equal(registrations[0]?.id, 'dsh-deepclaude-edit-sidebar')
+  assert.equal(registrations[0]?.order, 10)
+
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  const component = registrations[0]?.component
+  assert.ok(component)
+  await act(async () => root.render(createElement(component, {})))
+  const row = host.querySelector<HTMLButtonElement>('button[role="menuitem"]')
+  assert.ok(row)
+  await act(async () => row.click())
+  assert.ok(document.querySelector('[data-dsc-sidebar-editor]'))
+
+  act(() => root.unmount())
+  host.remove()
+  act(() => dispose?.())
 })

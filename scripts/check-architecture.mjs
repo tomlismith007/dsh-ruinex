@@ -26,7 +26,10 @@ const COLOR_LITERAL = /#[0-9a-f]{3,8}\b/i
 const OBSERVER_MODULES = new Set([
   'src/client/compat/host-services.ts',
   'src/client/compat/host-build.ts',
+  'src/client/compat/composer-layout.ts',
+  'src/client/compat/file-workbench.ts',
   'src/client/core/locale.ts',
+  'src/client/core/persistent.ts',
 ])
 
 function normalize(path) {

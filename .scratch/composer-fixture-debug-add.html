@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeepClaude composer fixture</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: #ffffff; color: #1f1e1b; font-family: "Geist", "Inter", system-ui, sans-serif; }
+  [data-slot="root"], .frame { height: 100%; }
+  [data-slot="main.conversation"] { display: flex; height: 100%; flex-direction: column; justify-content: flex-end; background: #fff; }
+  .GRgSLq_root { display: flex; width: 100%; flex-direction: column; align-items: center; padding: 0 16px 4px; }
+  .GRgSLq_card { display: flex; width: 100%; max-width: 840px; flex-direction: column; gap: 12px; padding-top: 8px; border-radius: 16px; background: #fff; box-shadow: 0 8px 24px rgb(0 0 0 / 6%); }
+  .GRgSLq_scroll { max-height: 336px; margin-right: 4px; overflow-y: auto; }
+  .GRgSLq_grow { position: relative; }
+  .GRgSLq_input { min-height: 36px; padding: 4px 8px 0 14px; color: #1f1e1b; font: 14px/24px inherit; outline: none; white-space: pre-wrap; }
+  .GRgSLq_placeholder { position: absolute; inset: 4px 8px auto 14px; overflow: hidden; color: #8b857d; font: 14px/24px inherit; pointer-events: none; }
+  .GRgSLq_row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 8px 6px; }
+  .GRgSLq_tools, .GRgSLq_modes, .GRgSLq_trailing, .GRgSLq_standardControls { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .GRgSLq_trailing { margin-left: auto; }
+  .GRgSLq_add { display: grid; width: 28px; height: 28px; place-items: center; border: 0; border-radius: 999px; background: #efede7; color: #1f1e1b; font: 18px/1 inherit; }
+  .host-chip { display: inline-flex; height: 28px; align-items: center; gap: 5px; border: 0; border-radius: 6px; padding: 0 8px; background: transparent; color: #6f6a63; font: 500 13px/20px inherit; }
+  .GRgSLq_primary { display: grid; width: 34px; height: 34px; place-items: center; border: 0; border-radius: 999px; background: #9db6ff; color: #fff; transform: translateY(-2px); }
+  .GRgSLq_dock { display: flex; justify-content: center; gap: 12px; min-height: 18px; padding-top: 4px; color: #8b857d; font-size: 11px; }
+</style>
+</head>
+<body>
+<div data-slot="root">
+  <div class="mP3x-q_frame frame">
+    <main data-slot="main.conversation">
+      <div data-slot="conversation.composer.bar">
+        <div class="GRgSLq_root">
+          <div class="GRgSLq_card" data-composer-card>
+            <div class="GRgSLq_scroll">
+              <div class="GRgSLq_grow">
+                <div class="GRgSLq_input" contenteditable="true" role="textbox" aria-label="Message"></div>
+                <div class="GRgSLq_placeholder">发消息或创建任务, / 调用指令, @ 文件或对话</div>
+              </div>
+            </div>
+            <div class="GRgSLq_row">
+              <div class="GRgSLq_tools">
+                <button class="GRgSLq_add" type="button" aria-label="Commands">
+                  <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 2.5v11M2.5 8h11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg>
+                </button>
+                <div class="GRgSLq_modes">
+                  <span data-slot="conversation.input.permission"><button class="host-chip" type="button">✎ 工作区内修改</button></span>
+                </div>
+              </div>
+              <div class="GRgSLq_trailing">
+                <div class="GRgSLq_standardControls">
+                  <span data-slot="conversation.input.model"><button class="host-chip" type="button">DeepSeek V4.1 Flash · WorkBuddy AI Max ⌄</button></span>
+                  <span data-slot="conversation.input.effort"><button class="host-chip" type="button">Max</button></span>
+                </div>
+                <button class="GRgSLq_primary" type="button" aria-label="Send">
+                  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8.3 1 14.7 6.8 13.3 8.3 9 4v11H7V4L2.7 8.3 1.3 6.8 8.3 1Z" fill="currentColor"></path></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="GRgSLq_dock" data-composer-dock>
+            <span>1 轮 1 步 · 197 tok/s</span><span>23K tok</span><span>缓存命中 0%</span>
+            <span data-slot="conversation.input.context"><button class="host-chip" type="button">2%</button></span>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+<script src="../node_modules/react/umd/react.development.js"></script>
+<script src="../node_modules/react-dom/umd/react-dom.development.js"></script>
+<script>
+  window.__ModuleLoader__ = { load(entry) { window.__dshThemeEntry = entry } };
+  const jsx = (type, props, key) => {
+    const { children, ...rest } = props ?? {};
+    if (key !== undefined) rest.key = key;
+    return React.createElement(type, rest, ...(Array.isArray(children) ? children : children === undefined ? [] : [children]));
+  };
+  const jsxRuntime = { Fragment: React.Fragment, jsx, jsxs: jsx, jsxDEV: jsx };
+  window.__dshRequire = id => {
+    if (id === 'react') return React;
+    if (id === 'react-dom/client') return ReactDOM;
+    if (id === 'react/jsx-runtime') return jsxRuntime;
+    throw new Error('unexpected external module: ' + id);
+  };
+</script>
+<script src="../lib/client.js"></script>
+<script>
+  const listeners = new Set();
+  let formValue = {
+    enabled: true,
+    density: 'comfortable',
+    features: {
+      'sidebar-search': false,
+      'sidebar-groups': false,
+      'sidebar-editor': false,
+      'conversation-header': false,
+      'conversation-process': false,
+      'conversation-notices': false,
+      'conversation-scroll': false,
+      'right-sidebar-status': false,
+      'right-sidebar-theme': false,
+      'bottom-workbench': false,
+      'browser-entry': false,
+    },
+    accent: '#4d6bfe',
+    radius: 8,
+    font: '',
+  };
+  let formSnapshot = { value: formValue };
+  const form = {
+    getSnapshot: () => formSnapshot,
+    subscribe: listener => { listeners.add(listener); return () => listeners.delete(listener); },
+    set(field, value) { formValue = { ...formValue, [field]: value }; formSnapshot = { value: formValue }; for (const listener of listeners) listener(); return true; },
+  };
+  const modelSnapshot = {
+    groups: [{
+      id: 'magpie',
+      name: 'Magpie',
+      models: [{
+        id: 'auto/deepseek-v4.1-flash',
+        name: 'DeepSeek V4.1 Flash',
+        reasoning: {
+          defaultEffort: 'max',
+          efforts: [
+            { id: 'low', name: 'Low' },
+            { id: 'high', name: 'High' },
+            { id: 'max', name: 'Max' },
+          ],
+        },
+      }],
+    }],
+    current: {
+      provider: 'magpie',
+      model: 'auto/deepseek-v4.1-flash',
+      reasoningEffort: 'max',
+    },
+  };
+  const modelDirectory = {
+    store: {
+      getSnapshot: () => modelSnapshot,
+      subscribe: () => () => {},
+    },
+    select: async selection => {
+      if (selection.reasoningEffort !== undefined) {
+        modelSnapshot.current = { ...modelSnapshot.current, reasoningEffort: selection.reasoningEffort };
+      }
+    },
+    load: async () => {},
+  };
+  const permissionSnapshot = {
+    selected: 'workspace-write',
+    options: [
+      { id: 'read-only', label: '只读', risk: 'low', description: '仅读取文件与运行查询。' },
+      { id: 'workspace-write', label: '工作区内修改', risk: 'medium', description: '允许修改当前工作区内的文件。' },
+      { id: 'danger-full-access', label: '完全权限', risk: 'high', description: '允许访问工作区外的文件与命令。' },
+    ],
+  };
+  const sessionSnapshot = {
+    ids: ['session-1'],
+    byId: { 'session-1': { id: 'session-1' } },
+    projectionsBySession: {
+      'session-1': { values: { contextPressure: { pressureTokens: 23000, contextWindow: 1048576 } } },
+    },
+  };
+  const ctx = {
+    effect(run) { const dispose = run(); if (typeof dispose === 'function') (window.__themeDisposers ??= []).push(dispose); },
+    logger: { error: (...args) => console.error('theme error', ...args) },
+    configForms: { get: id => id === 'ui-skin-deepclaude' ? form : undefined },
+    sessions: {
+      list: {
+        getSnapshot: () => sessionSnapshot,
+        subscribe: () => () => {},
+      },
+    },
+    workspaces: { list: { getSnapshot: () => ({ items: [] }), subscribe: () => () => {} } },
+    uiSession: { currentSessionId: 'session-1' },
+    modelDirectories: { directoryFor: () => modelDirectory },
+    permissionPresets: {
+      getSnapshot: () => permissionSnapshot,
+      subscribe: () => () => {},
+      select: async () => {},
+    },
+  };
+  const module = window.__dshThemeEntry.factory(window.__dshRequire);
+  if (location.search.includes('merged')) {
+    document.querySelector('[data-slot="conversation.input.effort"]')?.remove();
+  }
+  module.apply(ctx, { document });
+  if (location.search.includes('dark')) document.body.setAttribute('data-ds-dark-theme', 'true');
+  const openTarget = new URLSearchParams(location.search).get('open');
+  if (openTarget !== null) {
+    setTimeout(() => document.querySelector(`.dsc-${openTarget}-trigger`)?.click(), 50);
+  }
+  const debugTarget = new URLSearchParams(location.search).get('debug');
+  if (debugTarget !== null) {
+    setTimeout(() => {
+      const trigger = document.querySelector(`.dsc-${debugTarget}-trigger`);
+      const popover = document.querySelector(`.dsc-${debugTarget}-popover`);
+      const triggerStyle = trigger === null ? null : getComputedStyle(trigger);
+      const popoverStyle = popover === null ? null : getComputedStyle(popover);
+      const rect = selector => {
+        const node = document.querySelector(selector);
+        if (node === null) return null;
+        const box = node.getBoundingClientRect();
+        return [Math.round(box.x), Math.round(box.y), Math.round(box.width), Math.round(box.height)];
+      };
+      const dock = document.querySelector('[data-composer-dock]');
+      const root = document.querySelector('.GRgSLq_root');
+      document.body.setAttribute('data-debug', JSON.stringify({
+        triggerBackground: triggerStyle?.backgroundColor,
+        triggerColor: triggerStyle?.color,
+        triggerOutline: triggerStyle?.outline,
+        popoverBackground: popoverStyle?.backgroundColor,
+        popoverOpacity: popoverStyle?.opacity,
+        popoverHeight: popoverStyle?.height,
+        tools: rect('.GRgSLq_tools'),
+        permission: rect('.dsc-permission-trigger'),
+        trailing: rect('.GRgSLq_trailing'),
+        stats: rect('[data-composer-dock] > span'),
+        dock: rect('[data-composer-dock]'),
+        statsLeft: root?.style.getPropertyValue('--dsc-stats-left'),
+        dockRight: root?.style.getPropertyValue('--dsc-dock-right'),
+        dockChildren: dock === null ? [] : [...dock.children].map(node => {
+          const box = node.getBoundingClientRect();
+          return {
+            tag: node.tagName,
+            cls: node.className,
+            text: (node.textContent ?? '').trim().slice(0, 40),
+            rect: [Math.round(box.x), Math.round(box.y), Math.round(box.width), Math.round(box.height)],
+          };
+        }),
+      }));
+    }, 400);
+  }
+  document.body.setAttribute('data-fixture-ready', 'true');
+</script>
+<script>setTimeout(() => { const add = document.querySelector("button[class*=_add]"); const input = document.querySelector("[class*=_input]"); const perm = document.querySelector("[data-slot=\"conversation.input.permission\"] button"); const info = el => { if (!el) return null; const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), position: s.position, padding: s.padding, display: s.display, background: s.backgroundColor }; }; document.body.setAttribute("data-debug-add", JSON.stringify({ add: info(add), input: info(input), permission: info(perm) })); }, 500);</script></body>
+</html>
+

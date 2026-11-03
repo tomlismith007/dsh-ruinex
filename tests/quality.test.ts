@@ -217,7 +217,7 @@ test('Effort surface mounts within the 50 ms open target after warm-up', async t
     })
   })
   const elapsed = performance.now() - started
-  assert.ok(document.querySelector('.dsc-effort-slider'), 'Effort control mounted')
+  assert.ok(document.querySelector('.dsc-effort-trigger'), 'Effort control mounted')
   t.diagnostic(`Effort surface mount: ${elapsed.toFixed(1)} ms (jsdom proxy)`)
   assert.ok(elapsed < 50, `Effort surface mount took ${elapsed.toFixed(1)} ms in jsdom`)
   act(() => dispose?.())

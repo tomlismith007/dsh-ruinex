@@ -2,117 +2,276 @@ import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { ThemeFeature } from '../../activation.ts'
 import type { ComposerModelPort, ComposerModelSurfacePort } from '../../contracts/composer-model.ts'
+import { themeLanguageOf } from '../../core/locale.ts'
 import { ModelPicker } from './ModelPicker.tsx'
 
 const STYLE = `
+[data-dsc-model-host] {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--dsc-chip-gap);
+  min-width: 96px;
+  min-width: min(132px, 58cqw);
+  max-width: 100%;
+}
+
 .dsc-model-picker {
   position: relative;
   display: inline-flex;
+  flex: 1 1 auto;
   align-items: center;
-  min-width: 0;
+  min-width: 56px;
+  max-width: 100%;
 }
 
-.dsc-model-trigger {
-  max-width: 220px;
+body[data-dsh-deepclaude] .dsc-model-picker .dsc-model-trigger {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: min(280px, 100%);
+  height: var(--dsc-chip-height);
   overflow: hidden;
   border: 0;
-  border-radius: calc(var(--dsc-radius) - 2px);
-  padding: 4px 8px;
+  border-radius: var(--dsc-chip-radius);
+  padding: 0 6px;
   background: transparent;
   color: var(--dsc-text);
   font: inherit;
-  font-size: 12px;
-  text-overflow: ellipsis;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
   white-space: nowrap;
   cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.dsc-model-label {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dsc-model-label-compact {
+  display: none;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .dsc-model-trigger:hover,
 .dsc-model-trigger[aria-expanded="true"] {
-  background: var(--dsc-border);
+  background: var(--dsc-hover);
+  color: var(--dsc-text);
 }
 
 .dsc-model-popover {
   position: absolute;
-  bottom: calc(100% + 6px);
-  left: 0;
+  right: 0;
+  bottom: calc(100% + 8px);
   z-index: 2147483647;
+  box-sizing: border-box;
   display: grid;
-  gap: 2px;
-  min-width: 240px;
+  gap: 1px;
+  width: min(264px, calc(100vw - 24px));
   max-height: min(420px, 60vh);
-  overflow: auto;
-  padding: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
   border: 1px solid var(--dsc-border);
-  border-radius: var(--dsc-radius);
+  border-radius: var(--dsc-popover-radius);
   background: var(--dsc-surface);
   color: var(--dsc-text);
-  box-shadow: 0 12px 32px color-mix(in srgb, var(--dsc-text) 18%, transparent);
+  box-shadow: var(--dsc-shadow-popover);
   font-family: var(--dsc-font-ui);
+  animation: dsc-popover-in 120ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .dsc-model-provider {
   display: grid;
-  gap: 2px;
-  padding: 2px 0;
+  gap: 0;
+  padding: 2px 0 4px;
 }
 
 .dsc-model-search {
-  margin: 4px 4px 6px;
-  border: 1px solid var(--dsc-border);
-  border-radius: calc(var(--dsc-radius) - 3px);
-  padding: 6px 8px;
-  background: var(--dsc-canvas);
+  box-sizing: border-box;
+  width: 100%;
+  height: 28px;
+  margin: 0 0 4px;
+  padding: 0 8px;
+  border: 0;
+  border-bottom: 1px solid var(--dsc-border);
+  border-radius: 0;
+  background: transparent;
   color: var(--dsc-text);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
+  outline: none;
+}
+
+.dsc-model-search::placeholder {
+  color: var(--dsc-text-placeholder);
+  opacity: 1;
+}
+
+.dsc-model-picker .dsc-model-search:focus,
+.dsc-model-picker .dsc-model-search:focus-visible {
+  outline: none;
 }
 
 .dsc-model-empty {
   padding: 8px;
-  color: var(--dsc-muted);
-  font-size: 12px;
+  color: var(--dsc-text-placeholder);
+  font-size: 13px;
+  line-height: 20px;
 }
 
-.dsc-model-provider-name {
+body[data-dsh-deepclaude] .dsc-model-popover .dsc-model-provider-name {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: max-content;
+  height: 18px;
+  margin: 4px 8px 2px;
   border: 0;
-  padding: 4px 8px;
-  background: transparent;
-  color: var(--dsc-muted);
+  border-radius: 5px;
+  padding: 0 7px;
+  background: var(--dsc-text);
+  color: var(--dsc-surface);
   font: inherit;
   font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 18px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.dsc-model-provider-name::after {
+  content: "";
+  margin-left: 6px;
+  width: 5px;
+  height: 5px;
+  flex: none;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  transform: rotate(45deg) translateY(-1px);
+  opacity: 0.7;
+}
+
+.dsc-model-provider-name[aria-expanded="false"]::after {
+  transform: rotate(-45deg) translateX(-1px);
+}
+
+.dsc-model-provider-name:hover {
+  opacity: 0.82;
+}
+
+body[data-dsh-deepclaude] .dsc-model-popover .dsc-model-row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) 14px;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 24px;
+  border: 0;
+  border-radius: var(--dsc-chip-radius);
+  padding: 2px 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
   text-align: start;
   cursor: pointer;
 }
 
 .dsc-model-row::before {
   content: attr(data-icon);
-  display: inline-flex;
+  display: grid;
   width: 16px;
-  color: var(--dsc-muted);
-  font-size: 10px;
-}
-
-.dsc-model-row {
-  border: 0;
-  border-radius: calc(var(--dsc-radius) - 4px);
-  padding: 6px 8px;
+  height: 16px;
+  place-items: center;
+  border-radius: 4px;
   background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 12px;
-  text-align: start;
-  cursor: pointer;
+  color: var(--dsc-text-secondary);
+  font: 600 10px/1 var(--dsc-font-ui);
 }
 
-.dsc-model-row:hover,
+.dsc-model-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dsc-model-check {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.dsc-model-row:hover {
+  background: var(--dsc-hover);
+}
+
 .dsc-model-row[aria-pressed="true"] {
-  background: var(--dsc-border);
+  color: var(--dsc-text);
+  font-weight: 500;
+}
+
+.dsc-model-row[aria-pressed="true"]::before {
+  color: var(--dsc-text);
+}
+
+.dsc-model-row[aria-pressed="true"] .dsc-model-check {
+  background: var(--dsc-accent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.25 8.25 3 3 6.5-6.5'/%3E%3C/svg%3E") center / 14px 14px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.25 8.25 3 3 6.5-6.5'/%3E%3C/svg%3E") center / 14px 14px no-repeat;
 }
 
 .dsc-model-picker :focus-visible {
   outline: 2px solid var(--dsc-focus);
   outline-offset: 2px;
+}
+
+body[data-ds-dark-theme] .dsc-model-row[aria-pressed="true"] {
+  background: var(--dsc-hover);
+}
+
+@container dsc-composer (max-width: 320px) {
+  .dsc-model-trigger {
+    padding-inline: 4px;
+  }
+
+  .dsc-model-label {
+    display: none;
+  }
+
+  .dsc-model-label-compact {
+    display: block;
+  }
+
+  .dsc-effort-trigger {
+    max-width: 48px;
+    padding-inline: 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dsc-model-trigger {
+    transition: none;
+  }
+
+  .dsc-model-popover {
+    animation: none;
+  }
 }
 `
 
@@ -122,6 +281,8 @@ export const composerModelFeature: ThemeFeature = {
     const port: ComposerModelPort | undefined = env.host.composerModel
     const surface: ComposerModelSurfacePort | undefined = env.host.composerModelSurface
     if (port === undefined || surface === undefined) return
+    const effortEnabled = env.host.settings?.getSnapshot().features['composer-effort'] !== false
+    const effort = effortEnabled ? env.host.composerEffort : undefined
 
     const style = env.document.createElement('style')
     style.setAttribute('data-dsc-model-style', 'true')
@@ -131,7 +292,11 @@ export const composerModelFeature: ThemeFeature = {
     const container = env.document.createElement('span')
     container.setAttribute('data-dsc-model-host', 'true')
     const root = createRoot(container)
-    root.render(createElement(ModelPicker, { port }))
+    root.render(createElement(ModelPicker, {
+      port,
+      language: themeLanguageOf(env.document),
+      ...(effort === undefined ? {} : { effort }),
+    }))
 
     let unmount: (() => void) | null = null
     try {

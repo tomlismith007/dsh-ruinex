@@ -1,12 +1,13 @@
 import type { HostServices } from '../contracts/host.ts'
 import type { SearchItem, SearchPort, SearchSnapshot, SearchSurfacePort } from '../contracts/search.ts'
-import type { SettingsPort, SettingsSnapshot, SettingsSurfacePort } from '../contracts/settings.ts'
-import { DEFAULT_APPEARANCE, FEATURE_TOGGLES } from '../contracts/settings.ts'
+import type { SettingsPort, SettingsSectionPort, SettingsSnapshot, SettingsSurfacePort } from '../contracts/settings.ts'
+import { DEFAULT_APPEARANCE, DEFAULT_FEATURE_FLAGS, FEATURE_TOGGLES } from '../contracts/settings.ts'
+import { persistMount } from '../core/persistent.ts'
 import type {
   SessionGroup, SidebarGroupsPort, SidebarGroupsSnapshot, SidebarGroupsSurfacePort,
 } from '../contracts/sidebar.ts'
 import type {
-  SidebarPanel, SidebarPanelsPort, SidebarPanelsSnapshot, SidebarPanelsSurfacePort,
+  SidebarActionProps, SidebarActionsPort, SidebarPanel, SidebarPanelsPort, SidebarPanelsSnapshot, SidebarPanelsSurfacePort,
 } from '../contracts/sidebar-panels.ts'
 import type {
   ConversationHeaderPort, ConversationHeaderSurfacePort, HeaderSnapshot,
@@ -132,7 +133,11 @@ export interface RuntimeHostContext {
             }
           }[]
         }[]
-        readonly current?: { readonly provider: string; readonly model: string } | null
+        readonly current?: {
+          readonly provider: string
+          readonly model: string
+          readonly reasoningEffort?: string
+        } | null
       }>
       select(selection: { readonly provider: string; readonly model: string }): unknown
       load?(): Promise<unknown>
@@ -147,56 +152,93 @@ export interface RuntimeHostContext {
       }
     }[]
     subscribe(key: string, listener: () => void): () => void
+    inject?(name: string, register: () => unknown): unknown
+    register?(options: Record<string, unknown>, component: unknown): unknown
+  }
+}
+
+/** Read a Cordis service without requiring it in the client fiber's inject list. */
+type ServiceName = Exclude<keyof RuntimeHostContext, 'get'>
+function service<K extends ServiceName>(context: RuntimeHostContext, name: K): RuntimeHostContext[K] | undefined {
+  try {
+    const get = context.get
+    if (typeof get === 'function') {
+      const value = get(name)
+      if (value !== undefined) return value as RuntimeHostContext[K]
+    }
+    return context[name]
+  } catch {
+    return undefined
+  }
+}
+
+function normalizeSettings(source: unknown): SettingsSnapshot {
+  const value = (source ?? {}) as {
+    enabled?: unknown
+    density?: unknown
+    features?: Record<string, unknown>
+    accent?: unknown
+    radius?: unknown
+    font?: unknown
+  }
+  return {
+    enabled: value.enabled !== false,
+    density: value.density === 'compact' ? 'compact' : 'comfortable',
+    features: Object.fromEntries(FEATURE_TOGGLES.map(toggle => [toggle.id, value.features?.[toggle.id] === undefined ? DEFAULT_FEATURE_FLAGS[toggle.id] : value.features[toggle.id] !== false])),
+    accent: typeof value.accent === 'string' && /^#[0-9a-f]{6}$/i.test(value.accent)
+      ? value.accent : DEFAULT_APPEARANCE.accent,
+    radius: typeof value.radius === 'number' && Number.isFinite(value.radius)
+      ? Math.max(0, Math.min(16, value.radius)) : DEFAULT_APPEARANCE.radius,
+    font: typeof value.font === 'string' ? value.font.slice(0, 64) : DEFAULT_APPEARANCE.font,
   }
 }
 
 function createSettingsPort(form: ConfigFormPort): SettingsPort {
-  let cache: { source: unknown; value: SettingsSnapshot } | null = null
-  const read = (): SettingsSnapshot => {
-    const source = form.getSnapshot()
-    if (cache !== null && cache.source === source) return cache.value
-    const value = (source.value ?? {}) as {
-      enabled?: unknown
-      density?: unknown
-      features?: Record<string, unknown>
-      accent?: unknown
-      radius?: unknown
-      font?: unknown
+  let current = normalizeSettings(form.getSnapshot().value)
+  const listeners = new Set<() => void>()
+  const notify = () => {
+    for (const listener of listeners) listener()
+  }
+  const persist = (field: string, value: unknown) => {
+    try {
+      const result = form.set(field, value)
+      if (result !== null && typeof result === 'object' && 'catch' in result) {
+        void (result as Promise<unknown>).catch(() => {})
+      }
+    } catch {
+      // The host form may reject fields it has no schema for; local state still applies.
     }
-    const next: SettingsSnapshot = {
-      enabled: value.enabled !== false,
-      density: value.density === 'compact' ? 'compact' : 'comfortable',
-      features: Object.fromEntries(FEATURE_TOGGLES.map(toggle => [toggle.id, value.features?.[toggle.id] !== false])),
-      accent: typeof value.accent === 'string' && /^#[0-9a-f]{6}$/i.test(value.accent)
-        ? value.accent : DEFAULT_APPEARANCE.accent,
-      radius: typeof value.radius === 'number' && Number.isFinite(value.radius)
-        ? Math.max(0, Math.min(16, value.radius)) : DEFAULT_APPEARANCE.radius,
-      font: typeof value.font === 'string' ? value.font.slice(0, 64) : DEFAULT_APPEARANCE.font,
-    }
-    cache = { source, value: next }
-    return next
   }
   return {
-    getSnapshot: read,
-    subscribe: listener => form.subscribe(listener),
+    getSnapshot: () => current,
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
     write(patch) {
-      if (patch.enabled !== undefined) void form.set('enabled', patch.enabled)
-      if (patch.density !== undefined) void form.set('density', patch.density)
-      if (patch.features !== undefined) void form.set('features', patch.features)
-      if (patch.accent !== undefined) void form.set('accent', patch.accent)
-      if (patch.radius !== undefined) void form.set('radius', patch.radius)
-      if (patch.font !== undefined) void form.set('font', patch.font)
+      current = {
+        ...current,
+        ...patch,
+        features: patch.features === undefined ? current.features : { ...current.features, ...patch.features },
+      }
+      notify()
+      if (patch.enabled !== undefined) persist('enabled', patch.enabled)
+      if (patch.density !== undefined) persist('density', patch.density)
+      if (patch.features !== undefined) persist('features', patch.features)
+      if (patch.accent !== undefined) persist('accent', patch.accent)
+      if (patch.radius !== undefined) persist('radius', patch.radius)
+      if (patch.font !== undefined) persist('font', patch.font)
     },
   }
 }
 
-function createSearchPort(
-  sessions: ListStore<SessionList>,
-  workspaces: ListStore<WorkspaceList>,
-  context: RuntimeHostContext,
-): SearchPort {
+function createSearchPort(context: RuntimeHostContext): SearchPort {
+  const empty: SearchSnapshot = { recent: [], items: [] }
   let cache: { sessions: SessionList; workspaces: WorkspaceList; value: SearchSnapshot } | null = null
   const read = (): SearchSnapshot => {
+    const sessions = service(context, 'sessions')?.list
+    const workspaces = service(context, 'workspaces')?.list
+    if (sessions === undefined || workspaces === undefined) return empty
     const sessionList = sessions.getSnapshot()
     const workspaceList = workspaces.getSnapshot()
     if (cache !== null && cache.sessions === sessionList && cache.workspaces === workspaceList) return cache.value
@@ -230,18 +272,20 @@ function createSearchPort(
   return {
     getSnapshot: read,
     subscribe(listener) {
-      const offSessions = sessions.subscribe(listener)
-      const offWorkspaces = workspaces.subscribe(listener)
+      const sessions = service(context, 'sessions')?.list
+      const workspaces = service(context, 'workspaces')?.list
+      const offSessions = sessions?.subscribe(listener)
+      const offWorkspaces = workspaces?.subscribe(listener)
       return () => {
-        offWorkspaces()
-        offSessions()
+        offWorkspaces?.()
+        offSessions?.()
       }
     },
     open(item) {
-      context.layout?.beginNavigation?.()
-      if (item.kind === 'session') context.uiWorkspace?.openSession?.(item.id)
-      else if (item.kind === 'project') context.uiWorkspace?.openWorkspace?.(item.id)
-      else context.layout?.selectPanel?.('schedules')
+      service(context, 'layout')?.beginNavigation?.()
+      if (item.kind === 'session') service(context, 'uiWorkspace')?.openSession?.(item.id)
+      else if (item.kind === 'project') service(context, 'uiWorkspace')?.openWorkspace?.(item.id)
+      else service(context, 'layout')?.selectPanel?.('schedules')
     },
   }
 }
@@ -258,7 +302,7 @@ function createSidebarGroupsPort(
     statuses: ReadonlyMap<string, SessionStatus> | undefined
     value: SidebarGroupsSnapshot
   } | null = null
-  const statuses = context.uiSession?.sessionStatus
+  const statuses = service(context, 'uiSession')?.sessionStatus
   const read = (): SidebarGroupsSnapshot => {
     const sessionList = sessions.getSnapshot()
     const workspaceList = workspaces.getSnapshot()
@@ -285,7 +329,7 @@ function createSidebarGroupsPort(
     }
     const value: SidebarGroupsSnapshot = {
       sessions: groups,
-      currentId: context.uiSession?.currentSessionId ?? null,
+      currentId: service(context, 'uiSession')?.currentSessionId ?? null,
     }
     cache = { sessions: sessionList, workspaces: workspaceList, statuses: statusMap, value }
     return value
@@ -371,7 +415,7 @@ function rowForLabel(document: Document, label: string): HTMLElement | null {
 }
 
 function createSidebarPanelsPort(context: RuntimeHostContext, document: Document): SidebarPanelsPort | null {
-  const slots = context.slots
+  const slots = service(context, 'slots')
   if (slots === undefined) return null
   const readPanels = (): SidebarPanel[] => slots.entriesOfSlot('sidebar.panellist').flatMap(entry => {
     const options = entry.options
@@ -423,8 +467,7 @@ function createSidebarPanelsSurface(document: Document): SidebarPanelsSurfacePor
       button.setAttribute('data-dsc-edit-sidebar', 'true')
       button.textContent = 'Edit sidebar'
       button.addEventListener('click', open)
-      sidebar.append(button)
-      return () => button.remove()
+      return persistMount(sidebar, () => document.querySelector<HTMLElement>('[data-slot="sidebar"]'), button)
     },
     applyHidden(hidden, panels) {
       const rows = panelRows(document)
@@ -448,7 +491,7 @@ function readHeaderSnapshot(document: Document): HeaderSnapshot {
   return {
     build: body?.getAttribute('data-dsc-host-build') ?? 'pending',
     support: body?.getAttribute('data-dsc-host-support') ?? 'unknown',
-    platform: document.documentElement.dataset.platform ?? 'web',
+    platform: document.documentElement.dataset.platform ?? 'unknown',
   }
 }
 
@@ -492,11 +535,10 @@ function createConversationHeaderPort(document: Document): ConversationHeaderPor
 function createConversationHeaderSurface(document: Document): ConversationHeaderSurfacePort {
   return {
     mount(element) {
-      const host = document.querySelector<HTMLElement>('[data-slot="conversation.session.header.utilities"]')
-        ?? document.querySelector<HTMLElement>('[data-slot="conversation.header"]')
-      if (host === null) return () => {}
-      host.append(element)
-      return () => element.remove()
+      const region = document.querySelector<HTMLElement>('[data-slot="main.conversation"]')
+      return persistMount(region, () => document.querySelector<HTMLElement>('[data-slot="conversation.session.header.corner"]')
+        ?? document.querySelector<HTMLElement>('[data-slot="conversation.session.header.utilities"]')
+        ?? document.querySelector<HTMLElement>('[data-slot="conversation.header"]'), element)
     },
   }
 }
@@ -591,66 +633,134 @@ function createConversationScrollSurface(document: Document): ConversationScroll
 }
 
 
-function createComposerModelPort(context: RuntimeHostContext): ComposerModelPort | null {
-  const sessionId = context.uiSession?.currentSessionId
-  const directories = context.modelDirectories
-  if (sessionId === undefined || sessionId === null || directories === undefined) return null
-  const directory = directories.directoryFor(sessionId)
-  let cache: { source: unknown; value: ModelSnapshot } | null = null
+function activeSessionId(context: RuntimeHostContext, document: Document): string | null {
+  const fromDom = document.querySelector<HTMLElement>('[data-conversation-session]')
+    ?.getAttribute('data-conversation-session')
+  if (fromDom !== null && fromDom !== undefined && fromDom !== '') return fromDom
+  return service(context, 'uiSession')?.currentSessionId ?? null
+}
+
+function nativeModelLabel(document: Document): string | null {
+  const label = document.querySelector<HTMLElement>('[data-slot="conversation.input.model.label"]')
+    ?.textContent?.trim()
+  if (label !== undefined && label !== '') return label
+  const slot = document.querySelector<HTMLElement>('[data-slot="conversation.input.model"]')
+  if (slot === null) return null
+  const native = [...slot.children].find(child => !child.hasAttribute('data-dsc-model-host'))
+  const text = native?.textContent?.trim()
+  return text === undefined || text === '' ? null : text
+}
+
+function createComposerModelPort(context: RuntimeHostContext, document: Document): ComposerModelPort | null {
+  const directories = service(context, 'modelDirectories')
+  if (directories === undefined) return null
+  const sessions = service(context, 'sessions')?.list
+  const empty: ModelSnapshot = { providers: [], selected: null }
+  const selectedBySession = new Map<string, ModelEntry>()
+  let cache: { sessionId: string; source: unknown; value: ModelSnapshot } | null = null
+  const directoryFor = () => {
+    const sessionId = activeSessionId(context, document)
+    if (sessionId === null) return null
+    try {
+      return { sessionId, directory: directories.directoryFor(sessionId) }
+    } catch {
+      return null
+    }
+  }
   const read = (): ModelSnapshot => {
+    const active = directoryFor()
+    if (active === null) return empty
+    const { sessionId, directory } = active
     const source = directory.store.getSnapshot()
-    if (cache !== null && cache.source === source) return cache.value
+    if (cache !== null && cache.sessionId === sessionId && cache.source === source) return cache.value
     const providers = (source.groups ?? []).map(group => ({
       id: group.id,
       name: group.name ?? group.id,
       models: group.models.map(model => ({ id: model.id, provider: group.id, name: model.name ?? model.id })),
     }))
     const current = source.current
-    const selected: ModelEntry | null = current === null || current === undefined
+    const listed: ModelEntry | null = current === null || current === undefined
       ? null
       : providers.flatMap(provider => provider.models)
         .find(model => model.provider === current.provider && model.id === current.model) ?? null
+    const fallbackLabel = current === null || current === undefined
+      ? nativeModelLabel(document)
+      : null
+    const selected: ModelEntry | null = listed
+      ?? (current === null || current === undefined
+        ? selectedBySession.get(sessionId)
+          ?? (fallbackLabel === null ? null : { id: fallbackLabel, provider: '', name: fallbackLabel })
+        : {
+            id: current.model,
+            provider: current.provider,
+            name: current.model,
+          })
+    if (selected !== null) selectedBySession.set(sessionId, selected)
     const value: ModelSnapshot = { providers, selected }
-    cache = { source, value }
+    cache = { sessionId, source, value }
     return value
   }
   return {
     getSnapshot: read,
-    subscribe: listener => directory.store.subscribe(listener),
-    select(model) {
-      void directory.select({ provider: model.provider, model: model.id })
+    subscribe(listener) {
+      let offDirectory: (() => void) | undefined
+      let store: { getSnapshot(): unknown; subscribe(listener: () => void): () => void } | null = null
+      const bind = () => {
+        const directory = directoryFor()?.directory
+        const next = directory?.store ?? null
+        if (next === store) return
+        offDirectory?.()
+        store = next
+        offDirectory = next?.subscribe(listener)
+      }
+      bind()
+      const offSessions = sessions?.subscribe(() => {
+        bind()
+        listener()
+      })
+      return () => {
+        offSessions?.()
+        offDirectory?.()
+      }
     },
-    ...(directory.load === undefined ? {} : { load: () => { void directory.load?.() } }),
+    select(model) {
+      void directoryFor()?.directory.select({ provider: model.provider, model: model.id })
+    },
+    load() {
+      const directory = directoryFor()?.directory
+      if (directory?.load !== undefined) void directory.load()
+    },
   }
 }
 
 function createComposerModelSurface(document: Document): ComposerModelSurfacePort {
   return {
     mount(element) {
-      const host = document.querySelector<HTMLElement>('[data-slot="conversation.input.model"]')
-      if (host === null) return () => {}
-      const previous = [...host.children].map(child => ({
-        child: child as HTMLElement,
-        hidden: (child as HTMLElement).hidden,
-      }))
-      for (const entry of previous) entry.child.hidden = true
-      host.append(element)
-      return () => {
-        element.remove()
-        for (const entry of previous) entry.child.hidden = entry.hidden
-      }
+      const region = document.querySelector<HTMLElement>('[data-slot="main.conversation"]')
+      return persistMount(region, () => document.querySelector<HTMLElement>('[data-slot="conversation.input.model"]'), element, { hideNative: true })
     },
   }
 }
 
 
-function createComposerEffortPort(context: RuntimeHostContext): ComposerEffortPort | null {
-  const sessionId = context.uiSession?.currentSessionId
-  const directories = context.modelDirectories
-  if (sessionId === undefined || sessionId === null || directories === undefined) return null
-  const directory = directories.directoryFor(sessionId)
+function createComposerEffortPort(context: RuntimeHostContext, document: Document): ComposerEffortPort | null {
+  const directories = service(context, 'modelDirectories')
+  if (directories === undefined) return null
+  const sessions = service(context, 'sessions')?.list
+  const empty: EffortSnapshot = { options: [], selected: undefined }
   let cache: { source: unknown; value: EffortSnapshot } | null = null
+  const directoryFor = () => {
+    const sessionId = activeSessionId(context, document)
+    if (sessionId === null) return null
+    try {
+      return directories.directoryFor(sessionId)
+    } catch {
+      return null
+    }
+  }
   const read = (): EffortSnapshot => {
+    const directory = directoryFor()
+    if (directory === null) return empty
     const source = directory.store.getSnapshot()
     if (cache !== null && cache.source === source) return cache.value
     const current = source.current
@@ -664,16 +774,37 @@ function createComposerEffortPort(context: RuntimeHostContext): ComposerEffortPo
     }))
     const selected = current === null || current === undefined
       ? undefined
-      : (source as { readonly currentReasoningEffort?: string }).currentReasoningEffort
-        ?? model?.reasoning?.defaultEffort
+      : current.reasoningEffort ?? model?.reasoning?.defaultEffort
     const value: EffortSnapshot = { options, selected }
     cache = { source, value }
     return value
   }
   return {
     getSnapshot: read,
-    subscribe: listener => directory.store.subscribe(listener),
+    subscribe(listener) {
+      let offDirectory: (() => void) | undefined
+      let store: { getSnapshot(): unknown; subscribe(listener: () => void): () => void } | null = null
+      const bind = () => {
+        const directory = directoryFor()
+        const next = directory?.store ?? null
+        if (next === store) return
+        offDirectory?.()
+        store = next
+        offDirectory = next?.subscribe(listener)
+      }
+      bind()
+      const offSessions = sessions?.subscribe(() => {
+        bind()
+        listener()
+      })
+      return () => {
+        offSessions?.()
+        offDirectory?.()
+      }
+    },
     select(effort) {
+      const directory = directoryFor()
+      if (directory === null) return
       const state = directory.store.getSnapshot()
       const current = state.current
       if (current === null || current === undefined) return
@@ -683,32 +814,25 @@ function createComposerEffortPort(context: RuntimeHostContext): ComposerEffortPo
         ...(effort === undefined ? {} : { reasoningEffort: effort }),
       })
     },
-    ...(directory.load === undefined ? {} : { load: () => { void directory.load?.() } }),
+    load() {
+      const directory = directoryFor()
+      if (directory?.load !== undefined) void directory.load()
+    },
   }
 }
 
 function createComposerEffortSurface(document: Document): ComposerEffortSurfacePort {
   return {
     mount(element) {
-      const host = document.querySelector<HTMLElement>('[data-slot="conversation.input.effort"]')
-      if (host === null) return () => {}
-      const previous = [...host.children].map(child => ({
-        child: child as HTMLElement,
-        hidden: (child as HTMLElement).hidden,
-      }))
-      for (const entry of previous) entry.child.hidden = true
-      host.append(element)
-      return () => {
-        element.remove()
-        for (const entry of previous) entry.child.hidden = entry.hidden
-      }
+      const region = document.querySelector<HTMLElement>('[data-slot="main.conversation"]')
+      return persistMount(region, () => document.querySelector<HTMLElement>('[data-slot="conversation.input.effort"]'), element, { hideNative: true })
     },
   }
 }
 
 
 function createComposerPermissionPort(context: RuntimeHostContext): ComposerPermissionPort | null {
-  const presets = context.permissionPresets
+  const presets = service(context, 'permissionPresets')
   if (presets === undefined || presets.select === undefined) return null
   let cache: { source: unknown; value: PermissionSnapshot } | null = null
   const read = (): PermissionSnapshot => {
@@ -737,29 +861,20 @@ function createComposerPermissionPort(context: RuntimeHostContext): ComposerPerm
 function createComposerPermissionSurface(document: Document): ComposerPermissionSurfacePort {
   return {
     mount(element) {
-      const host = document.querySelector<HTMLElement>('[data-slot="conversation.input.permission"]')
-      if (host === null) return () => {}
-      const previous = [...host.children].map(child => ({
-        child: child as HTMLElement,
-        hidden: (child as HTMLElement).hidden,
-      }))
-      for (const entry of previous) entry.child.hidden = true
-      host.append(element)
-      return () => {
-        element.remove()
-        for (const entry of previous) entry.child.hidden = entry.hidden
-      }
+      const region = document.querySelector<HTMLElement>('[data-slot="main.conversation"]')
+      return persistMount(region, () => document.querySelector<HTMLElement>('[data-slot="conversation.input.permission"]'), element, { hideNative: true })
     },
   }
 }
 
 
-function createComposerContextPort(context: RuntimeHostContext): ComposerContextPort | null {
-  const sessionId = context.uiSession?.currentSessionId
-  const sessions = context.sessions?.list
-  if (sessionId === undefined || sessionId === null || sessions === undefined) return null
+function createComposerContextPort(context: RuntimeHostContext, document: Document): ComposerContextPort | null {
+  const sessions = service(context, 'sessions')?.list
+  if (sessions === undefined) return null
   let cache: { source: unknown; value: ContextRingSnapshot | null } | null = null
   const read = (): ContextRingSnapshot | null => {
+    const sessionId = activeSessionId(context, document)
+    if (sessionId === null) return null
     const source = sessions.getSnapshot()
     if (cache !== null && cache.source === source) return cache.value
     const pressure = source.projectionsBySession?.[sessionId]?.values?.contextPressure
@@ -779,18 +894,8 @@ function createComposerContextPort(context: RuntimeHostContext): ComposerContext
 function createComposerContextSurface(document: Document): ComposerContextSurfacePort {
   return {
     mount(element) {
-      const host = document.querySelector<HTMLElement>('[data-slot="conversation.input.context"]')
-      if (host === null) return () => {}
-      const previous = [...host.children].map(child => ({
-        child: child as HTMLElement,
-        hidden: (child as HTMLElement).hidden,
-      }))
-      for (const entry of previous) entry.child.hidden = true
-      host.append(element)
-      return () => {
-        element.remove()
-        for (const entry of previous) entry.child.hidden = entry.hidden
-      }
+      const region = document.querySelector<HTMLElement>('[data-slot="main.conversation"]')
+      return persistMount(region, () => document.querySelector<HTMLElement>('[data-slot="conversation.input.context"]'), element, { hideNative: true })
     },
   }
 }
@@ -829,8 +934,8 @@ function createComposerHostSurfaces(document: Document): ComposerHostSurfacesPor
 
 
 function createRightSidebarStatusPort(context: RuntimeHostContext): RightSidebarStatusPort {
-  const sidebar = context.sidebarRight
-  const tabs = context.sidebarRightTabs
+  const sidebar = service(context, 'sidebarRight')
+  const tabs = service(context, 'sidebarRightTabs')
   const available = typeof sidebar?.openTab === 'function'
   return {
     getSnapshot: () => ({
@@ -843,20 +948,17 @@ function createRightSidebarStatusPort(context: RuntimeHostContext): RightSidebar
 }
 
 function createBottomWorkbenchPort(context: RuntimeHostContext): BottomWorkbenchPort {
-  const service = (context.betterSidebar
-    ?? (typeof context.get === 'function' ? context.get('betterSidebar') : undefined)) as
-    | { readonly version?: string; readonly features?: readonly string[] }
-    | undefined
-  const available = service !== undefined && service !== null
-  const features = Array.isArray(service?.features)
-    ? service.features.filter((item): item is string => typeof item === 'string')
+  const sidebarPlugin = service(context, 'betterSidebar')
+  const available = sidebarPlugin !== undefined && sidebarPlugin !== null
+  const features = Array.isArray(sidebarPlugin?.features)
+    ? sidebarPlugin.features.filter((item): item is string => typeof item === 'string')
     : []
   return { getSnapshot: () => ({ available, features }) }
 }
 
 function createBrowserEntryPort(context: RuntimeHostContext): BrowserEntryPort {
-  const tabs = context.sidebarRightTabs
-  const sidebar = context.sidebarRight
+  const tabs = service(context, 'sidebarRightTabs')
+  const sidebar = service(context, 'sidebarRight')
   const available = typeof tabs?.get === 'function'
     && tabs.get('browser') !== undefined
     && typeof sidebar?.openTab === 'function'
@@ -871,16 +973,81 @@ function createBrowserEntryPort(context: RuntimeHostContext): BrowserEntryPort {
 function createSearchSurface(document: Document): SearchSurfacePort {
   return {
     mountEntry(open) {
-      const sidebar = document.querySelector<HTMLElement>('[data-slot="sidebar"]')
-      if (sidebar === null) return () => {}
+      const zh = (document.documentElement.lang || '').toLowerCase().startsWith('zh')
       const button = document.createElement('button')
       button.type = 'button'
+      button.className = 'dsc-sidebar-search-row'
       button.setAttribute('data-dsc-search-entry', 'true')
       button.setAttribute('aria-haspopup', 'dialog')
-      button.textContent = 'Search'
+      button.setAttribute('aria-keyshortcuts', 'Control+K')
+      button.setAttribute('aria-label', zh ? '搜索' : 'Search')
+      const glyph = document.createElement('span')
+      glyph.className = 'dsc-sidebar-search-glyph'
+      glyph.setAttribute('aria-hidden', 'true')
+      glyph.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>'
+      const label = document.createElement('span')
+      label.className = 'dsc-sidebar-search-label'
+      label.textContent = zh ? '搜索' : 'Search'
+      const keys = document.createElement('span')
+      keys.className = 'dsc-sidebar-search-keys'
+      keys.setAttribute('aria-hidden', 'true')
+      keys.textContent = (document.defaultView?.navigator.userAgent ?? '').includes('Mac') ? '⌘ K' : 'Ctrl K'
+      button.append(glyph, label, keys)
       button.addEventListener('click', open)
-      sidebar.prepend(button)
-      return () => button.remove()
+      const anchor = () => {
+        const root = document.querySelector<HTMLElement>('[data-slot="sidebar"]')
+        if (root === null) return null
+        const logoRow = root.querySelector<HTMLElement>('[class*="_logoRow"]')
+        if (logoRow !== null) {
+          if (logoRow.closest<HTMLElement>('[class*="_collapsed"]') !== null) return logoRow
+          const mark = logoRow.querySelector<HTMLElement>('[data-slot="sidebar.brand.mark"]')
+          const brand = mark === null
+            ? null
+            : ([...logoRow.children].find(child => child.contains(mark)) ?? null)
+          return brand ?? logoRow
+        }
+        return [...root.querySelectorAll<HTMLElement>('button')]
+          .find(candidate => /新会话|New session/i.test(candidate.textContent ?? '')) ?? null
+      }
+      return persistMount(null, () => document.querySelector<HTMLElement>('[data-slot="sidebar"]'), button, { after: anchor })
+    },
+  }
+}
+
+function asDisposer(registration: unknown): () => void {
+  if (typeof registration === 'function') return registration as () => void
+  if (registration !== null && typeof registration === 'object' && typeof (registration as { dispose?: unknown }).dispose === 'function') {
+    return () => { (registration as { dispose: () => void }).dispose() }
+  }
+  return () => {}
+}
+
+function createSettingsSectionPort(context: RuntimeHostContext): SettingsSectionPort | undefined {
+  const slots = service(context, 'slots')
+  if (slots === undefined || typeof slots.inject !== 'function' || typeof slots.register !== 'function') return undefined
+  return {
+    register(options) {
+      return asDisposer(slots.inject?.('settings.section', () => slots.register?.({
+        name: 'settings.section',
+        id: options.id,
+        order: options.order ?? 20,
+        label: options.label,
+        locale: options.locale ?? 'dsh-deepclaude',
+      }, options.component)))
+    },
+  }
+}
+
+function createSidebarActionsPort(context: RuntimeHostContext): SidebarActionsPort | undefined {
+  const slots = service(context, 'slots')
+  if (slots === undefined || typeof slots.inject !== 'function' || typeof slots.register !== 'function') return undefined
+  return {
+    register(options) {
+      return asDisposer(slots.inject?.('sidebar.panellist.actions', () => slots.register?.({
+        name: 'sidebar.panellist.actions',
+        id: options.id,
+        order: options.order,
+      }, options.component as unknown as (props: SidebarActionProps) => unknown)))
     },
   }
 }
@@ -888,11 +1055,12 @@ function createSearchSurface(document: Document): SearchSurfacePort {
 function createSettingsSurface(document: Document): SettingsSurfacePort {
   return {
     mount(element) {
-      const host = document.querySelector<HTMLElement>('[data-slot="settings.section"]')
-        ?? document.querySelector<HTMLElement>('[data-slot="settings"]')
+      // `settings.section` is shared by every plugin's settings page; only a
+      // theme-owned marker may host the DeepSeek settings panel.
+      const marker = '[data-dsh-deepclaude-settings]'
+      const host = document.querySelector<HTMLElement>(marker)
       if (host === null) return () => {}
-      host.append(element)
-      return () => element.remove()
+      return persistMount(host, () => document.querySelector<HTMLElement>(marker), element)
     },
   }
 }
@@ -906,12 +1074,14 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
   const services: {
     settings?: SettingsPort
     settingsSurface?: SettingsSurfacePort
+    settingsSection?: SettingsSectionPort
     search?: SearchPort
     searchSurface?: SearchSurfacePort
     sidebarGroups?: SidebarGroupsPort
     sidebarGroupsSurface?: SidebarGroupsSurfacePort
     sidebarPanels?: SidebarPanelsPort
     sidebarPanelsSurface?: SidebarPanelsSurfacePort
+    sidebarActions?: SidebarActionsPort
     conversationHeader?: ConversationHeaderPort
     conversationHeaderSurface?: ConversationHeaderSurfacePort
     conversationProcess?: ConversationProcessSurfacePort
@@ -932,21 +1102,23 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
   } = {}
 
   try {
-    const form = context.configForms?.get(SETTINGS_ENTRY)
+    const form = service(context, 'configForms')?.get(SETTINGS_ENTRY)
     if (form !== undefined) {
       services.settings = createSettingsPort(form)
       services.settingsSurface = createSettingsSurface(document)
+      const section = createSettingsSectionPort(context)
+      if (section !== undefined) services.settingsSection = section
     }
   } catch {
     // A missing settings transport is a normal degraded host.
   }
 
+  services.search = createSearchPort(context)
+  services.searchSurface = createSearchSurface(document)
   try {
-    const sessions = context.sessions?.list
-    const workspaces = context.workspaces?.list
+    const sessions = service(context, 'sessions')?.list
+    const workspaces = service(context, 'workspaces')?.list
     if (sessions !== undefined && workspaces !== undefined) {
-      services.search = createSearchPort(sessions, workspaces, context)
-      services.searchSurface = createSearchSurface(document)
       services.sidebarGroups = createSidebarGroupsPort(sessions, workspaces, context)
       services.sidebarGroupsSurface = createSidebarGroupsSurface(document)
     }
@@ -961,27 +1133,29 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
   services.conversationProcess = createConversationProcessSurface(document)
   services.conversationNotices = createConversationNoticesSurface(document)
   services.conversationScroll = createConversationScrollSurface(document)
-  const composerModel = createComposerModelPort(context)
-  if (composerModel !== null && document.querySelector('[data-slot="conversation.input.model"]') !== null) {
+  const composerModel = createComposerModelPort(context, document)
+  if (composerModel !== null) {
     services.composerModel = composerModel
     services.composerModelSurface = createComposerModelSurface(document)
   }
-  const composerEffort = createComposerEffortPort(context)
-  if (composerEffort !== null && document.querySelector('[data-slot="conversation.input.effort"]') !== null) {
+  const composerEffort = createComposerEffortPort(context, document)
+  if (composerEffort !== null) {
     services.composerEffort = composerEffort
     services.composerEffortSurface = createComposerEffortSurface(document)
   }
   const composerPermission = createComposerPermissionPort(context)
-  if (composerPermission !== null && document.querySelector('[data-slot="conversation.input.permission"]') !== null) {
+  if (composerPermission !== null) {
     services.composerPermission = composerPermission
     services.composerPermissionSurface = createComposerPermissionSurface(document)
   }
-  const composerContext = createComposerContextPort(context)
-  if (composerContext !== null && composerContext.getSnapshot() !== null && document.querySelector('[data-slot="conversation.input.context"]') !== null) {
+  const composerContext = createComposerContextPort(context, document)
+  if (composerContext !== null) {
     services.composerContext = composerContext
     services.composerContextSurface = createComposerContextSurface(document)
   }
   services.composerHostSurfaces = createComposerHostSurfaces(document)
+  const sidebarActions = createSidebarActionsPort(context)
+  if (sidebarActions !== undefined) services.sidebarActions = sidebarActions
   services.rightSidebarStatus = createRightSidebarStatusPort(context)
   services.bottomWorkbench = createBottomWorkbenchPort(context)
   services.browserEntry = createBrowserEntryPort(context)

@@ -85,7 +85,11 @@ test('header utility shows build status without taking over native actions', asy
   assert.ok(utility)
   assert.equal(utility.textContent, 'DeepSeek')
   assert.ok(document.querySelector('#native-action'))
-  assert.ok(document.querySelector('style[data-dsc-header-style]'))
+  const style = document.querySelector('style[data-dsc-header-style]')
+  assert.ok(style)
+  assert.match(style.textContent ?? '', /min-height: 48px/)
+  assert.match(style.textContent ?? '', /data-slot="conversation.session.header"/)
+  assert.match(style.textContent ?? '', /data-slot="conversation.session.header.utilities"/)
 
   await act(async () => utility.click())
   assert.equal(utility.getAttribute('aria-expanded'), 'true')
@@ -119,5 +123,6 @@ test('missing header host leaves the native header untouched', () => {
 
   assert.equal(document.querySelector('[data-dsc-header-utility]'), null)
   assert.ok(document.querySelector('#native-action'))
+  assert.ok(document.querySelector('style[data-dsc-header-style]'))
   harness.dispose()
 })

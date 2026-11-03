@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { build } from 'esbuild'
+import { build, context } from 'esbuild'
 import { readFile, rm } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
@@ -7,6 +7,7 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 process.chdir(root)
 await rm('lib', { recursive: true, force: true })
 
+const watch = process.argv.includes('--watch')
 const pkg = JSON.parse(await readFile('package.json', 'utf8'))
 const base = {
   bundle: true,
@@ -15,8 +16,8 @@ const base = {
   target: 'es2022',
 }
 
-await Promise.all([
-  build({
+const configs = [
+  {
     ...base,
     entryPoints: ['src/client/index.ts'],
     outfile: 'lib/client.js',
@@ -30,8 +31,8 @@ await Promise.all([
     footer: {
       js: `\n    return module.exports;\n  }\n});`,
     },
-  }),
-  build({
+  },
+  {
     ...base,
     entryPoints: ['src/host/index.ts'],
     outfile: 'lib/index.js',
@@ -39,5 +40,15 @@ await Promise.all([
     platform: 'node',
     target: 'node22',
     external: ['@deepseek-ai/*'],
-  }),
-])
+  },
+]
+
+if (watch) {
+  for (const config of configs) {
+    const buildContext = await context(config)
+    await buildContext.watch()
+  }
+  console.log('dsh-deepclaude: watching client and host builds')
+} else {
+  await Promise.all(configs.map(config => build(config)))
+}

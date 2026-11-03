@@ -42,8 +42,18 @@ test('right sidebar theme mounts DockKit token styles without touching host node
   const style = document.querySelector('style[data-dsc-right-sidebar-style]')
   assert.ok(style)
   assert.match(style.textContent ?? '', /\[data-sidebar-right-panel\]/)
+  assert.match(style.textContent ?? '', /\[data-rightbar-collapsed\].*aria-hidden="true"/)
   assert.match(style.textContent ?? '', /\[data-dockkit-tab\]/)
   assert.match(style.textContent ?? '', /--dsc-surface/)
+  assert.match(style.textContent ?? '', /data-dsc-file-open="true"/)
+  /* The resize seam: the host's 8px handle is centred on the panel's layout
+     edge, which the card's inset leaves 8px away from the border the reader
+     aims at, so the handle is widened to reach it and the card answers the
+     gesture through one inherited token. */
+  assert.match(style.textContent ?? '', /\[data-side="rightbar"\] \{[^}]*width: 20px/)
+  assert.match(style.textContent ?? '', /--dsc-panel-edge: var\(--dsc-border-strong\)/)
+  assert.match(style.textContent ?? '', /--dsc-panel-edge: var\(--dsc-accent\)/)
+  assert.match(style.textContent ?? '', /--dsc-panel-shadow: none/)
   assert.equal(document.querySelector('#pane'), pane)
   assert.equal(document.querySelector('[data-dockkit-tab]'), tab)
 

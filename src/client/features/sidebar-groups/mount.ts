@@ -88,16 +88,16 @@ export const sidebarGroupsFeature: ThemeFeature = {
     let list: HTMLElement | null = null
 
     const clearMarks = () => {
-      for (const heading of headings.values()) heading.remove()
-      headings.clear()
-      if (list !== null) {
-        list.removeAttribute('data-dsc-grouped')
-        for (const row of list.querySelectorAll<HTMLElement>('[data-row-key^="session:"]')) {
-          row.removeAttribute(GROUP_ATTR)
-          row.removeAttribute(HIDDEN_ATTR)
-          row.style.removeProperty('--dsc-group-order')
-        }
+      for (const heading of env.document.querySelectorAll<HTMLElement>(`[${HEADING_ATTR}]`)) heading.remove()
+      for (const container of env.document.querySelectorAll<HTMLElement>('[data-dsc-grouped="true"]')) {
+        container.removeAttribute('data-dsc-grouped')
       }
+      for (const row of env.document.querySelectorAll<HTMLElement>(`[${GROUP_ATTR}], [${HIDDEN_ATTR}]`)) {
+        row.removeAttribute(GROUP_ATTR)
+        row.removeAttribute(HIDDEN_ATTR)
+        row.style.removeProperty('--dsc-group-order')
+      }
+      headings.clear()
       list = null
     }
 
@@ -165,10 +165,13 @@ export const sidebarGroupsFeature: ThemeFeature = {
     sync()
 
     env.cleanup.add(() => {
-      offPort()
-      offSurface()
-      clearMarks()
-      style.remove()
+      try {
+        offPort()
+        offSurface()
+      } finally {
+        clearMarks()
+        style.remove()
+      }
     })
   },
 }

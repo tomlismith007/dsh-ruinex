@@ -1,15 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
-import { act } from 'react'
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
 import { activateTheme } from '../src/client/activation.ts'
 import { apply } from '../src/client/index.ts'
 import type { ThemeHostContext, ThemeLogger } from '../src/client/activation.ts'
 import { settingsFeature } from '../src/client/features/settings/mount.ts'
+import { baseTokensFeature, themeTokensFeature } from '../src/client/theme/mount.ts'
 import { DEFAULT_APPEARANCE, DEFAULT_FEATURE_FLAGS, FEATURE_TOGGLES } from '../src/client/contracts/settings.ts'
 import { Simulate } from 'react-dom/test-utils'
 import type {
-  SettingsPort, SettingsSnapshot, SettingsSurfacePort,
+  SettingsPort, SettingsSectionOptions, SettingsSnapshot, SettingsSurfacePort,
 } from '../src/client/contracts/settings.ts'
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -355,5 +357,96 @@ test('accent, radius, and font controls write and apply through tokens', async (
   assert.equal(document.body.style.getPropertyValue('--dsc-accent'), '#123456')
   assert.equal(document.body.style.getPropertyValue('--dsc-radius'), '12px')
   assert.match(document.body.style.getPropertyValue('--dsc-font-ui'), /Inter/)
+  harness.dispose()
+})
+
+test('registers a theme-owned settings section instead of the shared host slot', async () => {
+  const document = createDocument()
+  const harness = createHarness()
+  const settings = createSettingsPort()
+  const registrations: SettingsSectionOptions[] = []
+  let surfaceMounted = false
+  const section = {
+    register(options: SettingsSectionOptions) {
+      registrations.push(options)
+      return () => {}
+    },
+  }
+  const surface: SettingsSurfacePort = {
+    mount() {
+      surfaceMounted = true
+      return () => {}
+    },
+  }
+  let dispose: (() => void) | undefined
+
+  await act(async () => {
+    dispose = activateTheme(harness.ctx, {
+      document,
+      features: [settingsFeature],
+      host: { settings: settings.port, settingsSection: section, settingsSurface: surface },
+      logger: harness.logger,
+    })
+  })
+
+  assert.equal(registrations.length, 1)
+  assert.equal(registrations[0]?.id, 'dsh-deepclaude')
+  assert.equal(registrations[0]?.order, 20)
+  assert.equal(registrations[0]?.label(), 'DeepClaude')
+  assert.equal(surfaceMounted, false)
+
+  const host = document.createElement('div')
+  document.body.append(host)
+  const component = registrations[0]?.component
+  assert.ok(component)
+  const root = createRoot(host)
+  await act(async () => root.render(createElement(component, {})))
+  assert.ok(host.querySelector('[data-dsc-settings]'))
+  act(() => root.unmount())
+  host.remove()
+
+  act(() => dispose?.())
+  assert.equal(document.querySelector('style[data-dsc-settings-style]'), null)
+})
+
+test('enabling and disabling keeps the settings page mounted and base tokens stable', async () => {
+  const document = createDocument()
+  const harness = createHarness()
+  const settings = createSettingsPort()
+  const events: string[] = []
+  const probe = {
+    id: 'probe',
+    install(env: { cleanup: { add(cleanup: () => void): unknown } }) {
+      events.push('install')
+      env.cleanup.add(() => events.push('stop'))
+    },
+  }
+
+  await act(async () => {
+    apply(harness.ctx, {
+      document,
+      features: [baseTokensFeature, themeTokensFeature, probe, settingsFeature],
+      host: { settings: settings.port, settingsSurface: createSurface(document) },
+      logger: harness.logger,
+    })
+  })
+
+  const section = document.querySelector('[data-dsc-settings]')
+  assert.ok(section)
+  assert.ok(document.querySelector('style[data-dsc-base-tokens]'))
+  assert.ok(document.querySelector('style[data-dsc-theme-tokens]'))
+  assert.deepEqual(events, ['install'])
+
+  await act(async () => settings.port.write({ enabled: false }))
+  assert.equal(document.querySelector('[data-dsc-settings]'), section)
+  assert.ok(document.querySelector('style[data-dsc-base-tokens]'))
+  assert.equal(document.querySelector('style[data-dsc-theme-tokens]'), null)
+  assert.deepEqual(events, ['install', 'stop'])
+
+  await act(async () => settings.port.write({ enabled: true }))
+  assert.equal(document.querySelector('[data-dsc-settings]'), section)
+  assert.ok(document.querySelector('style[data-dsc-theme-tokens]'))
+  assert.deepEqual(events, ['install', 'stop', 'install'])
+
   harness.dispose()
 })

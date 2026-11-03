@@ -12,6 +12,12 @@ const SETTINGS_CSS = `
   font-family: var(--dsc-font-ui);
 }
 
+.dsc-settings-brand {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
 .dsc-settings-row {
   display: flex;
   align-items: center;
@@ -138,13 +144,39 @@ export const settingsFeature: ThemeFeature = {
   id: 'settings',
   install(env) {
     const settings = env.host.settings
+    const section = env.host.settingsSection
     const surface = env.host.settingsSurface
-    if (settings === undefined || surface === undefined) return
+    if (settings === undefined || (section === undefined && surface === undefined)) return
 
     const style = env.document.createElement('style')
     style.setAttribute('data-dsc-settings-style', 'true')
     style.textContent = SETTINGS_CSS
     env.document.head.append(style)
+
+    if (section !== undefined) {
+      const SettingsSection = () => createElement(ThemeSettings, {
+        port: settings,
+        document: env.document,
+        host: env.host,
+      })
+      const unregister = section.register({
+        id: 'dsh-deepclaude',
+        order: 20,
+        label: () => 'DeepClaude',
+        locale: 'dsh-deepclaude',
+        component: SettingsSection,
+      })
+      env.cleanup.add(() => {
+        unregister()
+        style.remove()
+      })
+      return
+    }
+
+    if (surface === undefined) {
+      style.remove()
+      return
+    }
 
     const container = env.document.createElement('div')
     container.setAttribute('data-dsc-settings-host', 'true')

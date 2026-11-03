@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react'
 import type { Disposer } from '../core/cleanup.ts'
 
 export interface SidebarPanel {
@@ -23,4 +24,17 @@ export interface SidebarPanelsSurfacePort {
   mountEntry(open: () => void): Disposer
   applyHidden(hidden: ReadonlySet<string>, panels: readonly SidebarPanel[]): void
   glyph(panel: SidebarPanel): Element | null
+}
+
+export interface SidebarActionProps {
+  readonly onDismiss?: () => void
+}
+
+/** A row in the host panel list's More menu (`sidebar.panellist.actions`). */
+export interface SidebarActionsPort {
+  register(options: {
+    readonly id: string
+    readonly order: number
+    readonly component: (props: SidebarActionProps) => ReactElement | null
+  }): Disposer
 }

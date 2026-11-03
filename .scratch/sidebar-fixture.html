@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeepClaude sidebar fixture</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: #ffffff; color: #1f1e1b; font-family: "Geist", "Inter", system-ui, sans-serif; }
+  .shell { display: grid; grid-template-columns: 280px minmax(0, 1fr); height: 100vh; }
+  [data-slot="sidebar"] { min-width: 0; overflow: hidden; }
+  .wtg9ga_root { display: flex; flex-direction: column; height: 100%; padding: 6px 12px; color: #1f1e1b; font-size: 14px; }
+  .wtg9ga_logoRow { display: flex; align-items: center; gap: 8px; height: 60px; padding: 8px 0 8px 4px; }
+  .wtg9ga_brand { display: inline-flex; min-width: 0; flex: 1; align-items: center; border: 0; padding: 0; background: transparent; color: inherit; }
+  .wtg9ga_brandIdentity { display: inline-flex; align-items: center; gap: 8px; height: 24px; min-width: 0; }
+  .wtg9ga_brandMark { display: inline-flex; flex: none; align-items: center; justify-content: center; }
+  .wtg9ga_brandName { display: inline-flex; align-items: center; gap: 6px; height: 24px; min-width: 0; font-size: 18px; font-weight: 600; letter-spacing: .04em; }
+  .wtg9ga_fallbackBrandName { white-space: nowrap; }
+  .harness-badge { border-radius: 2px; padding: 2px 4px; background: #1f1e1b; color: #fff; font: 8px/1 "Geist Mono", monospace; letter-spacing: .08em; }
+  .wtg9ga_iconButton { display: inline-flex; width: 28px; height: 28px; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: #6f6a63; }
+  .wtg9ga_newSession { display: flex; align-items: center; justify-content: center; height: 38px; margin: 0 2px 12px; border: .5px solid #e5e1da; border-radius: 8px; background: #fff; color: #1f1e1b; font: 500 14px/22px inherit; }
+  .wtg9ga_newSessionLabelMask { display: flex; flex: 1; min-width: 0; justify-content: center; }
+  .wtg9ga_newSessionContent { display: flex; align-items: center; gap: 6px; }
+  .wtg9ga_panelList { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+  .wtg9ga_panelRow { display: flex; align-items: center; gap: 8px; min-height: 36px; margin: 0 2px; border: 0; border-radius: 8px; padding: 7px 8px; background: transparent; color: inherit; text-align: left; font: inherit; }
+  .wtg9ga_panelGlyph { display: inline-flex; flex: none; align-items: center; justify-content: center; }
+  .wtg9ga_regionArea { display: flex; min-height: 0; flex: 1; flex-direction: column; overflow: hidden; }
+  .GAkraW_root { display: flex; min-height: 0; flex: 1; flex-direction: column; }
+  .GAkraW_sectionHeader { display: flex; height: 36px; align-items: center; justify-content: flex-end; gap: 4px; padding-left: 4px; color: #6f6a63; }
+  .GAkraW_sectionLabel { margin-right: auto; font-size: 12px; line-height: 20px; }
+  .GAkraW_listArea { display: flex; min-height: 0; flex: 1; flex-direction: column; overflow: hidden; }
+  .GAkraW_treeBody { display: flex; min-height: 0; flex: 1; flex-direction: column; overflow: auto; }
+  .GAkraW_groupSection + .GAkraW_groupSection { margin-top: 4px; }
+  .wnFoaW_projectRow, .wnFoaW_sessionRow { display: flex; align-items: center; height: 34px; padding: 0 8px; border-radius: 8px; color: #1f1e1b; cursor: default; }
+  .wnFoaW_sessionRow { height: 32px; }
+  .wnFoaW_projectText { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; }
+  .wnFoaW_title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; line-height: 20px; }
+  .wnFoaW_time { flex: none; color: #6f6a63; font-size: 10px; line-height: 16px; }
+  .wnFoaW_slot { display: inline-flex; width: 16px; height: 20px; flex: none; align-items: center; justify-content: center; }
+  .wnFoaW_slot::after { content: ""; width: 6px; height: 6px; border: 1px solid #a8a29a; border-radius: 50%; }
+  .wnFoaW_selected { background: #e7e4dd; }
+  .wnFoaW_selected .wnFoaW_title { color: #1f1e1b; }
+  .wtg9ga_footArea { display: flex; flex-direction: column; padding-top: 8px; }
+  ._5Qcc8a_root { flex: 1; min-width: 0; }
+  ._5Qcc8a_anchor { width: 100%; }
+  ._5Qcc8a_trigger { display: flex; width: 100%; height: 44px; align-items: center; gap: 8px; border: 0; border-radius: 8px; padding: 6px; background: transparent; color: #1f1e1b; font: 14px inherit; text-align: left; }
+  ._5Qcc8a_avatar { display: inline-flex; width: 24px; height: 24px; flex: none; align-items: center; justify-content: center; border-radius: 50%; background: #e7e4dd; color: #6f6a63; }
+  ._5Qcc8a_label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .canvas { display: flex; align-items: center; justify-content: center; background: #fff; color: #6f6a63; font-size: 13px; }
+  .wtg9ga_collapsed .wtg9ga_panelList,
+  .wtg9ga_collapsed .wtg9ga_regionArea,
+  .wtg9ga_collapsed .wtg9ga_footArea { display: none; }
+</style>
+</head>
+<body data-platform="win32">
+<div data-slot="root">
+  <div class="mP3x-q_frame shell">
+    <aside data-slot="sidebar">
+      <div class="wtg9ga_root">
+        <div class="wtg9ga_logoRow">
+          <button class="wtg9ga_brand" type="button" aria-label="New session">
+            <span class="wtg9ga_brandIdentity">
+              <span class="wtg9ga_brandMark">
+                <div data-slot="sidebar.brand.mark">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3.5 12.2c2.7 3.1 6.1 4.1 9.8 2.8 2.4-.8 4.3-2.4 5.9-4.5.5 1.9.1 3.7-1.2 5.4-1.8 2.3-4.3 3.4-7.2 3.3-3.2-.1-5.8-1.4-7.8-4.1.2-.9.4-1.9.5-2.9Z"/>
+                    <path d="M6.4 8.4c1.7-2.5 4.1-3.7 7.1-3.5 1.5.1 2.8.6 3.9 1.5"/>
+                    <circle cx="14.8" cy="8.2" r=".7" fill="currentColor" stroke="none"/>
+                  </svg>
+                </div>
+              </span>
+              <span class="wtg9ga_brandName">
+                <div data-slot="sidebar.brand.name">
+                  <span class="wtg9ga_fallbackBrandName">deepseek</span>
+                  <span class="harness-badge">HARNESS</span>
+                </div>
+              </span>
+            </span>
+          </button>
+          <button class="wtg9ga_iconButton wtg9ga_toggle" type="button" aria-label="Collapse sidebar">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="2"></rect><path d="M9 4v16"></path></svg>
+          </button>
+        </div>
+        <button class="wtg9ga_newSession" type="button">
+          <span class="wtg9ga_newSessionLabelMask">
+            <span class="wtg9ga_newSessionContent">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>
+              <span class="wtg9ga_newSessionLabel">New session</span>
+            </span>
+          </span>
+        </button>
+        <nav class="wtg9ga_panelList" aria-label="Panels">
+          <button class="wtg9ga_panelRow" type="button"><span class="wtg9ga_panelGlyph"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3v18M3 12h18"></path><circle cx="12" cy="12" r="7"></circle></svg></span><span class="wtg9ga_panelTitle">Plugins</span></button>
+          <button class="wtg9ga_panelRow" type="button"><span class="wtg9ga_panelGlyph"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 5h16v14H4z"></path><path d="M8 9h8M8 13h5"></path></svg></span><span class="wtg9ga_panelTitle">Context</span></button>
+          <button class="wtg9ga_panelRow" type="button"><span class="wtg9ga_panelGlyph"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 5h14v14H5z"></path><path d="M8 9h8M8 13h8M8 17h5"></path></svg></span><span class="wtg9ga_panelTitle">Theme</span></button>
+          <button class="wtg9ga_panelRow" type="button"><span class="wtg9ga_panelGlyph"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 4h12v16H6z"></path><path d="M9 8h6M9 12h6M9 16h4"></path></svg></span><span class="wtg9ga_panelTitle">Task board</span></button>
+        </nav>
+        <div class="wtg9ga_regionArea">
+          <div data-slot="sidebar.workspaces">
+            <div class="GAkraW_root">
+              <div class="GAkraW_sectionHeader">
+                <span class="GAkraW_sectionLabel">Workspaces</span>
+                <span class="GAkraW_searchSlot"></span>
+              </div>
+              <div class="GAkraW_listArea">
+                <div class="GAkraW_treeBody">
+                  <div class="GAkraW_groupSection">
+                    <div class="wnFoaW_projectRow" data-row-key="workspace:w1">
+                      <div class="wnFoaW_projectText"><span class="wnFoaW_title">demo-project</span></div>
+                    </div>
+                    <div class="wnFoaW_sessionRow wnFoaW_selected" data-row-key="session:s1">
+                      <span class="wnFoaW_slot"></span><span class="wnFoaW_title">New conversation</span><span class="wnFoaW_time">20m</span>
+                    </div>
+                    <div class="wnFoaW_sessionRow" data-row-key="session:s2">
+                      <span class="wnFoaW_slot"></span><span class="wnFoaW_title">Markdown rendering tour</span><span class="wnFoaW_time">1h</span>
+                    </div>
+                    <div class="wnFoaW_sessionRow" data-row-key="session:s3">
+                      <span class="wnFoaW_slot"></span><span class="wnFoaW_title">Codex: Add CSV export</span><span class="wnFoaW_time">2h</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wtg9ga_footArea">
+          <div class="_5Qcc8a_root">
+            <div class="_5Qcc8a_anchor">
+              <button class="_5Qcc8a_trigger" type="button" data-signed-out="false" aria-label="Account menu">
+                <span class="_5Qcc8a_avatar">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="8" r="3"></circle><path d="M5.5 19c.8-3 3.1-4.6 6.5-4.6s5.7 1.6 6.5 4.6"></path></svg>
+                </span>
+                <span class="_5Qcc8a_label">已登录 DeepSeek</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+    <main class="canvas">Conversation canvas</main>
+  </div>
+</div>
+<script src="../node_modules/react/umd/react.development.js"></script>
+<script src="../node_modules/react-dom/umd/react-dom.development.js"></script>
+<script>
+  window.__ModuleLoader__ = { load(entry) { window.__dshThemeEntry = entry } };
+  const jsx = (type, props, key) => {
+    const { children, ...rest } = props ?? {};
+    if (key !== undefined) rest.key = key;
+    return React.createElement(type, rest, ...(Array.isArray(children) ? children : children === undefined ? [] : [children]));
+  };
+  const jsxRuntime = { Fragment: React.Fragment, jsx, jsxs: jsx, jsxDEV: jsx };
+  window.__dshRequire = id => {
+    if (id === 'react') return React;
+    if (id === 'react-dom/client') return ReactDOM;
+    if (id === 'react/jsx-runtime') return jsxRuntime;
+    throw new Error('unexpected external module: ' + id);
+  };
+</script>
+<script src="../lib/client.js"></script>
+<script>
+  const listeners = new Set();
+  let formValue = { enabled: true, density: 'comfortable', features: {}, accent: '#4d6bfe', radius: 8, font: '' };
+  let formSnapshot = { value: formValue };
+  const form = {
+    getSnapshot: () => formSnapshot,
+    subscribe: listener => { listeners.add(listener); return () => listeners.delete(listener); },
+    set(field, value) {
+      formValue = { ...formValue, [field]: value };
+      formSnapshot = { value: formValue };
+      for (const listener of listeners) listener();
+      return true;
+    },
+  };
+  const sessions = {
+    ids: ['s1', 's2', 's3'],
+    byId: {
+      s1: { displayTitle: 'New conversation', updatedAt: 30 },
+      s2: { displayTitle: 'Markdown rendering tour', updatedAt: 20 },
+      s3: { displayTitle: 'Codex: Add CSV export', updatedAt: 10 },
+    },
+  };
+  const workspaces = {
+    items: [{ workspaceId: 'w1', title: 'demo-project', path: 'D:/demo-project', sessionIds: ['s1', 's2', 's3'] }],
+    pinnedSessionIds: [],
+  };
+  const sessionStore = { getSnapshot: () => sessions, subscribe: () => () => {} };
+  const workspaceStore = { getSnapshot: () => workspaces, subscribe: () => () => {} };
+  const ctx = {
+    effect(run) { const dispose = run(); if (typeof dispose === 'function') (window.__themeDisposers ??= []).push(dispose); },
+    logger: { error: (...args) => console.error('theme error', ...args) },
+    configForms: { get: id => id === 'ui-skin-deepclaude' ? form : undefined },
+    sessions: { list: sessionStore },
+    workspaces: { list: workspaceStore },
+    uiSession: { currentSessionId: 's1', sessionStatus: { getSnapshot: () => new Map(), subscribe: () => () => {} } },
+    slots: {
+      entriesOfSlot: () => [],
+      subscribe: () => () => {},
+      inject: (_name, register) => register(),
+      register: () => () => {},
+    },
+  };
+  const module = window.__dshThemeEntry.factory(window.__dshRequire);
+  module.apply(ctx, { document });
+  document.body.setAttribute('data-fixture-ready', 'true');
+  const inspect = selector => {
+    const element = document.querySelector(selector);
+    if (element === null) return null;
+    const style = getComputedStyle(element);
+    const rect = element.getBoundingClientRect();
+    return {
+      selector,
+      rect: [Math.round(rect.x), Math.round(rect.y), Math.round(rect.width), Math.round(rect.height)],
+      display: style.display,
+      alignItems: style.alignItems,
+      justifyContent: style.justifyContent,
+      width: style.width,
+      height: style.height,
+      gap: style.gap,
+      margin: style.margin,
+      padding: style.padding,
+    };
+  };
+  document.body.setAttribute('data-debug', JSON.stringify({
+    button: inspect('.wtg9ga_newSession'),
+    mask: inspect('.wtg9ga_newSessionLabelMask'),
+    content: inspect('.wtg9ga_newSessionContent'),
+    icon: inspect('.wtg9ga_newSessionContent > svg'),
+    label: inspect('.wtg9ga_newSessionLabel'),
+    search: inspect('[data-dsc-search-entry]'),
+  }));
+</script>
+</body>
+</html>

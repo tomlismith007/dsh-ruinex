@@ -2,10 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { act } from 'react'
-import { Simulate } from 'react-dom/test-utils'
 import { activateTheme } from '../src/client/activation.ts'
 import type { ThemeHostContext, ThemeLogger } from '../src/client/activation.ts'
 import { composerEffortFeature } from '../src/client/features/composer-effort/mount.ts'
+import { sortEffortOptions } from '../src/client/features/composer-effort/ladder.ts'
 import type {
   ComposerEffortPort, ComposerEffortSurfacePort, EffortSnapshot,
 } from '../src/client/contracts/composer-effort.ts'
@@ -47,23 +47,34 @@ function createHarness() {
 }
 
 function createPort() {
-  const snapshot: EffortSnapshot = {
+  let snapshot: EffortSnapshot = {
     options: [
+      { id: 'max', name: 'Max' },
       { id: 'low', name: 'Low' },
       { id: 'high', name: 'High' },
-      { id: 'max', name: 'Max' },
     ],
     selected: 'low',
   }
   const selected: (string | undefined)[] = []
+  const listeners = new Set<() => void>()
   const port: ComposerEffortPort = {
     getSnapshot: () => snapshot,
-    subscribe: () => () => {},
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
     select(effort) {
       selected.push(effort)
     },
   }
-  return { port, selected }
+  return {
+    port,
+    selected,
+    echo(effort: string | undefined) {
+      snapshot = { ...snapshot, selected: effort }
+      for (const listener of listeners) listener()
+    },
+  }
 }
 
 function createSurface(document: Document): ComposerEffortSurfacePort {
@@ -82,7 +93,33 @@ function createSurface(document: Document): ComposerEffortSurfacePort {
   }
 }
 
-test('effort slider replaces the host seat, writes effort, and restores it', async () => {
+function pointer(window: Window & typeof globalThis, type: string, clientX: number): PointerEvent {
+  return new window.PointerEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    clientX,
+    clientY: 16,
+    button: 0,
+    buttons: type === 'pointerup' ? 0 : 1,
+    pointerId: 1,
+    pointerType: 'mouse',
+  })
+}
+
+test('effort ladder orders known levels by strength', () => {
+  assert.deepEqual(
+    sortEffortOptions([
+      { id: 'xhigh', name: 'XHigh' },
+      { id: 'none', name: 'None' },
+      { id: 'provider-a', name: 'Custom' },
+      { id: 'low', name: 'Low' },
+      { id: 'max', name: 'Max' },
+    ]).map(option => option.id),
+    ['none', 'low', 'provider-a', 'xhigh', 'max'],
+  )
+})
+
+test('effort slider previews a drag locally and commits only on release', async () => {
   const document = createDocument()
   const harness = createHarness()
   const state = createPort()
@@ -100,18 +137,73 @@ test('effort slider replaces the host seat, writes effort, and restores it', asy
   const native = document.querySelector<HTMLElement>('#native-effort')
   assert.ok(native)
   assert.equal(native.hidden, true)
-  const slider = document.querySelector<HTMLInputElement>('.dsc-effort-slider')
-  assert.ok(slider)
-  assert.equal(slider.value, '0')
-  assert.equal(slider.getAttribute('aria-valuetext'), 'Low')
+  const trigger = document.querySelector<HTMLButtonElement>('.dsc-effort-trigger')
+  assert.ok(trigger)
+  assert.equal(trigger.textContent, 'Low')
+  assert.equal(trigger.disabled, false)
+  await act(async () => trigger.click())
+
+  const track = document.querySelector<HTMLElement>('.dsc-effort-track')
+  assert.ok(track)
+  assert.equal(track.getAttribute('role'), 'slider')
+  assert.equal(track.getAttribute('aria-valuemax'), '2')
+  assert.equal(track.getAttribute('aria-valuenow'), '0')
+  assert.equal(track.getAttribute('aria-valuetext'), 'Low')
+  assert.equal(document.querySelectorAll('.dsc-effort-tick').length, 3)
+  assert.equal(document.querySelector('input[type="range"]'), null)
   assert.ok(document.querySelector('style[data-dsc-effort-style]'))
 
+  Object.defineProperty(track, 'getBoundingClientRect', {
+    configurable: true,
+    value: () => ({
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      right: 200,
+      bottom: 32,
+      width: 200,
+      height: 32,
+      toJSON() {
+        return this
+      },
+    }),
+  })
+
+  const window = document.defaultView! as Window & typeof globalThis
   await act(async () => {
-    slider.value = '2'
-    Simulate.change(slider)
+    track.dispatchEvent(pointer(window, 'pointerdown', 8))
+    track.dispatchEvent(pointer(window, 'pointermove', 192))
+  })
+  assert.deepEqual(state.selected, [], 'a drag does not write the host before release')
+  assert.equal(trigger.textContent, 'Max', 'the trigger follows the local preview')
+  assert.equal(track.getAttribute('aria-valuetext'), 'Max')
+  assert.equal(track.hasAttribute('data-dragging'), true)
+
+  await act(async () => {
+    track.dispatchEvent(pointer(window, 'pointerup', 192))
   })
   assert.deepEqual(state.selected, ['max'])
-  assert.equal(slider.getAttribute('aria-valuetext'), 'Low')
+  assert.equal(trigger.textContent, 'Max')
+  assert.equal(track.hasAttribute('data-dragging'), false)
+  assert.equal(track.getAttribute('aria-valuenow'), '2')
+
+  await act(async () => state.echo('max'))
+  assert.equal(trigger.textContent, 'Max')
+  await act(async () => state.echo('high'))
+  assert.equal(trigger.textContent, 'High')
+  assert.equal(track.getAttribute('aria-valuenow'), '1')
+
+  await act(async () => {
+    track.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+  })
+  assert.deepEqual(state.selected, ['max', 'max'])
+  assert.equal(trigger.textContent, 'Max')
+
+  await act(async () => {
+    document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  })
+  assert.equal(trigger.getAttribute('aria-expanded'), 'false')
 
   act(() => dispose?.())
   assert.equal(document.querySelector('[data-dsc-effort]'), null)

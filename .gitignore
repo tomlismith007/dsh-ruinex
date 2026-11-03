@@ -6,3 +6,19 @@ dsh-claude-style/
 dsh-claude-desktop-theme/
 *.log
 .DS_Store
+
+# Live-render rig working set: one-shot probe scripts, screenshots, dumps and
+# the headless Chrome profile. The reusable harness (right-rig.mjs, cdp-eval.mjs)
+# stays tracked; everything it produces or consumes ad hoc does not.
+.scratch/*.png
+.scratch/*.json
+.scratch/*.txt
+.scratch/*.js
+.scratch/cdp-profile/
+.scratch/chrome-profile*/
+.scratch/edge-profile*/
+.scratch/edge-dsh-inspect/
+.scratch/asar-extract/
+.scratch/host-*/
+.scratch/node_modules/
+.scratch/tmp/

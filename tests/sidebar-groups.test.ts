@@ -186,3 +186,38 @@ test('workspace mode groups host rows by project and can show empty project sect
   assert.equal(rows[3]?.getAttribute('data-dsc-group'), 'workspace:w3')
   dispose()
 })
+
+test('cleanup clears group marks after the host replaces the sidebar list', () => {
+  const document = createDocument()
+  const harness = createHarness()
+  const state = createPort({
+    sessions: [
+      { id: 's1', status: 'working', pinned: false },
+      { id: 's2', status: 'ended', pinned: false },
+    ],
+    currentId: 's1',
+  })
+  const surface = createSurface(document)
+  const list = document.querySelector<HTMLElement>('#list')
+  assert.ok(list)
+
+  const dispose = activateTheme(harness.ctx, {
+    document,
+    features: [sidebarGroupsFeature],
+    host: { sidebarGroups: state.port, sidebarGroupsSurface: surface.surface },
+    logger: harness.logger,
+  })
+  assert.ok(list.querySelector('[data-dsc-group-heading]'))
+
+  const replacement = list.cloneNode(true) as HTMLElement
+  list.replaceWith(replacement)
+  dispose()
+
+  assert.equal(document.querySelector('[data-dsc-group-heading]'), null)
+  assert.equal(document.querySelector('[data-dsc-group]'), null)
+  assert.equal(document.querySelector('[data-dsc-group-hidden]'), null)
+  assert.equal(document.querySelector('[data-dsc-grouped]'), null)
+  for (const row of replacement.querySelectorAll<HTMLElement>('[data-row-key]')) {
+    assert.equal(row.style.getPropertyValue('--dsc-group-order'), '')
+  }
+})

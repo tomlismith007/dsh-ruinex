@@ -46,7 +46,7 @@ function frameClassOf(element: HTMLElement | null): string | null {
 export function detectHostBuild(document: Document): HostBuildInfo {
   const platform = document.documentElement.dataset.platform
     ?? document.body?.dataset.platform
-    ?? 'web'
+    ?? 'unknown'
   const frameClass = frameClassOf(frameElement(document))
   if (frameClass === null) {
     return { state: 'pending', support: 'unknown', platform, buildId: null, frameClass: null }

@@ -56,7 +56,8 @@ export function ThemeSettings({ port, document, host }: ThemeSettingsProps) {
   }, [document, snapshot.density, snapshot.accent, snapshot.radius, snapshot.font])
 
   return (
-    <section className="dsc-settings" data-dsc-settings aria-label={copy.section}>
+    <section className="dsc-settings" data-dsc-settings aria-label="DeepClaude settings">
+      <div className="dsc-settings-brand">DeepClaude</div>
       <Row id="dsc-enabled" label={copy.enabled} description={copy.description}>
         <Switch
           id="dsc-enabled"

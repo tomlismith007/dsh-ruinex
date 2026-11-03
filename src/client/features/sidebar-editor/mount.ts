@@ -78,6 +78,25 @@ const STYLE = `
   color: var(--dsc-muted);
 }
 
+.dsc-sidebar-action-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  border: 0;
+  border-radius: 5px;
+  padding: 8px 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.dsc-sidebar-action-row:hover {
+  background: var(--dsc-hover);
+}
+
 .dsc-editor-dialog :focus-visible {
   outline: 2px solid var(--dsc-focus);
   outline-offset: 2px;
@@ -155,25 +174,52 @@ export const sidebarEditorFeature: ThemeFeature = {
     const offPort = port.subscribe(syncHidden)
     syncHidden()
 
+    const actions = env.host.sidebarActions
+    let unregisterAction: (() => void) | null = null
     let unmountEntry: (() => void) | null = null
-    try {
-      unmountEntry = surface.mountEntry(open)
-    } catch (error) {
-      offPort()
-      root.unmount()
-      container.remove()
-      style.remove()
-      throw error
+    if (actions !== undefined) {
+      const zh = (env.document.documentElement.lang || '').toLowerCase().startsWith('zh')
+      unregisterAction = actions.register({
+        id: 'dsh-deepclaude-edit-sidebar',
+        order: 10,
+        component: ({ onDismiss }) => createElement('button', {
+          type: 'button',
+          role: 'menuitem',
+          className: 'dsc-sidebar-action-row',
+          onClick: () => {
+            onDismiss?.()
+            open()
+          },
+        }, zh ? '编辑侧栏' : 'Edit sidebar'),
+      })
+    } else {
+      try {
+        unmountEntry = surface.mountEntry(open)
+      } catch (error) {
+        offPort()
+        root.unmount()
+        container.remove()
+        style.remove()
+        throw error
+      }
     }
 
     env.cleanup.add(() => {
-      offPort()
-      unmountEntry?.()
-      const snapshot = port.getSnapshot()
-      surface.applyHidden(new Set(), snapshot.panels)
-      root.unmount()
-      container.remove()
-      style.remove()
+      try {
+        offPort()
+        unregisterAction?.()
+        unmountEntry?.()
+        const snapshot = port.getSnapshot()
+        surface.applyHidden(new Set(), snapshot.panels)
+      } finally {
+        for (const row of env.document.querySelectorAll<HTMLElement>('[data-dsc-panel-hidden]')) {
+          row.removeAttribute('data-dsc-panel-hidden')
+        }
+        for (const row of env.document.querySelectorAll<HTMLElement>('.dsc-sidebar-action-row, [data-dsc-edit-sidebar]')) row.remove()
+        root.unmount()
+        container.remove()
+        style.remove()
+      }
     })
   },
 }

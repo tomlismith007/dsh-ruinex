@@ -1,12 +1,15 @@
 import { useSyncExternalStore } from 'react'
 import type { ComposerContextPort } from '../../contracts/composer-context.ts'
+import type { ThemeLanguage } from '../../core/locale.ts'
 
 export interface ContextRingProps {
   readonly port: ComposerContextPort
+  readonly language: ThemeLanguage
 }
 
-export function ContextRing({ port }: ContextRingProps) {
+export function ContextRing({ port, language }: ContextRingProps) {
   const snapshot = useSyncExternalStore(port.subscribe, port.getSnapshot, port.getSnapshot)
+  const zh = language === 'zh'
   if (snapshot === null || snapshot.window <= 0) return null
   const ratio = Math.max(0, Math.min(1, snapshot.used / snapshot.window))
   const percent = Math.round(ratio * 100)
@@ -16,8 +19,8 @@ export function ContextRing({ port }: ContextRingProps) {
       className="dsc-context-ring"
       data-dsc-context-ring
       role="img"
-      aria-label={`Context ${percent}%`}
-      title={`Context ${percent}%`}
+      aria-label={`${zh ? '上下文' : 'Context'} ${percent}%`}
+      title={`${zh ? '上下文' : 'Context'} ${percent}%`}
     >
       <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
         <circle className="dsc-context-track" cx="10" cy="10" r="8" fill="none" strokeWidth="2" />

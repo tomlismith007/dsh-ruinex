@@ -8,6 +8,8 @@ import { composerModelFeature } from '../src/client/features/composer-model/moun
 import type {
   ComposerModelPort, ComposerModelSurfacePort, ModelEntry, ModelSnapshot,
 } from '../src/client/contracts/composer-model.ts'
+import type { ComposerEffortPort, EffortSnapshot } from '../src/client/contracts/composer-effort.ts'
+import { composerEffortFeature } from '../src/client/features/composer-effort/mount.ts'
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -99,7 +101,7 @@ test('model picker replaces the host seat visually, writes selection, and restor
   assert.equal(native.hidden, true)
   const trigger = document.querySelector<HTMLButtonElement>('[data-dsc-model-picker] .dsc-model-trigger')
   assert.ok(trigger)
-  assert.equal(trigger.textContent, 'DeepSeek Chat')
+  assert.equal(trigger.querySelector('.dsc-model-label')?.textContent, 'DeepSeek Chat')
   assert.ok(document.querySelector('style[data-dsc-model-style]'))
 
   await act(async () => trigger.click())
@@ -108,7 +110,15 @@ test('model picker replaces the host seat visually, writes selection, and restor
   assert.deepEqual(rows.map(row => row.textContent), ['DeepSeek Chat', 'DeepSeek Reasoner'])
   assert.equal(rows[0]?.getAttribute('aria-pressed'), 'true')
 
-  await act(async () => rows[1]?.click())
+  await act(async () => {
+    document.body.dispatchEvent(new document.defaultView!.Event('pointerdown', { bubbles: true }))
+  })
+  assert.equal(trigger.getAttribute('aria-expanded'), 'false')
+  assert.equal(document.querySelector('[role="dialog"]'), null)
+
+  await act(async () => trigger.click())
+  const reopened = [...document.querySelectorAll<HTMLButtonElement>('.dsc-model-row')]
+  await act(async () => reopened[1]?.click())
   assert.deepEqual(state.selected.map(model => model.id), ['b'])
   assert.equal(document.querySelector('[role="dialog"]'), null)
   assert.equal(trigger.getAttribute('aria-expanded'), 'false')
@@ -132,6 +142,79 @@ test('missing model host leaves the native picker visible', () => {
 
   assert.equal(document.querySelector('[data-dsc-model-picker]'), null)
   assert.equal(document.querySelector<HTMLButtonElement>('#native-model')?.hidden, false)
+  harness.dispose()
+})
+
+test('model seat carries effort when the host has no dedicated effort slot', async () => {
+  const document = createDocument()
+  const harness = createHarness()
+  const model = createPort()
+  const effortSnapshot: EffortSnapshot = {
+    options: [
+      { id: 'low', name: 'Low' },
+      { id: 'high', name: 'High' },
+    ],
+    selected: 'high',
+  }
+  const effort: ComposerEffortPort = {
+    getSnapshot: () => effortSnapshot,
+    subscribe: () => () => {},
+    select() {},
+  }
+
+  await act(async () => {
+    activateTheme(harness.ctx, {
+      document,
+      features: [composerEffortFeature, composerModelFeature],
+      host: {
+        composerModel: model.port,
+        composerModelSurface: createSurface(document),
+        composerEffort: effort,
+      },
+      logger: harness.logger,
+    })
+  })
+
+  const trigger = document.querySelector<HTMLButtonElement>('.dsc-effort-trigger')
+  assert.ok(trigger)
+  assert.equal(trigger.textContent, 'High')
+  assert.ok(document.querySelector('style[data-dsc-effort-style]'))
+  harness.dispose()
+})
+
+test('the trigger keeps a readable model name and exposes the full host label', async () => {
+  const document = createDocument()
+  const harness = createHarness()
+  const model: ModelEntry = {
+    id: 'workbuddy-ai/deepseek-v4.1-flash',
+    provider: 'magpie',
+    name: 'DeepSeek V4.1 Flash · WorkBuddy AI',
+  }
+  const snapshot: ModelSnapshot = {
+    providers: [{ id: 'magpie', name: 'Magpie', models: [model] }],
+    selected: model,
+  }
+  const port: ComposerModelPort = {
+    getSnapshot: () => snapshot,
+    subscribe: () => () => {},
+    select() {},
+  }
+
+  await act(async () => {
+    activateTheme(harness.ctx, {
+      document,
+      features: [composerModelFeature],
+      host: { composerModel: port, composerModelSurface: createSurface(document) },
+      logger: harness.logger,
+    })
+  })
+
+  const trigger = document.querySelector<HTMLButtonElement>('.dsc-model-trigger')
+  assert.ok(trigger)
+  assert.equal(trigger.querySelector('.dsc-model-label')?.textContent, 'DeepSeek V4.1 Flash')
+  assert.equal(trigger.querySelector('.dsc-model-label-compact')?.textContent, 'V4.1 Flash')
+  assert.equal(trigger.title, 'DeepSeek V4.1 Flash · WorkBuddy AI')
+  assert.equal(trigger.getAttribute('aria-label'), 'Model: DeepSeek V4.1 Flash · WorkBuddy AI')
   harness.dispose()
 })
 
@@ -171,14 +254,40 @@ test('model search filters rows, uses icon fallbacks, and Enter selects the firs
   assert.deepEqual(rows().map(row => row.textContent), ['Alpha', 'Beta'])
   assert.equal(rows()[0]?.getAttribute('data-icon'), 'A')
   assert.equal(rows()[1]?.getAttribute('data-icon'), 'B')
+  assert.equal(rows()[0]?.getAttribute('data-provider'), 'p')
+
+  await act(async () => {
+    search.dispatchEvent(new document.defaultView!.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+  })
+  assert.equal(document.activeElement, rows()[0])
+  await act(async () => {
+    rows()[0]?.dispatchEvent(new document.defaultView!.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  })
+  assert.equal(document.querySelector('[role="dialog"]'), null)
+  await act(async () => trigger.click())
+  const reopenedSearch = document.querySelector<HTMLInputElement>('.dsc-model-search')
+  assert.ok(reopenedSearch)
+  assert.equal(document.activeElement, reopenedSearch)
+  await act(async () => {
+    reopenedSearch.dispatchEvent(new document.defaultView!.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
+  })
+  assert.equal(document.activeElement, rows()[1])
+  await act(async () => {
+    document.dispatchEvent(new document.defaultView!.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  })
+  assert.equal(document.querySelector('[role="dialog"]'), null)
+  await act(async () => trigger.click())
+  const finalSearch = document.querySelector<HTMLInputElement>('.dsc-model-search')
+  assert.ok(finalSearch)
+  assert.equal(document.activeElement, finalSearch)
 
   const inputEvent = { target: { value: 'Beta' } } as never
   const { Simulate } = await import('react-dom/test-utils')
-  await act(async () => Simulate.change(search, inputEvent))
+  await act(async () => Simulate.change(finalSearch, inputEvent))
   assert.deepEqual(rows().map(row => row.textContent), ['Beta'])
 
   await act(async () => {
-    search.dispatchEvent(new document.defaultView!.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    finalSearch.dispatchEvent(new document.defaultView!.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
   })
   assert.deepEqual(selected.map(model => model.id), ['beta'])
   assert.equal(document.querySelector('[role="dialog"]'), null)

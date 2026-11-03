@@ -81,6 +81,7 @@ Status: v1 implemented. Rows reflect the assembled feature set; see the [release
 |---|---|---|---|---|---|
 | Right sidebar DockKit shell | yes | Host-owned | host DockKit | stock | theme CSS/tokens; no tab registration |
 | Files, Git, Tasks, Terminal, Context tabs | yes | Host/plugin-owned | plugin/host | host native | theme only; no duplicate tabs |
+| Right file workbench (Better Sidebar editor) | yes | Plugin-owned (`dsh-better-sidebar`) + theme CSS | plugin DOM hooks + `--dsc-*` tokens | stock editor | panel card, path header, tree, Markdown/code surface; no behavior takeover |
 | Bottom workbench | conditional | Plugin-owned (`dsh-better-sidebar`) | plugin hooks | no bottom shell | only when the plugin is present |
 | Browser tab | conditional | Host-owned | `sidebarRightTabs.get('browser')` | hide / system browser | no custom webview |
 | Drag, dual-column, float, zoom | yes | Plugin/host-owned | plugin/host | native | theme does not own geometry |
@@ -107,7 +108,7 @@ Status: v1 implemented. Rows reflect the assembled feature set; see the [release
 - Full custom settings center.
 - Custom Markdown/message renderer.
 - Custom file tree, terminal, or browser engine.
-- Deep DOM theming of third-party plugins.
+- Deep DOM theming of third-party plugins beyond the right file workbench.
 - DSH Web profile.
 - Business implementation beyond the interface skeleton.
 - Playwright fixtures; browser verification uses the agent browser.

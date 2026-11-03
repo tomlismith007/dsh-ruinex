@@ -57,7 +57,13 @@ test('built client bundle registers the public activation entry', { skip: !exist
   module.apply(ctx, { document: dom.window.document })
 
   assert.equal(dom.window.document.body.getAttribute('data-dsh-deepclaude'), 'true')
-  assert.equal(module.inject.length, 0)
+  assert.deepEqual([...module.inject], [
+    'slots', 'theme', 'locale',
+    'uiWorkspace', 'configForms', 'sessions', 'workspaces', 'uiSession',
+    'uiConversation', 'conversation',
+    'remote', 'remote.commands', 'remote.schedule', 'remote.pluginManager',
+    'layout', 'modelDirectories', 'sidebarRight', 'sidebarRightTabs',
+  ])
 
   for (const disposer of disposers.splice(0).reverse()) disposer()
   assert.equal(dom.window.document.body.hasAttribute('data-dsc-theme'), false)

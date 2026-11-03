@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeepClaude conversation fixture</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--dsc-canvas, #fff);
+    color: var(--dsc-text, #1f1e1b);
+    font-family: "Geist", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+  .conversation-shell {
+    width: 100%;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 32px 24px 150px;
+  }
+
+  /* Host default before the theme's reply-body layer. */
+  [data-conversation-content] {
+    --dsh-chat-content-width: 480px;
+    --dsh-composer-card-max-width: 512px;
+    --dsh-chat-flow-gap: 6px;
+  }
+
+  [data-conversation-scroll] {
+    min-height: 0;
+  }
+
+  [data-chat-flow] {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: var(--dsh-chat-content-width);
+    margin: 0 auto;
+  }
+
+  [data-chat-flow] > .flow-item + .flow-item {
+    margin-top: var(--dsh-chat-flow-gap, 6px);
+  }
+
+  .flow-item { min-width: 0; }
+
+  .assistant-root {
+    display: flex;
+    flex-direction: column;
+    color: var(--dsc-text);
+    font-size: 14px;
+    line-height: 24px;
+  }
+
+  .assistant-body {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .markdown {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--dsc-text);
+    font: 14px/24px inherit;
+  }
+
+  .markdown h1 { margin: 32px 0 16px; font-size: 21px; line-height: 28px; }
+  .markdown h2 { margin: 32px 0 16px; font-size: 19px; line-height: 26px; }
+  .markdown p { margin: 16px 0; }
+  .markdown ul, .markdown ol { margin: 16px 0; padding-left: 18px; }
+  .markdown li:not(:first-child) { margin-top: 6px; }
+  .markdown li::marker { line-height: 24px; color: var(--dsc-text-secondary); }
+  .markdown a { color: var(--dsc-accent); font-weight: 500; text-decoration: none; }
+  .markdown code:not(pre code) {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 5px;
+    border: 1px solid var(--dsc-border);
+    border-radius: 6px;
+    background: var(--dsc-control);
+    color: var(--dsc-danger);
+    font: 12px/1.2 var(--dsc-font-code);
+  }
+  .markdown blockquote {
+    margin: 16px 0 0;
+    border-left: 2px solid var(--dsc-border-strong);
+    padding-left: 14px;
+  }
+  .markdown > :first-child, .markdown p:first-child { margin-top: 0 !important; }
+  .markdown > :last-child, .markdown p:last-child { margin-bottom: 0 !important; }
+
+  .LOmM4q_userRow {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+  }
+  .LOmM4q_userStack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    min-width: 0;
+    max-width: min(calc(var(--dsh-chat-content-width, 748px) * .702), 82%);
+  }
+  .LOmM4q_bubble {
+    max-width: 100%;
+    padding: 10px 16px;
+    border-radius: 18px;
+    background: var(--dsc-control);
+    color: var(--dsc-text);
+    font-size: 14px;
+    line-height: 22px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .md-code-block {
+    margin: 16px 0;
+    border: 1px solid var(--dsc-border);
+    border-radius: 8px;
+    background: var(--dsc-control);
+  }
+  .code-banner-wrap {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    justify-content: flex-end;
+    height: 36px;
+  }
+  [data-code-block-banner] {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 12px;
+    color: var(--dsc-text-secondary);
+    font-size: 11px;
+  }
+  [data-code-block-banner] > :first-child {
+    color: var(--dsc-text-placeholder);
+  }
+  .md-code-block pre {
+    margin: 16px 0;
+    padding: 6px 22px 20px;
+    overflow: auto;
+    background: var(--dsc-control);
+    font: 13px/19px var(--dsc-font-code);
+  }
+  .md-code-block pre code { font: inherit; }
+
+  .md-table-wide {
+    width: 100%;
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  th, td {
+    padding: 10px 16px 10px 0;
+    border-bottom: 1px solid var(--dsc-border);
+    text-align: left;
+    vertical-align: top;
+  }
+  thead th { background: var(--dsc-control); color: var(--dsc-text); }
+
+  .process-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--dsc-text-secondary);
+    font-size: 13px;
+    line-height: 22px;
+  }
+
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--dsc-text-secondary);
+  }
+  .actions button {
+    display: inline-grid;
+    width: 28px;
+    height: 28px;
+    padding: 6px;
+    place-items: center;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+  }
+  .actions button:hover { background: var(--dsc-hover); }
+  .actions button svg { width: 15px; height: 15px; }
+  .actions .usage {
+    margin-left: 4px;
+    color: var(--dsc-text-secondary);
+    font-size: 12px;
+  }
+
+  .fake-composer {
+    position: fixed;
+    left: 50%;
+    bottom: 20px;
+    width: min(var(--dsc-composer-width, 770px), calc(100vw - 32px));
+    min-height: 58px;
+    padding: 14px 16px;
+    border: 1px solid var(--dsc-border);
+    border-radius: var(--dsc-composer-radius, 13px);
+    background: var(--dsc-surface);
+    box-shadow: var(--dsc-composer-shadow);
+    color: var(--dsc-text-placeholder);
+    font-size: 14px;
+    transform: translateX(-50%);
+  }
+  [data-slot="conversation.chat.user.content"] {
+    display: contents;
+  }
+</style>
+</head>
+<body>
+  <main class="conversation-shell">
+    <div data-conversation-content data-conversation-session="session-1">
+      <div data-conversation-scroll>
+        <div data-chat-flow>
+          <div class="flow-item" data-chat-flow-kind="user" data-chat-turn="1">
+            <div data-slot="conversation.chat.node">
+              <div class="LOmM4q_userRow">
+                <div data-slot="conversation.chat.user.content">
+                  <div class="LOmM4q_userStack">
+                    <div class="LOmM4q_bubble">帮我把正文列宽和 Composer 对齐，并调整一下回复的排版。现在读起来太散了。</div>
+                  </div>
+                </div>
+                <div class="actions" data-clock="start">
+                  <button type="button" aria-label="Copy"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="5" y="3" width="7" height="9" rx="1.5"></rect><path d="M3.5 5.5v8h7"></path></svg></button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="flow-item" data-chat-flow-kind="tool-call" data-chat-call-id="call-1" data-chat-turn="1">
+            <div class="process-row" data-variant="think">
+              <span>思考了 4 秒</span>
+            </div>
+          </div>
+
+          <div class="flow-item" data-chat-flow-kind="assistant-step" data-chat-group-part="response" data-chat-turn="1">
+            <div data-slot="conversation.chat.node">
+              <div class="assistant-root">
+                <div class="assistant-body">
+                  <div class="markdown" data-markdown-variant="response">
+                    <h1>正文已经收紧</h1>
+                    <p>把 <code>--dsh-chat-content-width</code> 固定到 <a href="#">Composer 宽度</a>，并让正文列与输入卡共用同一条中轴。段落、列表和引用改成更接近 Claude 的节奏。</p>
+                    <ul>
+                      <li>正文 14px，行高 22px，段落间距 10px。</li>
+                      <li>标题从 19 / 16 / 15px 起，减少上下留白。</li>
+                      <li>代码块、表格和引用各自成为一张轻量卡片。</li>
+                    </ul>
+                    <blockquote>最高优先级不是“更多样式”，而是让长回复在 770px 列宽里读起来稳定、连续。</blockquote>
+                  </div>
+
+                  <div class="markdown" data-markdown-variant="response">
+                    <div class="md-code-block" data-code-wrap>
+                      <div class="code-banner-wrap">
+                        <div data-code-block-banner>
+                          <span>ts</span>
+                          <button type="button">复制</button>
+                        </div>
+                      </div>
+                      <pre><code>body[data-dsh-deepclaude] [data-conversation-content] {
+  --dsh-chat-content-width: var(--dsc-composer-width);
+  --dsh-chat-flow-gap: 10px;
+}</code></pre>
+                    </div>
+                  </div>
+
+                  <div class="markdown" data-markdown-variant="response">
+                    <div class="md-table-wide">
+                      <table>
+                        <thead>
+                          <tr><th>区域</th><th>调整</th><th>结果</th></tr>
+                        </thead>
+                        <tbody>
+                          <tr><td>正文</td><td>14px / 22px</td><td>更紧凑</td></tr>
+                          <tr><td>代码</td><td>单卡片、代码优先</td><td>更像 Claude</td></tr>
+                          <tr><td>操作栏</td><td>悬停显现</td><td>减少干扰</td></tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    <p>最后保留宿主的流式输出、折叠和复制行为，只改变可见的排版与表面。</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="flow-item" data-chat-flow-kind="turn-tail" data-turn-tail="1">
+            <div class="actions" data-clock="end">
+              <button type="button" aria-label="Copy"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="5" y="3" width="7" height="9" rx="1.5"></rect><path d="M3.5 5.5v8h7"></path></svg></button>
+              <button type="button" aria-label="Good"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M5.5 7.5 7.2 13h1.2l3.8-4.2V6.5H9.3l.5-3.2-1.1-.3L5.5 7.5Z"></path><path d="M3 7.5h2.5V13H3z"></path></svg></button>
+              <button type="button" aria-label="Bad"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M10.5 8.5 8.8 3H7.6L3.8 7.2v2.3h2.9l-.5 3.2 1.1.3 3.2-4.5Z"></path><path d="M13 8.5h-2.5V3H13z"></path></svg></button>
+              <button type="button" aria-label="Retry"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M13 8a5 5 0 1 1-1.5-3.6"></path><path d="M13 2.5V6H9.5"></path></svg></button>
+              <span class="usage">用量 23K tok · 00:55</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div class="fake-composer">发消息或创建任务，/ 调用指令，@ 文件或对话</div>
+
+  <script src="../node_modules/react/umd/react.development.js"></script>
+  <script src="../node_modules/react-dom/umd/react-dom.development.js"></script>
+  <script>
+    window.__ModuleLoader__ = { load(entry) { window.__dshThemeEntry = entry } };
+    const jsx = (type, props, key) => {
+      const { children, ...rest } = props ?? {};
+      if (key !== undefined) rest.key = key;
+      return React.createElement(type, rest, ...(Array.isArray(children) ? children : children === undefined ? [] : [children]));
+    };
+    const jsxRuntime = { Fragment: React.Fragment, jsx, jsxs: jsx, jsxDEV: jsx };
+    window.__dshRequire = id => {
+      if (id === 'react') return React;
+      if (id === 'react-dom/client') return ReactDOM;
+      if (id === 'react/jsx-runtime') return jsxRuntime;
+      throw new Error('unexpected external module: ' + id);
+    };
+  </script>
+  <script src="../lib/client.js"></script>
+  <script>
+    const features = new Proxy({ 'conversation-body': true }, {
+      get(target, key) {
+        return key === 'conversation-body' ? true : false;
+      },
+    });
+    const settings = {
+      getSnapshot: () => ({
+        enabled: true,
+        density: 'comfortable',
+        features,
+        accent: '#4d6bfe',
+        radius: 8,
+        font: '',
+      }),
+      subscribe: () => () => {},
+      write: () => {},
+    };
+    const disposers = [];
+    const ctx = {
+      effect(run) {
+        const dispose = run();
+        if (typeof dispose === 'function') disposers.push(dispose);
+      },
+      logger: { error: (...args) => console.error('theme error', ...args) },
+    };
+    const module = window.__dshThemeEntry.factory(window.__dshRequire);
+    module.apply(ctx, { document, host: { settings } });
+    if (location.search.includes('dark')) document.body.setAttribute('data-ds-dark-theme', 'true');
+    document.body.setAttribute('data-fixture-ready', 'true');
+  </script>
+</body>
+</html>

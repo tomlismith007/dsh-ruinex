@@ -4,6 +4,100 @@ import type { ThemeFeature } from '../../activation.ts'
 import { SearchSurface } from './SearchSurface.tsx'
 
 const SEARCH_CSS = `
+.dsc-sidebar-search-row {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--dsc-muted);
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+
+.dsc-sidebar-search-row:is(:hover, :focus-visible),
+body[data-dsh-deepclaude] [data-slot="sidebar"]:hover .dsc-sidebar-search-row {
+  opacity: 1;
+  pointer-events: auto;
+  background: var(--dsc-surface);
+  border-color: var(--dsc-border);
+  color: var(--dsc-text);
+}
+
+.dsc-sidebar-search-row:focus-visible {
+  outline: 2px solid var(--dsc-focus);
+  outline-offset: 1px;
+}
+
+.dsc-sidebar-search-glyph {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.dsc-sidebar-search-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.dsc-sidebar-search-keys {
+  flex: none;
+  color: var(--dsc-muted);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_logoRow"]:has(.dsc-sidebar-search-row:focus-visible) > :is(button, span):has([data-slot="sidebar.brand.mark"]),
+body[data-dsh-deepclaude] [data-slot="sidebar"]:hover [class*="_logoRow"] > :is(button, span):has([data-slot="sidebar.brand.mark"]) {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_collapsed"] > .dsc-sidebar-search-row {
+  display: flex;
+  width: 36px;
+  height: 36px;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  justify-content: center;
+}
+
+body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_collapsed"] > .dsc-sidebar-search-row > :is(.dsc-sidebar-search-label, .dsc-sidebar-search-keys) {
+  display: none;
+}
+
+body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_collapsed"] > .dsc-sidebar-search-row .dsc-sidebar-search-glyph svg {
+  width: 18px;
+  height: 18px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dsc-sidebar-search-row {
+    transition: none;
+  }
+}
+
 .dsc-search-overlay {
   position: fixed;
   inset: 0;
@@ -206,12 +300,16 @@ export const searchFeature: ThemeFeature = {
     document.addEventListener('keydown', onShortcut, true)
 
     env.cleanup.add(() => {
-      document.removeEventListener('keydown', onShortcut, true)
-      unmountEntry?.()
-      root.unmount()
-      container.remove()
-      style.remove()
-      listeners.clear()
+      try {
+        document.removeEventListener('keydown', onShortcut, true)
+        unmountEntry?.()
+      } finally {
+        for (const entry of document.querySelectorAll<HTMLElement>('[data-dsc-search-entry]')) entry.remove()
+        root.unmount()
+        container.remove()
+        style.remove()
+        listeners.clear()
+      }
     })
   },
 }
