@@ -63,3 +63,185 @@ test('theme tokens mount under the root markers and are removed on teardown', ()
   assert.equal(document.querySelector('style[data-dsc-theme-tokens]'), null)
   assert.equal(document.body.hasAttribute('data-dsh-deepclaude'), false)
 })
+
+test('the transcript column is pinned to the Composer measure', () => {
+  const document = createDocument()
+  const harness = createHarness()
+
+  apply(harness.ctx, { document, logger: harness.logger })
+
+  // The host gives the column a viewport share (clamp 680..920) and the card a
+  // cap derived from it. Pinning only one of them splits the two boxes apart at
+  // fullscreen and inverts the gap once the column hits its 680px floor.
+  const css = document.querySelector('style[data-dsc-theme-tokens]')?.textContent ?? ''
+  const rule = css.match(/body\[data-dsh-deepclaude\] \[data-conversation-content\] \{([^}]*)\}/)
+  assert.ok(rule, 'the transcript width rule is mounted')
+  const block = rule[1] ?? ''
+  assert.match(block, /--dsh-chat-content-width:\s*var\(--dsc-composer-width\)/)
+  assert.match(block, /--dsh-composer-card-max-width:\s*calc\(var\(--dsc-composer-width\) \+ 32px\)/)
+
+  harness.dispose()
+})
+
+test('a blank session gives its height to the hero block and pins the Composer to the bottom', () => {
+  const document = createDocument()
+  const harness = createHarness()
+
+  apply(harness.ctx, { document, logger: harness.logger })
+
+  const css = Array.from(document.querySelectorAll('style'))
+    .map(style => style.textContent ?? '')
+    .join('\n')
+  // The host centres the hero block; the theme hands the free height to it instead.
+  assert.match(css, /\[data-phase="hero"\] \[data-conversation-scroll\] \{\s*justify-content: flex-start;/)
+  assert.match(css, /\[data-phase="hero"\] \[data-composer-seat\] \{\s*flex: 1 1 auto;/)
+  assert.match(css, /\[data-phase="hero"\] \[class\*="_composerHero"\] \{\s*flex: 1 1 auto;/)
+  // HeroShell keeps its own height and the auto margin absorbs the slack above the Composer.
+  assert.match(
+    css,
+    /\[data-phase="hero"\] \[class\*="_composerHero"\] > :first-child \{[^}]*height: auto;[^}]*margin-bottom: auto;/,
+  )
+
+  harness.dispose()
+})
+
+test('the blank-session workspace row takes the Composer card\'s box, not the hero\'s', () => {
+  const document = createDocument()
+  const harness = createHarness()
+
+  apply(harness.ctx, { document, logger: harness.logger })
+
+  const css = Array.from(document.querySelectorAll('style'))
+    .map(style => style.textContent ?? '')
+    .join('\n')
+  // The host boxes the row with the hero — the Composer column plus one side
+  // clearance per edge — so a row that inherits it sits in a gutter left of the
+  // card. The theme measures the row against the card and centres it on the same
+  // axis; the clearance is subtracted so a narrow window keeps both boxes equal.
+  const row = css.match(/\[class\*="_heroWorkspaceRow"\] \{[^}]*\}/)?.[0] ?? ''
+  assert.match(
+    row,
+    /width: min\(var\(--dsc-composer-width\), calc\(100% - 2 \* var\(--dsh-composer-side-clearance, 16px\)\)\);/,
+  )
+  assert.match(row, /margin: var\(--dsc-composer-row-gap\) auto 0;/)
+  assert.match(row, /padding: 0;/)
+  assert.doesNotMatch(row, /padding: 0 16px;/)
+  // A long workspace name gives way inside its chip instead of overflowing the column.
+  assert.match(
+    css,
+    /\[class\*="_heroWorkspaceRow"\] > \* \{[^}]*min-width: 0;/,
+  )
+
+  harness.dispose()
+})
+
+test('the workbench page takes the sidebar fill and leaves the Composer and right panel alone', () => {
+  const document = createDocument()
+  const harness = createHarness()
+
+  apply(harness.ctx, { document, logger: harness.logger })
+
+  const css = Array.from(document.querySelectorAll('style'))
+    .map(style => style.textContent ?? '')
+    .join('\n')
+  // The host paints the sidebar from --dsw-specific-sidebar-fill, so the workbench
+  // borrows that token instead of a literal: it follows the host theme, and the
+  // theme's own sidebar token is the fallback when the host publishes none.
+  assert.match(
+    css,
+    /\[data-slot="main\.conversation"\] \{\s*--dsc-workbench: var\(--dsw-specific-sidebar-fill, var\(--dsc-sidebar\)\);/,
+  )
+  // The transcript edge fades end on the same fill rather than on the old canvas white.
+  assert.match(css, /--dsc-tx-canvas: var\(--dsc-workbench\);/)
+  // The fill is painted on the host's conversation root, the box that covers the page.
+  assert.match(
+    css,
+    /\[data-slot="main\.conversation"\] > \[class\*="_root"\] \{\s*background: var\(--dsc-workbench\);/,
+  )
+  // The host's sticky Composer seat fades the transcript into its own page fill,
+  // --dsw-alias-bg-base, which is white in the light theme: on the workbench the
+  // bottom of a scrolled session then reads paler than the page behind it. End
+  // that same 36px ramp on the workbench fill instead.
+  assert.match(
+    css,
+    /\[data-content-phase="active"\] \[data-composer-seat\] \{\s*background: linear-gradient\(180deg, transparent 0px, var\(--dsc-workbench\) 36px\);/,
+  )
+  // The same alias fills an expanded reasoning row's sticky header, which read as
+  // a white band over the workbench once the 思考 row was opened. Repaint that
+  // strip with the page fill, scoped to the conversation slot and the open state.
+  assert.match(
+    css,
+    /\[data-variant="think"\]\[data-expanded\] \[data-disclosure-header\] \{\s*background: var\(--dsc-workbench\);/,
+  )
+  // The fill must not reach the input face or the right panel.
+  assert.doesNotMatch(css, /\[class\*="_scroll"\] \{[^}]*--dsc-workbench/)
+  assert.doesNotMatch(css, /--dsc-rp-[a-z-]+: var\(--dsc-workbench\)/)
+
+  harness.dispose()
+})
+
+test('the attachment rail and the editor share one painted surface', () => {
+  const document = createDocument()
+  const harness = createHarness()
+
+  apply(harness.ctx, { document, logger: harness.logger })
+
+  const css = Array.from(document.querySelectorAll('style'))
+    .map(style => style.textContent ?? '')
+    .join('\n')
+  // The host puts the attachment rail inside the card, before the editor. The
+  // theme paints one surface behind both; two boxes would each cast a shadow at
+  // their join and show a hairline between them.
+  assert.match(
+    css,
+    /\[data-composer-card\]:has\(> \[data-slot="conversation\.input\.attachments"\] > \[class\*="_rail"\]\) \{\s*display: grid;/,
+  )
+  assert.match(
+    css,
+    /\[data-composer-card\]:has\(> \[data-slot="conversation\.input\.attachments"\] > \[class\*="_rail"\]\)::before \{\s*content: "";\s*grid-area: 2 \/ 1 \/ 4 \/ 2;/,
+  )
+  const backdrop = css.match(/::before \{[^}]*grid-area: 2 \/ 1 \/ 4 \/ 2;[^}]*\}/)?.[0] ?? ''
+  assert.match(backdrop, /background: var\(--dsc-surface\);/)
+  assert.match(backdrop, /box-shadow: var\(--dsc-composer-shadow\);/)
+  // The backdrop is paint only: previews must stay clickable through it.
+  assert.match(backdrop, /pointer-events: none;/)
+
+  // The rail draws the top half of the border, the editor the bottom half, and
+  // neither paints a surface of its own.
+  const rail = css.match(/\[data-slot="conversation\.input\.attachments"\] > \[class\*="_rail"\] \{[^}]*\}/)?.[0] ?? ''
+  assert.match(rail, /grid-area: 2 \/ 1;/)
+  assert.match(rail, /margin: 0;/)
+  assert.match(rail, /border-bottom: 0;/)
+  assert.match(rail, /background: transparent;/)
+  assert.match(rail, /box-shadow: none;/)
+  const editor = css.match(/\[class\*="_scroll"\] \{\s*grid-area: 3 \/ 1;[^}]*\}/)?.[0] ?? ''
+  assert.match(editor, /border-top: 0;/)
+  assert.match(editor, /border-radius: 0 0 var\(--dsc-composer-radius\) var\(--dsc-composer-radius\);/)
+  assert.match(editor, /background: transparent;/)
+  assert.match(editor, /box-shadow: none;/)
+  // The control row sits below the painted surface, outside it.
+  const row = css.match(/\[data-composer-card\] > \[class\*="_row"\] \{[^}]*\}/)?.[0] ?? ''
+  assert.match(row, /grid-area: 4 \/ 1;/)
+  assert.match(row, /margin: var\(--dsc-composer-row-gap\) 0 0;/)
+
+  // The whole cap lights up with the editor, and both keep the dashed workspace face.
+  assert.match(
+    css,
+    /\[data-composer-card\]:has\(\[class\*="_input"\]:focus\) > \[class\*="_scroll"\] \{\s*border-color: var\(--dsc-border-strong\);/,
+  )
+  assert.match(
+    css,
+    /\[data-composer-card\]:has\(\[class\*="_input"\]:focus\) > \[data-slot="conversation\.input\.attachments"\] > \[class\*="_rail"\] \{\s*border-color: var\(--dsc-border-strong\);/,
+  )
+  assert.match(
+    css,
+    /\[data-composer-card\]\[class\*="_cardWorkspaceTrigger"\] > \[data-slot="conversation\.input\.attachments"\] > \[class\*="_rail"\] \{\s*border-style: dashed;/,
+  )
+
+  // Without attachments the editor is still the only box that paints.
+  const base = css.match(/\[data-composer-card\] > \[class\*="_scroll"\] \{[^}]*\}/)?.[0] ?? ''
+  assert.match(base, /background: var\(--dsc-surface\);/)
+  assert.match(base, /box-shadow: var\(--dsc-composer-shadow\);/)
+
+  harness.dispose()
+})

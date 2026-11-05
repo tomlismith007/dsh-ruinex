@@ -1,0 +1,27 @@
+{
+  "canvas": { "width": 384, "height": 512 },
+  "cell": { "width": 192, "height": 208 },
+  "art": { "width": 192, "height": 188 },
+  "states": {
+    "idle": {
+      "file": "蓝鲸奶茶循环动画.gif",
+      "still": 0
+    },
+    "working": {
+      "file": "戴橙色耳机的蓝鲸律动动画.gif",
+      "still": 0
+    },
+    "thinking": {
+      "file": "蓝色鲸鱼思考问号动画.gif",
+      "still": 2
+    },
+    "sleeping": {
+      "file": "睡觉吐泡泡的蓝鲸动画.gif",
+      "still": 2
+    },
+    "error": {
+      "file": "蓝鲸电脑报错反应动画.gif",
+      "still": 1
+    }
+  }
+}

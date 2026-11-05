@@ -1,6 +1,7 @@
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { ThemeFeature } from '../../activation.ts'
+import { observeContextMeters } from '../../compat/context-meter.ts'
 import type { ComposerContextPort, ComposerContextSurfacePort } from '../../contracts/composer-context.ts'
 import { themeLanguageOf } from '../../core/locale.ts'
 import { ContextRing } from './ContextRing.tsx'
@@ -22,8 +23,20 @@ const STYLE = `
 
 .dsc-context-value {
   stroke: var(--dsc-accent);
-  transition: stroke-dashoffset 160ms ease;
+  transition: stroke-dashoffset 160ms ease, stroke 160ms ease;
 }
+
+/* The ring warms as the window fills: light green below 40%, yellow below 80%,
+   red above it. */
+.dsc-context-ring[data-tone="low"] .dsc-context-value { stroke: var(--dsc-context-low); }
+.dsc-context-ring[data-tone="mid"] .dsc-context-value { stroke: var(--dsc-context-mid); }
+.dsc-context-ring[data-tone="high"] .dsc-context-value { stroke: var(--dsc-context-high); }
+
+/* The host's own meter keeps its markup and reading; only its ring picks up the
+   same occupancy tone. */
+button[data-dsc-context-tone="low"] [class*="_fill"] { stroke: var(--dsc-context-low); }
+button[data-dsc-context-tone="mid"] [class*="_fill"] { stroke: var(--dsc-context-mid); }
+button[data-dsc-context-tone="high"] [class*="_fill"] { stroke: var(--dsc-context-high); }
 
 .dsc-context-ring svg {
   width: 14px;
@@ -40,12 +53,13 @@ export const composerContextFeature: ThemeFeature = {
   install(env) {
     const port: ComposerContextPort | undefined = env.host.composerContext
     const surface: ComposerContextSurfacePort | undefined = env.host.composerContextSurface
-    if (port === undefined || surface === undefined) return
 
     const style = env.document.createElement('style')
     style.setAttribute('data-dsc-context-style', 'true')
     style.textContent = STYLE
     env.document.head.append(style)
+
+    const stopMeters = observeContextMeters(env.document)
 
     let container: HTMLSpanElement | null = null
     let root: ReturnType<typeof createRoot> | null = null
@@ -60,6 +74,7 @@ export const composerContextFeature: ThemeFeature = {
     }
 
     const sync = () => {
+      if (port === undefined || surface === undefined) return
       const snapshot = port.getSnapshot()
       if (snapshot === null || snapshot.window <= 0) {
         unmountControl()
@@ -80,11 +95,14 @@ export const composerContextFeature: ThemeFeature = {
 
     let off: (() => void) | undefined
     try {
-      off = port.subscribe(sync)
-      sync()
+      if (port !== undefined && surface !== undefined) {
+        off = port.subscribe(sync)
+        sync()
+      }
     } catch (error) {
       off?.()
       unmountControl()
+      stopMeters()
       style.remove()
       throw error
     }
@@ -92,6 +110,7 @@ export const composerContextFeature: ThemeFeature = {
     env.cleanup.add(() => {
       off?.()
       unmountControl()
+      stopMeters()
       style.remove()
     })
   },

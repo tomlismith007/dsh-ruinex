@@ -12,6 +12,14 @@ _Avoid_: "v1", "the plan" when the deliverable is meant.
 The later first workbench implementation: left sidebar, conversation, composer core, and right dual workbench.
 _Avoid_: "v1" without saying whether it means the architecture package or the implementation.
 
+**文档归档 (Archive)**:
+Frozen planning, ticket, and analysis documents under `docs/archive/`. They preserve decision history and are not normative for current behavior.
+_Avoid_: treating an archived status line as current.
+
+**证据 (Evidence)**:
+Non-normative fixtures, screenshots, and benchmark scripts under `docs/evidence/` and `scripts/`. They support a claim; they do not define the requirement.
+_Avoid_: citing evidence as a spec.
+
 ## Actors and ownership
 
 **宿主 (Host)**:
@@ -52,6 +60,14 @@ _Avoid_: "bottom panel" when the plugin-owned workbench is meant.
 The combined right sidebar + bottom workbench layout.
 _Avoid_: "workbench" alone.
 
+**使用卡 (Usage card)**:
+The theme-owned blank-session token card under the greeting: two whole-history donuts (workspace share, input/output share with cache excluded), a 26-week daily heatmap, and a seven-day bar chart. The card reads one v2 snapshot and never opens a session log itself.
+_Avoid_: "usage heatmap" when the whole card is meant.
+
+**草稿记忆 (Draft memory)**:
+The theme-owned snapshot of the New Session composer (text and attached files) kept in `dsh-deepclaude.composer-memory` IndexedDB and offered back through one chip when the page returns under a different blank session. It replays only through the composer's own input surfaces and never writes host session state.
+_Avoid_: "draft history" or "composer cache" when the remembered New Session snapshot is meant.
+
 ## Compatibility
 
 **兼容性分级 (Compatibility tier)**:
@@ -83,3 +99,7 @@ _Avoid_: "CSS variable" when the contract is meant.
 **根标记 (Root marker)**:
 The document attributes that identify the theme as installed: `data-dsh-deepclaude` and `data-dsc-theme`.
 _Avoid_: "theme class".
+
+**折叠缓存 (Fold cache)**:
+The host-half per-session usage cache at the harness home's `cache/dsh-deepclaude/usage-v2.json` (`$DSH_HOME` when set, otherwise `~/.dsh`), keyed by session id and storing revision, consumed offset, folded usage, and workspace. A warm start answers from it while changed revisions refold.
+_Avoid_: "snapshot cache" (the cache stores folds, not whole snapshots).

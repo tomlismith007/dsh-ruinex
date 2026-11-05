@@ -46,15 +46,15 @@ function createHarness() {
   }
 }
 
-function createPort() {
-  let snapshot: EffortSnapshot = {
-    options: [
-      { id: 'max', name: 'Max' },
-      { id: 'low', name: 'Low' },
-      { id: 'high', name: 'High' },
-    ],
-    selected: 'low',
-  }
+function createPort(
+  options: EffortSnapshot['options'] = [
+    { id: 'max', name: 'Max' },
+    { id: 'low', name: 'Low' },
+    { id: 'high', name: 'High' },
+  ],
+  selectedId: string | undefined = 'low',
+) {
+  let snapshot: EffortSnapshot = { options, selected: selectedId }
   const selected: (string | undefined)[] = []
   const listeners = new Set<() => void>()
   const port: ComposerEffortPort = {
@@ -141,6 +141,8 @@ test('effort slider previews a drag locally and commits only on release', async 
   assert.ok(trigger)
   assert.equal(trigger.textContent, 'Low')
   assert.equal(trigger.disabled, false)
+  const ladder = document.querySelector('[data-dsc-effort]')
+  assert.equal(ladder?.getAttribute('data-tier'), '2', 'the weakest tier sits two steps below the top')
   await act(async () => trigger.click())
 
   const track = document.querySelector<HTMLElement>('.dsc-effort-track')
@@ -152,6 +154,17 @@ test('effort slider previews a drag locally and commits only on release', async 
   assert.equal(document.querySelectorAll('.dsc-effort-tick').length, 3)
   assert.equal(document.querySelector('input[type="range"]'), null)
   assert.ok(document.querySelector('style[data-dsc-effort-style]'))
+  const effortStyle = document.querySelector('style[data-dsc-effort-style]')
+  assert.match(
+    effortStyle?.textContent ?? '',
+    /\.dsc-effort-trigger\s*\{[^}]*color:\s*var\(--dsc-effort-tier-text\)/s,
+    'the trigger text reads the tier variable',
+  )
+  assert.match(
+    effortStyle?.textContent ?? '',
+    /\[data-tier="4"\]\s*\{\s*--dsc-effort-tier-text:\s*var\(--dsc-effort-tier-purple\)/,
+    'the ladder maps each step to a named token',
+  )
 
   Object.defineProperty(track, 'getBoundingClientRect', {
     configurable: true,
@@ -177,6 +190,7 @@ test('effort slider previews a drag locally and commits only on release', async 
   })
   assert.deepEqual(state.selected, [], 'a drag does not write the host before release')
   assert.equal(trigger.textContent, 'Max', 'the trigger follows the local preview')
+  assert.equal(ladder?.getAttribute('data-tier'), '0', 'the top tier keeps the slider end color')
   assert.equal(track.getAttribute('aria-valuetext'), 'Max')
   assert.equal(track.hasAttribute('data-dragging'), true)
 
@@ -193,6 +207,7 @@ test('effort slider previews a drag locally and commits only on release', async 
   await act(async () => state.echo('high'))
   assert.equal(trigger.textContent, 'High')
   assert.equal(track.getAttribute('aria-valuenow'), '1')
+  assert.equal(ladder?.getAttribute('data-tier'), '1', 'one step below the top is the warm end of the ladder')
 
   await act(async () => {
     track.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
@@ -209,6 +224,28 @@ test('effort slider previews a drag locally and commits only on release', async 
   assert.equal(document.querySelector('[data-dsc-effort]'), null)
   assert.equal(native.hidden, false)
   assert.equal(document.querySelector('style[data-dsc-effort-style]'), null)
+})
+
+test('a single fixed effort reads as the top tier and stays disabled', async () => {
+  const document = createDocument()
+  const harness = createHarness()
+  const state = createPort([{ id: 'high', name: 'High' }], 'high')
+  let dispose: (() => void) | undefined
+
+  await act(async () => {
+    dispose = activateTheme(harness.ctx, {
+      document,
+      features: [composerEffortFeature],
+      host: { composerEffort: state.port, composerEffortSurface: createSurface(document) },
+      logger: harness.logger,
+    })
+  })
+
+  const trigger = document.querySelector<HTMLButtonElement>('.dsc-effort-trigger')
+  assert.equal(trigger?.textContent, 'High')
+  assert.equal(trigger?.disabled, true)
+  assert.equal(document.querySelector('[data-dsc-effort]')?.getAttribute('data-tier'), '0')
+  act(() => dispose?.())
 })
 
 test('missing effort host leaves the native control visible', () => {

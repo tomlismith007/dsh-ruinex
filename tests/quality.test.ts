@@ -100,6 +100,14 @@ test('built client bundle stays within budget and adds no forbidden registration
   assert.deepEqual(dependencies.filter(name => /playwright/i.test(name)), [])
 })
 
+test('the dsh engine range admits a host patch without pinning one build', () => {
+  const pkg = JSON.parse(readFileSync(resolve('package.json'), 'utf8')) as {
+    engines?: Record<string, string>
+  }
+  const range = pkg.engines?.dsh ?? ''
+  assert.match(range, /^>=\d[^\s]* <\d[^\s]*$/, `engines.dsh must be a bounded range, not one build: ${range}`)
+})
+
 test('each host surface owns at most one observer and disconnects it', () => {
   const document = createDocument(`
     <aside data-slot="sidebar"><div><button data-row-key="session:s1">Alpha</button></div></aside>
@@ -136,7 +144,6 @@ test('each host surface owns at most one observer and disconnects it', () => {
   const services = createHostServices(context, document)
   assert.ok(services.sidebarGroupsSurface)
   assert.ok(services.conversationHeader)
-  assert.ok(services.conversationProcess)
   assert.ok(services.conversationNotices)
   assert.ok(services.conversationScroll)
   assert.equal(TrackingObserver.constructed, 0, 'observers must be lazy')
@@ -145,22 +152,20 @@ test('each host surface owns at most one observer and disconnects it', () => {
   const disposeGroupB = services.sidebarGroupsSurface.subscribe(() => {})
   assert.equal(TrackingObserver.constructed, 1, 'two listeners share one scope observer')
   const disposeHeader = services.conversationHeader.subscribe(() => {})
-  const disposeProcess = services.conversationProcess.subscribe(() => {})
   const disposeNotices = services.conversationNotices.subscribe(() => {})
   const disposeScroll = services.conversationScroll.subscribe(() => {})
-  assert.equal(TrackingObserver.constructed, 5)
-  assert.equal(TrackingObserver.live, 5)
+  assert.equal(TrackingObserver.constructed, 4)
+  assert.equal(TrackingObserver.live, 4)
 
   disposeGroupA()
-  assert.equal(TrackingObserver.live, 5)
-  disposeGroupB()
   assert.equal(TrackingObserver.live, 4)
+  disposeGroupB()
+  assert.equal(TrackingObserver.live, 3)
   disposeHeader()
-  disposeProcess()
   disposeNotices()
   disposeScroll()
   assert.equal(TrackingObserver.live, 0)
-  assert.equal(TrackingObserver.constructed, 5)
+  assert.equal(TrackingObserver.constructed, 4)
 })
 
 test('model menu opens within the 50 ms interaction target', async t => {
@@ -204,21 +209,29 @@ test('Effort surface mounts within the 50 ms open target after warm-up', async t
   })
   act(() => warmDispose?.())
 
-  const document = createDocument('<div data-slot="conversation.input.effort"></div>')
-  const harness = createHarness()
-  let dispose: (() => void) | undefined
-  const started = performance.now()
-  await act(async () => {
-    dispose = activateTheme(harness.ctx, {
-      document,
-      features: [composerEffortFeature],
-      host: { composerEffort: effortPort(), composerEffortSurface: effortSurface(document) },
-      logger: harness.logger,
+  // Three warm mounts, median compared against the budget: one sample under a
+  // loaded `node --test` process measures garbage collection, not the surface.
+  const samples: number[] = []
+  for (let run = 0; run < 3; run += 1) {
+    const document = createDocument('<div data-slot="conversation.input.effort"></div>')
+    const harness = createHarness()
+    let dispose: (() => void) | undefined
+    const started = performance.now()
+    await act(async () => {
+      dispose = activateTheme(harness.ctx, {
+        document,
+        features: [composerEffortFeature],
+        host: { composerEffort: effortPort(), composerEffortSurface: effortSurface(document) },
+        logger: harness.logger,
+      })
     })
-  })
-  const elapsed = performance.now() - started
-  assert.ok(document.querySelector('.dsc-effort-trigger'), 'Effort control mounted')
-  t.diagnostic(`Effort surface mount: ${elapsed.toFixed(1)} ms (jsdom proxy)`)
-  assert.ok(elapsed < 50, `Effort surface mount took ${elapsed.toFixed(1)} ms in jsdom`)
-  act(() => dispose?.())
+    samples.push(performance.now() - started)
+    assert.ok(document.querySelector('.dsc-effort-trigger'), 'Effort control mounted')
+    act(() => dispose?.())
+  }
+  const median = samples.slice().sort((left, right) => left - right)[1] ?? 0
+  t.diagnostic(
+    `Effort surface mount: ${samples.map(sample => sample.toFixed(1)).join(' / ')} ms (jsdom proxy, median ${median.toFixed(1)})`,
+  )
+  assert.ok(median < 50, `Effort surface mount median took ${median.toFixed(1)} ms in jsdom`)
 })

@@ -13,7 +13,17 @@ const STYLE = `
   align-items: center;
   height: var(--dsc-chip-height);
   min-width: 0;
+  --dsc-effort-tier-text: var(--dsc-text);
 }
+
+/* Tier 0 is the strongest option and reuses the slider's end color; the tiers
+   below it step through the light ladder, deepest tiers clamping to cyan. */
+.dsc-effort[data-tier="0"] { --dsc-effort-tier-text: var(--dsc-accent); }
+.dsc-effort[data-tier="1"] { --dsc-effort-tier-text: var(--dsc-effort-tier-orange); }
+.dsc-effort[data-tier="2"] { --dsc-effort-tier-text: var(--dsc-effort-tier-yellow); }
+.dsc-effort[data-tier="3"] { --dsc-effort-tier-text: var(--dsc-effort-tier-pink); }
+.dsc-effort[data-tier="4"] { --dsc-effort-tier-text: var(--dsc-effort-tier-purple); }
+.dsc-effort[data-tier="5"] { --dsc-effort-tier-text: var(--dsc-effort-tier-cyan); }
 
 .dsc-effort-trigger {
   box-sizing: border-box;
@@ -24,7 +34,7 @@ const STYLE = `
   border-radius: var(--dsc-chip-radius);
   padding: 0 7px;
   background: transparent;
-  color: var(--dsc-text);
+  color: var(--dsc-effort-tier-text);
   font: 500 13px/20px var(--dsc-font-ui);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -35,7 +45,6 @@ const STYLE = `
 .dsc-effort-trigger:hover,
 .dsc-effort-trigger[aria-expanded="true"] {
   background: var(--dsc-hover);
-  color: var(--dsc-text);
 }
 
 .dsc-effort-trigger:disabled {
@@ -48,7 +57,7 @@ const STYLE = `
 }
 
 body[data-dsh-deepclaude] [data-dsc-model-host] .dsc-effort-trigger {
-  color: var(--dsc-text);
+  color: var(--dsc-effort-tier-text);
 }
 
 .dsc-effort-popover {
@@ -91,15 +100,11 @@ body[data-dsh-deepclaude] [data-dsc-model-host] .dsc-effort-trigger {
 .dsc-effort-value {
   min-width: 0;
   overflow: hidden;
-  color: var(--dsc-text);
+  color: var(--dsc-effort-tier-text);
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
   transition: color 160ms ease;
-}
-
-.dsc-effort[data-level="max"] .dsc-effort-value {
-  color: var(--dsc-accent);
 }
 
 .dsc-effort-help-wrap {

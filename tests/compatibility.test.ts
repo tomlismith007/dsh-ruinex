@@ -7,7 +7,7 @@ import type { HostServices } from '../src/client/contracts/host.ts'
 import { hostBuildFeature } from '../src/client/compat/host-build.ts'
 import { themeTokensFeature } from '../src/client/theme/mount.ts'
 import { rightSidebarStatusFeature } from '../src/client/features/right-sidebar-status/mount.ts'
-import { rightSidebarThemeFeature } from '../src/client/features/right-sidebar/mount.ts'
+import { rightPanelFeature } from '../src/client/features/right-panel/mount.ts'
 import { bottomWorkbenchFeature } from '../src/client/features/bottom-workbench/mount.ts'
 import { browserEntryFeature } from '../src/client/features/browser-entry/mount.ts'
 
@@ -37,7 +37,7 @@ const COMPATIBILITY_FEATURES: readonly ThemeFeature[] = [
   themeTokensFeature,
   hostBuildFeature,
   rightSidebarStatusFeature,
-  rightSidebarThemeFeature,
+  rightPanelFeature,
   bottomWorkbenchFeature,
   browserEntryFeature,
 ]

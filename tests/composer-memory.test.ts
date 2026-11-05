@@ -1,0 +1,282 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { JSDOM } from 'jsdom'
+import { mountComposerMemory } from '../src/client/features/composer-memory/runtime.ts'
+import { normalizeStash, prunePlan, stashIsEmpty, DRAFT_MAX_FILES, DRAFT_TTL_MS } from '../src/client/features/composer-memory/store.ts'
+import type { DraftFile, DraftMemory, DraftStash } from '../src/client/features/composer-memory/store.ts'
+
+const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+
+function draftFile(name: string, size = 4, lastModified = 1): DraftFile {
+  return {
+    name,
+    type: 'text/plain',
+    lastModified,
+    size,
+    blob: new Blob(['test']),
+  }
+}
+
+function stashOf(sessionId: string, text: string, files: readonly DraftFile[] = [], updatedAt = Date.now()): DraftStash {
+  return { sessionId, text, files, updatedAt }
+}
+
+function createStore(initial: { stash?: DraftStash; latest?: DraftStash } = {}) {
+  const data = new Map<string, DraftStash>()
+  if (initial.stash !== undefined) data.set(initial.stash.sessionId, initial.stash)
+  if (initial.latest !== undefined) data.set(initial.latest.sessionId, initial.latest)
+  const writes: DraftStash[] = []
+  const removed: string[] = []
+  const memory: DraftMemory = {
+    read: async (sessionId) => data.get(sessionId),
+    write: async (stash) => {
+      writes.push(stash)
+      data.set(stash.sessionId, stash)
+    },
+    remove: async (sessionId) => {
+      removed.push(sessionId)
+      data.delete(sessionId)
+    },
+    latest: async () => {
+      if (initial.latest !== undefined) return initial.latest
+      const values = [...data.values()].sort((left, right) => right.updatedAt - left.updatedAt)
+      return values[0]
+    },
+    clear: async () => {
+      data.clear()
+    },
+  }
+  return { memory, writes, removed, data }
+}
+
+function heroDocument(sessionId = 'session-test') {
+  const dom = new JSDOM(
+    `<!doctype html><html lang="en"><head></head><body>
+      <div data-phase="hero" id="phase-root">
+        <div data-conversation-session="${sessionId}" id="session-body">
+          <div data-composer-seat>
+            <div id="input-bar">
+              <div data-composer-card>
+                <div data-input-scroll>
+                  <div data-composer-input contenteditable="true" role="textbox"></div>
+                </div>
+                <div><input type="file" multiple hidden></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </body></html>`,
+    { url: 'http://localhost/' },
+  )
+  const document = dom.window.document
+  const root = document.querySelector<HTMLElement>('[data-phase="hero"]')
+  const editor = document.querySelector<HTMLElement>('[data-composer-input]')
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]')
+  const card = document.querySelector<HTMLElement>('[data-composer-card]')
+  assert.ok(root !== null && editor !== null && input !== null && card !== null)
+  return { dom, document, root, editor, input, card }
+}
+
+test('typed text is snapshotted under the hero session id', async () => {
+  const { dom, document, editor } = heroDocument()
+  const { memory, writes } = createStore()
+  const dispose = mountComposerMemory({ document, store: memory })
+  await wait(160)
+
+  editor.textContent = 'hello draft'
+  editor.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+  await wait(360)
+
+  assert.equal(writes.length, 1)
+  assert.equal(writes[0]?.sessionId, 'session-test')
+  assert.equal(writes[0]?.text, 'hello draft')
+  dispose()
+})
+
+test('pasted files are snapshotted synchronously', async () => {
+  const { dom, document, editor } = heroDocument()
+  const { memory, writes } = createStore()
+  const dispose = mountComposerMemory({ document, store: memory })
+  await wait(160)
+
+  const file = new dom.window.File(['abc'], 'notes.txt', { type: 'text/plain' })
+  const event = new dom.window.Event('paste', { bubbles: true, cancelable: true })
+  Object.defineProperty(event, 'clipboardData', { value: { files: [file] } })
+  editor.dispatchEvent(event)
+  await wait(360)
+
+  assert.equal(writes.length, 1)
+  assert.equal(writes[0]?.files.length, 1)
+  assert.equal(writes[0]?.files[0]?.name, 'notes.txt')
+  dispose()
+})
+
+test('an empty composer offers the remembered draft and restores its text', async () => {
+  const { document, editor } = heroDocument()
+  const { memory, removed } = createStore({ stash: stashOf('session-test', 'remembered text') })
+  const inserted: string[] = []
+  document.execCommand = ((_command: string, _ui: boolean, value: string) => {
+    inserted.push(value)
+    editor.textContent = value
+    return true
+  }) as Document['execCommand']
+  const dispose = mountComposerMemory({ document, store: memory })
+  await wait(180)
+
+  const chip = document.querySelector<HTMLElement>('[data-dsc-draft-memory]')
+  assert.ok(chip)
+  assert.equal(chip.getAttribute('data-state'), 'full')
+  assert.match(chip.textContent ?? '', /Restore draft/)
+  assert.match(chip.textContent ?? '', /text/)
+
+  const restore = chip.querySelector<HTMLButtonElement>('[data-dsc-draft-action="restore"]')
+  assert.ok(restore)
+  restore.click()
+  await wait(120)
+
+  assert.deepEqual(inserted, ['remembered text'])
+  assert.equal(editor.textContent, 'remembered text')
+  assert.deepEqual(removed, ['session-test'])
+  assert.equal(document.querySelector('[data-dsc-draft-memory]'), null)
+  dispose()
+})
+
+test('a text restore that cannot be replayed stays visible as a copy fallback', async () => {
+  const { document } = heroDocument()
+  const { memory, removed } = createStore({ stash: stashOf('session-test', 'fragile draft') })
+  const dispose = mountComposerMemory({ document, store: memory })
+  await wait(180)
+
+  const restore = document.querySelector<HTMLButtonElement>('[data-dsc-draft-action="restore"]')
+  assert.ok(restore)
+  restore.click()
+  await wait(1400)
+
+  const chip = document.querySelector<HTMLElement>('[data-dsc-draft-memory]')
+  assert.ok(chip)
+  const fallback = chip.querySelector<HTMLElement>('[data-dsc-draft-fallback]')
+  assert.ok(fallback)
+  assert.equal(fallback.querySelector('pre')?.textContent, 'fragile draft')
+  assert.deepEqual(removed, [])
+  dispose()
+})
+
+test('host-restored text with remembered attachments offers the attachments only', async () => {
+  const { document, editor, input } = heroDocument()
+  const file = draftFile('photo.png')
+  const { memory } = createStore({ stash: stashOf('session-test', 'host text', [file]) })
+  const dispose = mountComposerMemory({ document, store: memory })
+  await wait(180)
+  editor.textContent = 'host text'
+  await wait(120)
+
+  const chip = document.querySelector<HTMLElement>('[data-dsc-draft-memory]')
+  assert.ok(chip)
+  assert.equal(chip.getAttribute('data-state'), 'attachments')
+  assert.match(chip.textContent ?? '', /1 attachment/)
+
+  const restore = chip.querySelector<HTMLButtonElement>('[data-dsc-draft-action="restore"]')
+  assert.ok(restore)
+  restore.click()
+  await wait(160)
+
+  // The host restored the text itself; the chip must only add the attachments.
+  assert.equal(editor.textContent, 'host text')
+
+  // jsdom has no DataTransfer, so the file replay reports unavailability and
+  // keeps the snapshot for the next visit.
+  assert.equal(input.disabled, false)
+  assert.equal(document.querySelector('[data-dsc-draft-memory]')?.getAttribute('data-state'), 'unavailable')
+  assert.match(document.querySelector('[data-dsc-draft-memory]')?.textContent ?? '', /Attachments unavailable/)
+  dispose()
+})
+
+test('a different session offers its most recent snapshot', async () => {
+  const { document } = heroDocument()
+  const other = stashOf('session-other', 'older draft', [], Date.now() - 30_000)
+  const { memory } = createStore({ latest: other })
+  const dispose = mountComposerMemory({ document, store: memory })
+  await wait(180)
+
+  const chip = document.querySelector<HTMLElement>('[data-dsc-draft-memory]')
+  assert.ok(chip)
+  assert.equal(chip.getAttribute('data-state'), 'previous')
+  assert.match(chip.textContent ?? '', /Restore last draft/)
+  dispose()
+})
+
+test('discarding a previous snapshot hides it without deleting it', async () => {
+  const { document } = heroDocument()
+  const other = stashOf('session-other', 'older draft')
+  const { memory, removed, data } = createStore({ latest: other })
+  const dispose = mountComposerMemory({ document, store: memory })
+  await wait(180)
+
+  const discard = document.querySelector<HTMLButtonElement>('[data-dsc-draft-action="discard"]')
+  assert.ok(discard)
+  discard.click()
+  await wait(80)
+
+  assert.equal(document.querySelector('[data-dsc-draft-memory]'), null)
+  assert.deepEqual(removed, [])
+  assert.ok(data.has('session-other'))
+  dispose()
+})
+
+test('the snapshot is cleared once the same session becomes active', async () => {
+  const { document, root } = heroDocument()
+  const { memory, removed } = createStore({ stash: stashOf('session-test', 'sent draft') })
+  const dispose = mountComposerMemory({ document, store: memory })
+  await wait(180)
+
+  root.setAttribute('data-phase', 'active')
+  await wait(200)
+
+  assert.deepEqual(removed, ['session-test'])
+  assert.equal(document.querySelector('[data-dsc-draft-memory]'), null)
+  dispose()
+})
+
+test('disposing removes the chip and stops capturing', async () => {
+  const { dom, document, editor } = heroDocument()
+  const { memory, writes } = createStore({ stash: stashOf('session-test', 'kept draft') })
+  const dispose = mountComposerMemory({ document, store: memory })
+  await wait(180)
+  assert.ok(document.querySelector('[data-dsc-draft-memory]'))
+
+  dispose()
+  assert.equal(document.querySelector('[data-dsc-draft-memory]'), null)
+
+  editor.textContent = 'after teardown'
+  editor.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+  await wait(320)
+  assert.deepEqual(writes, [])
+})
+
+test('store helpers clamp and prune snapshots', () => {
+  const now = Date.now()
+  assert.equal(stashIsEmpty(stashOf('s', '   ')), true)
+  assert.equal(stashIsEmpty(stashOf('s', '', [draftFile('a')])), false)
+
+  const oversized = normalizeStash(stashOf('s', 'x'.repeat(80_000), [
+    draftFile('small', 10),
+    { ...draftFile('huge', 1), size: 40 * 1024 * 1024, lastModified: 2 },
+  ]), now)
+  assert.ok(oversized)
+  assert.equal(oversized.text.length, 64 * 1024)
+  assert.equal(oversized.files.length, 1)
+  assert.equal(oversized.files[0]?.name, 'small')
+
+  const manyFiles = Array.from({ length: DRAFT_MAX_FILES + 3 }, (_, index) => draftFile(`f${index}`, 2, index))
+  const capped = normalizeStash(stashOf('s', 'text', manyFiles), now)
+  assert.ok(capped)
+  assert.equal(capped.files.length, DRAFT_MAX_FILES)
+
+  const stale = stashOf('old', 'text', [], now - DRAFT_TTL_MS - 1)
+  const fresh = Array.from({ length: 10 }, (_, index) => stashOf(`s${index}`, 'text', [], now - index * 1000))
+  const plan = prunePlan([stale, ...fresh], now)
+  assert.ok(plan.includes('old'))
+  assert.equal(plan.length, 1 + (fresh.length - 8))
+  assert.equal(new Set(plan).size, plan.length)
+})

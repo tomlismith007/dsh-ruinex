@@ -1,0 +1,131 @@
+/* The tree's row tooltip, row menu and its short confirmation.
+
+   This repo's own extension: the reference draws none of the three, and the
+   host's tree gives a row one action (open it) and no way to read the path
+   behind it. All three hang off `document.body` rather than the pane, because
+   the tree scrolls and clips its own overflow — anything drawn inside it would
+   be cut off on the last visible row. Each is positioned `fixed` by script at
+   the row (or the pointer) and carries no layout of its own, so the rules here
+   are surface, ink and type only.
+
+   The tooltip must never take the pointer: it sits under the cursor that is
+   reading the row, and a `pointer-events` surface there would eat the row's own
+   hover and flicker on and off. */
+
+body[data-dsh-deepclaude] [data-dsc-files-hover] {
+  position: fixed;
+  z-index: calc(var(--dsh-dockkit-float-layer, 60) + 3);
+  max-width: min(420px, 60vw);
+  padding: 6px 10px;
+  border: 1px solid var(--dsc-rp-border);
+  border-radius: 8px;
+  background: var(--dsc-rp-card);
+  color: var(--dsc-rp-text);
+  box-shadow: var(--dsc-rp-view-menu-shadow);
+  font-family: var(--dsc-rp-font-ui);
+  font-size: 12px;
+  line-height: 18px;
+  pointer-events: none;
+}
+
+body[data-dsh-deepclaude] [data-dsc-files-hover-line="name"] {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+body[data-dsh-deepclaude] [data-dsc-files-hover-line="path"] {
+  color: var(--dsc-rp-text-muted);
+  overflow-wrap: anywhere;
+}
+
+body[data-dsh-deepclaude] [data-dsc-files-menu],
+body[data-dsh-deepclaude] [data-dsc-files-submenu] {
+  position: fixed;
+  z-index: calc(var(--dsh-dockkit-float-layer, 60) + 3);
+  width: 220px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--dsc-rp-border);
+  border-radius: 8px;
+  background: var(--dsc-rp-card);
+  color: var(--dsc-rp-text);
+  box-shadow: var(--dsc-rp-view-menu-shadow);
+  font-family: var(--dsc-rp-font-ui);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+body[data-dsh-deepclaude] [data-dsc-files-submenu] {
+  z-index: calc(var(--dsh-dockkit-float-layer, 60) + 4);
+  width: 180px;
+}
+
+body[data-dsh-deepclaude] [data-dsc-files-menu] > button,
+body[data-dsh-deepclaude] [data-dsc-files-submenu] > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 26px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: default;
+}
+
+body[data-dsh-deepclaude] [data-dsc-files-menu] > button:hover,
+body[data-dsh-deepclaude] [data-dsc-files-menu] > button:focus-visible,
+body[data-dsh-deepclaude] [data-dsc-files-submenu] > button:hover,
+body[data-dsh-deepclaude] [data-dsc-files-submenu] > button:focus-visible {
+  background: var(--dsc-rp-hover);
+  outline: none;
+}
+
+body[data-dsh-deepclaude] [data-dsc-files-menu-caret] {
+  color: var(--dsc-rp-text-muted);
+  font-size: 12px;
+  line-height: 1;
+}
+
+body[data-dsh-deepclaude] [data-dsc-files-menu-separator] {
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--dsc-rp-border);
+}
+
+body[data-dsh-deepclaude] [data-dsc-files-toast] {
+  position: fixed;
+  z-index: calc(var(--dsh-dockkit-float-layer, 60) + 5);
+  padding: 5px 10px;
+  border: 1px solid var(--dsc-rp-border);
+  border-radius: 6px;
+  background: var(--dsc-rp-card);
+  color: var(--dsc-rp-text);
+  box-shadow: var(--dsc-rp-view-menu-shadow);
+  font-family: var(--dsc-rp-font-ui);
+  font-size: 12px;
+  line-height: 18px;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body[data-dsh-deepclaude] [data-dsc-files-hover],
+  body[data-dsh-deepclaude] [data-dsc-files-menu],
+  body[data-dsh-deepclaude] [data-dsc-files-submenu],
+  body[data-dsh-deepclaude] [data-dsc-files-toast] {
+    animation: dsc-files-pop 120ms ease-out;
+  }
+
+  @keyframes dsc-files-pop {
+    from {
+      opacity: 0;
+      transform: translateY(-2px);
+    }
+  }
+}

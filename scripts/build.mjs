@@ -2,10 +2,12 @@
 import { build, context } from 'esbuild'
 import { readFile, rm } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import { copyMascotAssets } from './lib/mascot-assets.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 process.chdir(root)
 await rm('lib', { recursive: true, force: true })
+await copyMascotAssets(root)
 
 const watch = process.argv.includes('--watch')
 const pkg = JSON.parse(await readFile('package.json', 'utf8'))

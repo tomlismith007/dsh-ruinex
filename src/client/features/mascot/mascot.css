@@ -1,0 +1,28 @@
+/* The mascot stands on the composer card's top-right corner, outside its layout. */
+.dsc-mascot-seat {
+  position: fixed;
+  z-index: 30;
+  width: var(--dsc-mascot-width, 96px);
+  height: var(--dsc-mascot-height, 104px);
+  pointer-events: none;
+  contain: layout paint style;
+}
+
+.dsc-mascot,
+.dsc-mascot-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.dsc-mascot-image {
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+@media print {
+  .dsc-mascot-seat {
+    display: none;
+  }
+}

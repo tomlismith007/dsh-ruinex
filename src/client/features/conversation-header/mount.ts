@@ -46,6 +46,27 @@ body[data-dsh-deepclaude] [data-slot="conversation.session.header"] > div > :has
   margin-right: 0;
 }
 
+/* The host hides the utilities and the tabs on a blank session, so the corner
+   is the only cell in the title row. The host keeps it on the trailing edge
+   with .headerBlank .headerCorner { margin-left: auto }; the zero margin above
+   is for the active layout where the utilities carry the auto margin. Restore
+   the pin while nothing precedes the corner. */
+body[data-dsh-deepclaude] [data-slot="conversation.session.header"] > div > :first-child:has(> [data-slot="conversation.session.header.corner"]) {
+  margin-left: auto;
+}
+
+/* The host re-renders its own panel toggle inside the corner anchor, and the
+   anchor is display: contents, so its children are the corner's flex items.
+   Pin the visual order instead of the append order: the host control keeps the
+   trailing edge in both states. */
+body[data-dsh-deepclaude] [data-slot="conversation.session.header.corner"] > [data-dsc-header-host] {
+  order: -2;
+}
+
+body[data-dsh-deepclaude] [data-slot="conversation.session.header.corner"] > [data-dsc-browser-entry] {
+  order: -1;
+}
+
 body[data-dsh-deepclaude] [data-slot="conversation.session.header"] > div:has(> [role="tablist"]) {
   display: flex;
   order: 2;
@@ -99,17 +120,16 @@ body[data-dsh-deepclaude] [data-slot="conversation.session.header"] > div:has(> 
   background: transparent;
   color: var(--dsc-muted);
   font: inherit;
-  font-size: 0;
   cursor: pointer;
 }
 
-.dsc-header-utility-button::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--dsc-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsc-accent) 14%, transparent);
+/* The DeepSeek whale stands in for the wordmark: one mask-free inline SVG, so it
+   inherits the button's colour in both palettes. */
+.dsc-header-utility-button > svg {
+  display: block;
+  width: 20px;
+  height: 15px;
+  fill: currentColor;
 }
 
 .dsc-header-utility-button:hover,
@@ -168,7 +188,7 @@ export const conversationHeaderFeature: ThemeFeature = {
     const container = env.document.createElement('span')
     container.setAttribute('data-dsc-header-host', 'true')
     const root = createRoot(container)
-    root.render(createElement(HeaderUtility, { port }))
+    root.render(createElement(HeaderUtility, { port, document: env.document }))
 
     let unmount: (() => void) | null = null
     try {

@@ -18,9 +18,9 @@ interface KnownBuild {
   readonly support: HostSupport
 }
 
-/** Frame classes verified from the shipped host builds. macOS rc.5 still needs an app.asar check. */
+/** Frame classes verified from the shipped host builds. Windows 0.2.2-rc.1 keeps the rc.5 frame class and prefix table; macOS still needs an app.asar check. */
 const KNOWN_BUILDS: readonly KnownBuild[] = [
-  { id: 'dsh-0.2.1-rc.5-win32', frameClass: 'mP3x-q_frame', support: 'supported' },
+  { id: 'dsh-0.2.2-rc.1-win32', frameClass: 'mP3x-q_frame', support: 'supported' },
   { id: 'dsh-0.2.1-rc.3-darwin', frameClass: 'PIRFFq_frame', support: 'best-effort' },
 ]
 
@@ -29,6 +29,8 @@ const HOST_SUPPORT_ATTR = 'data-dsc-host-support'
 const DIAGNOSTIC_ATTR = 'data-dsc-host-diagnostic'
 
 function frameElement(document: Document): HTMLElement | null {
+  // A document double carries only the hooks a caller stubbed; ask before querying.
+  if (typeof document.querySelector !== 'function') return null
   const direct = document.querySelector<HTMLElement>('[data-slot="root"] > div')
   if (direct !== null) return direct
   for (const element of document.querySelectorAll<HTMLElement>('[class]')) {
@@ -44,8 +46,8 @@ function frameClassOf(element: HTMLElement | null): string | null {
 
 /** Read-only host build detection. Never applies hash-dependent styles itself. */
 export function detectHostBuild(document: Document): HostBuildInfo {
-  const platform = document.documentElement.dataset.platform
-    ?? document.body?.dataset.platform
+  const platform = document.documentElement?.dataset?.platform
+    ?? document.body?.dataset?.platform
     ?? 'unknown'
   const frameClass = frameClassOf(frameElement(document))
   if (frameClass === null) {

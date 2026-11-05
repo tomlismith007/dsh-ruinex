@@ -1,0 +1,927 @@
+/*
+ * Conversation page: transcript column and message surfaces.
+ *
+ * The transcript, its scroll behaviour, tool rendering and approval surfaces
+ * stay entirely DSH's; only width, type and surface colours change. Host
+ * classes are pinned in src/client/compat/host-dom.ts, which rewrites their
+ * build prefixes per host build (compat/host-prefixes.ts).
+ *
+ * The reference's header-chrome section is not ported: this repo keeps its own
+ * `conversation-header` feature, and those rules restyle host nodes whose
+ * adapters (`header-actions/`) are out of scope here.
+ */
+
+/* ChangedFiles is the host's completed-turn summary, separate from explicitly
+   delivered files and the tool calls that performed the edits. */
+body[data-dsh-deepclaude] [data-turn-tail] [data-changed-files] {
+  display: flex;
+  margin-top: 12px;
+  border: 1px solid var(--dsc-tx-border);
+  border-radius: 10px;
+  background: var(--dsc-tx-card);
+  color: var(--dsc-tx-text);
+  overflow: hidden;
+}
+
+/* Keep message clocks and actions quiet, including the latest reply that the
+   host otherwise always reveals. The final assistant step and its turn tail
+   are adjacent flow items, so hovering the reply reveals only its own strip.
+   Only the action strip itself keeps the actions revealed in the tail; the
+   signature and the surrounding blank space must not reveal them. Keep the
+   occupied space and keyboard access; touch devices retain actions. */
+@media (hover: hover) {
+  body[data-dsh-deepclaude] :is(.IzP3Va_userRow, [data-turn-tail]) [data-clock] {
+    opacity: 0;
+    pointer-events: auto;
+  }
+
+  body[data-dsh-deepclaude] .IzP3Va_userRow:is(:hover, :focus-within) [data-clock],
+  body[data-dsh-deepclaude] [data-turn-tail] [data-clock]:is(:hover, :focus-within),
+  body[data-dsh-deepclaude] [data-chat-flow-kind="assistant-step"]:has(.gKv1-q_body:hover) + [data-chat-flow-kind="turn-tail"] [data-clock] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+/* MessageIconActions exposes data-clock="end" on assistant action strips.
+   Keep the native actions and feedback slot, with Claude-sized icon seats. */
+body[data-dsh-deepclaude] [data-turn-tail] [data-clock="end"] {
+  height: 24px;
+  gap: 0;
+  margin-top: 4px;
+  margin-left: -4px;
+}
+
+/* Reply signature: not shipped here. The reference seats its author's mark at the
+   latest settled reply (and paints a star variant); this repo leaves the turn tail
+   bare, so the mark's rules and the starburst art stay out of the port. */
+
+body[data-dsh-deepclaude] [data-turn-tail] [data-clock="end"] button:has(> svg:only-child) {
+  box-sizing: border-box;
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  padding: 4px;
+}
+
+body[data-dsh-deepclaude] [data-turn-tail] [data-clock="end"] button:has(> svg:only-child) > svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* MessageIconActions' final span groups token usage and the completion time. */
+body[data-dsh-deepclaude] [data-turn-tail] [data-clock="end"] > span:last-child {
+  gap: 6px;
+  margin-left: 6px;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+body[data-dsh-deepclaude] [data-turn-tail] [data-clock="end"] button[aria-haspopup="dialog"] {
+  box-sizing: border-box;
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  justify-content: center;
+  gap: 0;
+  padding: 4px;
+  border-radius: 6px;
+}
+
+body[data-dsh-deepclaude] [data-turn-tail] [data-clock="end"] button[aria-haspopup="dialog"] > svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Preserve the localized usage label as the button's accessible name. */
+body[data-dsh-deepclaude] [data-turn-tail] [data-clock="end"] button[aria-haspopup="dialog"] > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* TurnUsagePanel portals to body. Its details hook identifies this dialog
+   without touching session statistics or the host's anchored positioning. */
+body[data-dsh-deepclaude] [role="dialog"]:has(> [data-turn-usage-details]) {
+  box-sizing: border-box;
+  width: min(340px, calc(100vw - 24px));
+  min-width: 0;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 14px 16px;
+  border: .5px solid var(--dsc-tx-view-menu-border);
+  border-radius: 12px;
+  background: var(--dsc-tx-card);
+  box-shadow: var(--dsc-tx-view-menu-shadow);
+  backdrop-filter: none;
+  color: var(--dsc-tx-text-secondary);
+  font: 400 12px/18px var(--dsc-tx-font-ui);
+}
+
+body[data-dsh-deepclaude] [role="dialog"]:has(> [data-turn-usage-details]) > div:first-child {
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  color: var(--dsc-tx-text);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+body[data-dsh-deepclaude] [role="dialog"]:has(> [data-turn-usage-details]) > div[aria-hidden="true"] {
+  margin-bottom: 12px;
+  border-top-color: var(--dsc-tx-border);
+}
+
+body[data-dsh-deepclaude] [data-turn-usage-details] {
+  grid-template-columns: minmax(76px, auto) minmax(0, 1fr);
+  gap: 8px 16px;
+  margin: 0;
+  color: var(--dsc-tx-text-secondary);
+}
+
+body[data-dsh-deepclaude] [data-turn-usage-details] > dd {
+  color: var(--dsc-tx-text);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+body[data-dsh-deepclaude] [data-turn-usage-details] > dd > span {
+  display: block;
+  color: var(--dsc-tx-text-muted);
+  font-size: 11px;
+  white-space: normal;
+}
+
+/*
+ * Transcript width handles: hidden here, because this interface removed what
+ * they control (17).
+ *
+ * `ui-conversation`'s `ConversationWidthControls` renders one handle per side as
+ * the Conversation body's last child (ConversationRoot.module.css,
+ * `ST7X_W_widthHandle`, stable hook `data-width-handle`; component
+ * `skeleton/ConversationWidthControls.tsx`). Each is a transparent full-height
+ * strip — `position: absolute; top: 0; bottom: 0`, `cursor: col-resize`,
+ * `width: min(10px, (100% - var(--dsh-chat-content-width)) / 2 - 48px)` — parked
+ * 24px outside the transcript column, whose only ink is the 2px rule its own
+ * `::after` reveals on hover or while dragging. Dragging one publishes
+ * `--dsh-chat-user-width` on the Conversation root.
+ *
+ * That property has exactly one consumer in the host, the body rule
+ * `--dsh-chat-content-width: var(--dsh-chat-user-width, clamp(680px, …))`, and
+ * this interface replaces it: `theme/composer.css` pins
+ * `--dsh-chat-content-width: var(--dsc-tx-composer-width)` (770px) on the same
+ * element with higher specificity. A drag therefore changes nothing — not the
+ * transcript column, the user stack, the jump-to-bottom slot or the wide-table
+ * bleed — while the handle keeps its pointer capture, its resize cursor and its
+ * hover rule. It is a false affordance whose state cannot be reached: hiding it
+ * takes away no behaviour, and with the plugin off the host's own rule returns
+ * and the handles drag again.
+ *
+ * `display: none`, not `visibility` or a transparent paint, and scoped to the
+ * Conversation root so `ui-layout`'s real column handles (`_6Qf49G_handle`, 8px,
+ * on the sidebar and rightbar tracks) are never touched. The handle is an
+ * absolutely positioned, empty box outside the body's flex flow, so removing it
+ * cannot move a sibling: transcript width, the scroll viewport's stable
+ * scrollbar gutter and the page's scroll range keep the values they had.
+ */
+body[data-dsh-deepclaude] .ST7X_W_root [data-width-handle] {
+  display: none;
+}
+
+/* Header chrome: not ported — see the note at the top of this file. */
+
+/* Leave room between the final message/signature and the Composer stack. */
+body[data-dsh-deepclaude] .icaHSq_scroll {
+  padding-top: 16px;
+  padding-bottom: 48px;
+}
+
+/* Center and size the host's jump-to-bottom control.
+ * Source: ui-chat/ChatView.module.css, HOST.chatViewToBottomSlot/toBottom.
+ * Negative margin follows the button size to retain its gap above Composer.
+ */
+body[data-dsh-deepclaude] .icaHSq_toBottomSlot {
+  justify-content: center;
+  padding-right: 0;
+}
+
+body[data-dsh-deepclaude] .icaHSq_toBottom {
+  width: var(--dsc-tx-to-bottom-size);
+  height: var(--dsc-tx-to-bottom-size);
+  margin-top: calc(-1 * var(--dsc-tx-to-bottom-size));
+}
+
+/* Paint edge gradients on the page body above the transcript and below
+ * sticky Composer. conversation-fade.ts publishes scroll flags and the bottom
+ * inset; the lower overlay covers Composer's full footprint. Since Composer
+ * is inside the scroller, the gradient belongs on this separate layer.
+ */
+body[data-dsh-deepclaude] .ST7X_W_body::before,
+body[data-dsh-deepclaude] .ST7X_W_body::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: var(--dsc-tx-edge-fade);
+  background: var(--dsc-tx-canvas);
+  pointer-events: none;
+  /* Above the transcript, below the Composer seat (7) and the jump-to-bottom
+     control (8) so neither is veiled. */
+  z-index: 1;
+  opacity: 0;
+}
+
+body[data-dsh-deepclaude] .ST7X_W_body::before {
+  top: 0;
+  background: linear-gradient(to bottom, var(--dsc-tx-canvas), transparent);
+}
+
+body[data-dsh-deepclaude] .ST7X_W_body::after {
+  bottom: 0;
+  height: calc(var(--dsc-tx-fade-bottom-inset, 0px) + var(--dsc-tx-edge-fade));
+  background: linear-gradient(
+    to top,
+    var(--dsc-tx-canvas) 0,
+    var(--dsc-tx-canvas) calc(100% - var(--dsc-tx-edge-fade)),
+    transparent 100%
+  );
+}
+
+body[data-dsh-deepclaude] .ST7X_W_body:has([data-conversation-scroll][data-dsc-fade-top])::before {
+  opacity: 1;
+}
+
+body[data-dsh-deepclaude] .ST7X_W_body:has([data-conversation-scroll][data-dsc-fade-bottom])::after {
+  opacity: 1;
+}
+
+body[data-dsh-deepclaude] .gKv1-q_root {
+  font-size: var(--dsh-content-font-size, 14px);
+  line-height: 24px;
+  color: var(--dsc-tx-text);
+}
+
+/* Official MarkdownText in assistant replies only. Compact reasoning/tool
+   Markdown, user references and the Composer retain their own presentation.
+   Sources and static-library class names are pinned in compat/host-dom.ts. */
+body[data-dsh-deepclaude] .gKv1-q_root ._markdown_1ypvv_5:not([data-markdown-variant="compact"]) {
+  font-family: var(--dsc-tx-font-ui);
+  font-size: inherit;
+  /* The host runs the assistant body at 14px/24px; the reference runs the same
+     14px on a 20px line, which is what its paragraphs and its paragraph gaps
+     are measured against. Reasoning and tool Markdown (`[data-markdown-variant
+     ="compact"]`) keep the host's own leading. */
+  line-height: var(--dsc-tx-transcript-line-height);
+  color: var(--dsc-tx-text);
+}
+
+body[data-dsh-deepclaude] .gKv1-q_root ._markdown_1ypvv_5:not([data-markdown-variant="compact"]) :is(a, ._fileMention_1ypvv_85) {
+  max-width: 100%;
+  color: var(--dsc-tx-link);
+  font-weight: 500;
+  text-decoration-line: underline;
+  text-decoration-style: solid;
+  text-decoration-color: var(--dsc-tx-link-underline);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+body[data-dsh-deepclaude] .gKv1-q_root ._markdown_1ypvv_5:not([data-markdown-variant="compact"]) :is(a, ._fileMention_1ypvv_85):is(:hover, :focus) {
+  text-decoration-color: var(--dsc-tx-link);
+}
+
+/*
+ * Render URL and file links as text alone. The host uses `.linkIcon` for
+ * category glyphs inside anchors and file mentions; hiding it also removes
+ * its margin while preserving the link text, underline and click behavior.
+ */
+body[data-dsh-deepclaude] .gKv1-q_root ._markdown_1ypvv_5:not([data-markdown-variant="compact"]) :is(a, ._fileMention_1ypvv_85) ._linkIcon_1ypvv_94 {
+  display: none;
+}
+
+/* Limit chips to the text column so long identifiers can wrap inside them.
+   The host uses !important for its code-size ratio, so this override must too.
+   The fenced block is not a chip: it takes its own rule below. */
+body[data-dsh-deepclaude] .gKv1-q_root ._markdown_1ypvv_5:not([data-markdown-variant="compact"]) :not(pre) > code {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: baseline;
+  font-family: var(--dsc-tx-font-code);
+  font-size: 0.95em !important;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--dsc-tx-inline-code-text);
+  background: var(--dsc-tx-inline-code-fill);
+  border: 1px solid var(--dsc-tx-inline-code-border);
+  border-radius: 5px;
+  padding: 0 4px;
+  overflow-wrap: anywhere;
+}
+
+body[data-dsh-deepclaude] .gKv1-q_root ._markdown_1ypvv_5:not([data-markdown-variant="compact"]) strong {
+  font-weight: var(--dsc-tx-font-weight-strong);
+}
+
+/*
+ * Headings. The host draws the transcript's h1/h2/h3 at 21/19/18px inside a
+ * 32px top and 16px bottom margin, a full step larger and a good deal looser
+ * than the reference: its crop measures a 19px h1 and a 16px h2 (the tokens in
+ * `theme/tokens.css` carry that measurement), and the ink between two stacked
+ * headings is 20 device px against this plugin's 68. The margin below is what
+ * puts that gap back — the collapsed 8px plus each heading's own half-leading
+ * lands within a couple of device px of the reference at @2x. h4-h6 keep the
+ * host's size (body size, weight 600) and take the same rhythm.
+ */
+body[data-dsh-deepclaude] .gKv1-q_root ._markdown_1ypvv_5:not([data-markdown-variant="compact"]) :is(h1, h2, h3) {
+  margin: 8px 0 6px;
+}
+
+body[data-dsh-deepclaude] .gKv1-q_root ._markdown_1ypvv_5:not([data-markdown-variant="compact"]) h1 {
+  font-size: var(--dsc-tx-font-size-h1);
+  line-height: 26px;
+}
+
+body[data-dsh-deepclaude] .gKv1-q_root ._markdown_1ypvv_5:not([data-markdown-variant="compact"]) h2 {
+  font-size: var(--dsc-tx-font-size-h2);
+  line-height: 22px;
+}
+
+body[data-dsh-deepclaude] .gKv1-q_root ._markdown_1ypvv_5:not([data-markdown-variant="compact"]) h3 {
+  font-size: var(--dsc-tx-font-size-h3);
+  line-height: 20px;
+}
+
+body[data-dsh-deepclaude] .gKv1-q_root ._markdown_1ypvv_5:not([data-markdown-variant="compact"]) :is(h4, h5, h6) {
+  margin: 10px 0 6px;
+}
+
+/*
+ * Block rhythm. The host spaces the transcript's blocks at 16px. The reference
+ * runs tighter around prose and quotes — its crop puts a paragraph-to-quote and
+ * a quote-to-list run at 18 device px of ink, which is ~7-10px of collapsed
+ * margin once each block's half-leading is taken off — while its lists and its
+ * table and code cards keep the host's step. Only the two that differ move;
+ * list items keep the host's own 8px rhythm.
+ *
+ * The list guard is written on the paragraph — `p:not(li p)` — and not as a
+ * `:not(li) > p` child of the root: a paragraph in this DOM is the root's own
+ * child, and a descendant combinator there asks for a parent *below* the root,
+ * so it matched nothing but the paragraphs nested one level deeper (a quote's)
+ * and every top-level paragraph kept the host's 16px.
+ */
+body[data-dsh-deepclaude] .gKv1-q_root ._markdown_1ypvv_5:not([data-markdown-variant="compact"]) p:not(li p) {
+  margin: 10px 0;
+}
+
+/*
+ * Blockquote. The host draws a 2px rule in `--dsw-alias-label-caption` — its
+ * own mid grey — and leaves the text at full body ink, so a quote reads as an
+ * indented paragraph rather than as a quote. The reference draws a 4px rule in
+ * the same value as this plugin's outline token, with its text one step down in
+ * ink (this plugin's secondary step, against a body that stays near-black). The
+ * rule-to-text distance matches in both (27 and 29 device px), so only the
+ * rule's weight, its colour and the text's ink move.
+ */
+body[data-dsh-deepclaude] .gKv1-q_root ._markdown_1ypvv_5:not([data-markdown-variant="compact"]) blockquote {
+  margin: 10px 0;
+  border-left: 4px solid var(--dsc-tx-border);
+  padding-left: 15px;
+  color: var(--dsc-tx-text-secondary);
+}
+
+body[data-dsh-deepclaude] .gKv1-q_root ._markdown_1ypvv_5:not([data-markdown-variant="compact"]) hr {
+  /* The host spaces the rule at 32px on each side; the reference's crop puts
+     its card-rule-copy run at 71 device px of ink, which is ~20px a side. */
+  margin: 20px 0;
+}
+
+/*
+ * List rhythm. The host sizes its marker's own line at the 24px it used to draw
+ * the body at, so the marker box stands a step taller than the transcript's
+ * leading and stretches every list row to 22px — the item pitch lands at 28
+ * where the reference's own rows measure 26 (its 40 device px at 1.53). The
+ * marker rides the item's line instead, which is what a browser that sets no
+ * marker line at all would do.
+ */
+body[data-dsh-deepclaude] .gKv1-q_root ._markdown_1ypvv_5:not([data-markdown-variant="compact"]) li::marker {
+  line-height: inherit;
+}
+
+/*
+ * Task lists. The host leaves the list marker in place, so a `- [x]` row draws
+ * "• ☑ label" where the reference draws the checkbox alone, and its 6px
+ * inter-item margin — which the reference's own rows do not carry — widens the
+ * pitch to 46 device px against the reference's 35. The marker goes and the
+ * margin goes with it; the checkbox itself already matches (the reference's
+ * fill measures the same 20 device px in the host's grey accent).
+ *
+ * The checkbox sits directly in the item in a tight list and inside the item's
+ * paragraph in a loose one, so both shapes are named.
+ */
+body[data-dsh-deepclaude] .gKv1-q_root ._markdown_1ypvv_5:not([data-markdown-variant="compact"]) :is(li:has(> input[type="checkbox"]), li:has(> p:first-child > input[type="checkbox"])) {
+  list-style: none;
+  margin-top: 0;
+}
+
+body[data-dsh-deepclaude] .gKv1-q_root ._markdown_1ypvv_5:not([data-markdown-variant="compact"]) input[type="checkbox"] {
+  /* The host's 8px trailing margin leaves 20 device px before the label where
+     the reference leaves 10. */
+  margin-right: 6px;
+}
+
+/*
+ * Fenced code blocks take the reference's outlined card: a white fill inside a
+ * single hairline, replacing the host's cool wash. The host paints three nested
+ * surfaces with that wash — the wrapper, the language banner and `pre` itself —
+ * and the banner's outer wrapper falls back to the page token, so every one of
+ * them is repainted here; leaving any single layer would show a grey band.
+ *
+ * `data-code-wrap` is a stable host anchor (the class list also carries
+ * `md-code-block`); the inner layers are reached through it so no hashed class
+ * name is repeated here.
+ *
+ * The card is also a *row*, because the reference's is. Its one-line fence
+ * draws as a single 33px-tall card (50 device px at @2x) that hugs its content —
+ * code first, the copy control (and the wrap toggle, and the run control on a
+ * shell fence) trailing it — and floors at 320px, which is why its own short
+ * `npm run check` card carries a wide gap between the code and its controls.
+ * The host instead fills the column and stacks a 36px language banner over a
+ * `pre` padded `6px 22px 20px`, which is 135 device px for that same one line.
+ *
+ * So the block becomes a flex row with the banner reversed behind the code: the
+ * banner's controls ride the first code line, the `pre` takes the row's spare
+ * width (pushing those controls to the trailing edge exactly as the reference's
+ * floored card does) and the column stays the ceiling. `min(320px, 100%)` keeps
+ * a narrow transcript from being pushed out by the floor.
+ */
+body[data-dsh-deepclaude] .gKv1-q_root ._markdown_1ypvv_5:not([data-markdown-variant="compact"]) [data-code-wrap] {
+  box-sizing: border-box;
+  border: 1px solid var(--dsc-tx-border);
+  border-radius: var(--dsc-tx-code-radius);
+  background: var(--dsc-tx-card);
+  display: flex;
+  /* The banner is the DOM's first child; the code reads first. */
+  flex-direction: row-reverse;
+  align-items: flex-start;
+  width: fit-content;
+  min-width: min(320px, 100%);
+  max-width: 100%;
+}
+
+body[data-dsh-deepclaude] .gKv1-q_root ._markdown_1ypvv_5:not([data-markdown-variant="compact"]) [data-code-wrap] > *,
+body[data-dsh-deepclaude] .gKv1-q_root ._markdown_1ypvv_5:not([data-markdown-variant="compact"]) [data-code-wrap] [data-code-block-banner],
+body[data-dsh-deepclaude] .gKv1-q_root ._markdown_1ypvv_5:not([data-markdown-variant="compact"]) [data-code-wrap] pre {
+  /* The card owns the surface now; the layers inside it only carry text. */
+  background: transparent;
+  border-radius: 0;
+}
+
+/*
+ * The banner stops being a row above the code. Its wrapper is the sticky
+ * scroller that used to pin the language row to the top of a tall card; in a
+ * row it is the card's trailing control strip, seated on the first code line
+ * (31px = the `pre`'s 6px padding over the host's 19px code line), which is the
+ * whole card when the fence is one line. The host's own compact variant
+ * neutralises the same wrapper the same way.
+ */
+body[data-dsh-deepclaude] .gKv1-q_root ._markdown_1ypvv_5:not([data-markdown-variant="compact"]) [data-code-wrap] > :has(> [data-code-block-banner]) {
+  position: static;
+  z-index: auto;
+  display: flex;
+  align-items: center;
+  height: 31px;
+}
+
+body[data-dsh-deepclaude] .gKv1-q_root ._markdown_1ypvv_5:not([data-markdown-variant="compact"]) [data-code-wrap] [data-code-block-banner] {
+  width: 100%;
+  /* 11px, not 12: the card's own 1px outline sits outside this padding and the
+     reference measures its 18 device px from the card's outer edge. */
+  padding: 0 11px 0 0;
+  font: inherit;
+}
+
+/*
+ * The language label is not painted: the reference's card shows the code and its
+ * controls alone, and its short card is 320px wide for 90px of code precisely
+ * because nothing else sits in that row. The label is the banner's leading
+ * group in both of the host's toolbar shapes, so it is named structurally
+ * rather than by its hashed class; the copy and wrap controls, their labels and
+ * the run control on a shell fence all stay.
+ */
+body[data-dsh-deepclaude] .gKv1-q_root ._markdown_1ypvv_5:not([data-markdown-variant="compact"]) [data-code-wrap] [data-code-block-banner] > :first-child {
+  display: none;
+}
+
+/*
+ * The code keeps the host's 19px line and takes the reference's size (one step
+ * under the body, where the host draws it at 11px) and its padding: the
+ * reference holds the line with ~6px above and below and 16px of leading inset
+ * (26 device px at @2x), against the host's `6px 22px 20px`. `min-width: 0`
+ * lets the code shrink below its own content when the wrap toggle is off.
+ */
+body[data-dsh-deepclaude] .gKv1-q_root ._markdown_1ypvv_5:not([data-markdown-variant="compact"]) [data-code-wrap] pre {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 6px 16px;
+  font-size: var(--dsc-tx-font-size-muted);
+}
+
+/*
+ * Tables: one rounded card, as in the reference. The host collapses borders,
+ * takes every cell's leading padding away (`padding: 10px 16px 10px 0`) and
+ * leaves the row rule to each cell, so a card that can carry a radius needs
+ * separate borders, one outline of its own and its own cell padding. The head
+ * keeps a filled surface and a rule one step darker than the outline; body rows
+ * are separated by hairlines, and the card's own edge closes the last one.
+ * Column alignment markers stay the host's business.
+ */
+body[data-dsh-deepclaude] .gKv1-q_root ._markdown_1ypvv_5:not([data-markdown-variant="compact"]) table {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  border: 1px solid var(--dsc-tx-border);
+  border-radius: var(--dsc-tx-table-radius);
+  border-collapse: separate;
+  border-spacing: 0;
+  /* The head fill and the row rules are painted by the cells, so the card has
+     to clip them to its own radius. */
+  overflow: hidden;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+body[data-dsh-deepclaude] .gKv1-q_root ._markdown_1ypvv_5:not([data-markdown-variant="compact"]) :is(th, td) {
+  /* The host sizes table text one step below the transcript; the reference
+     keeps a table at body size. Its row is 33px — the transcript's 20px line
+     with 6px above and below, which is the 51 device px both shots measure —
+     so the cells keep the body leading and pay the difference in padding. */
+  font-size: inherit;
+  line-height: inherit;
+  padding: 6px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--dsc-tx-border);
+  vertical-align: middle;
+}
+
+body[data-dsh-deepclaude] .gKv1-q_root ._markdown_1ypvv_5:not([data-markdown-variant="compact"]) thead th {
+  background: var(--dsc-tx-raised);
+  border-bottom-color: var(--dsc-tx-table-head-line);
+  color: var(--dsc-tx-text);
+  font-weight: var(--dsc-tx-font-weight-strong);
+}
+
+body[data-dsh-deepclaude] .gKv1-q_root ._markdown_1ypvv_5:not([data-markdown-variant="compact"]) tbody tr:last-child :is(th, td) {
+  border-bottom: 0;
+}
+
+/*
+ * Wide tables stay inside the content column.
+ *
+ * The host marks every table of four columns or more `md-table-wide`
+ * (AssistantMarkdown.module.css) and bleeds that wrapper out to the scroller's
+ * full width through `--dsh-table-spare`／`--dsh-table-lead`, pinning the table's
+ * leading edge back to the column with a negative margin and a matching leading
+ * pad. In the host's own geometry the Composer card is 32px wider than the
+ * column, so the borrowed width lands inside its edges; here the card and the
+ * column are the same width, and a bleeded table left the card and the Composer
+ * on different right edges (measured +86px at the reference window, growing with
+ * the view area). Dropping the bleed keeps the table on the column; a table
+ * whose rows cannot wrap far enough still scrolls horizontally. Keep overflow
+ * and bottom padding identical at rest, on hover and on keyboard focus: the
+ * host swaps a 5px pad for a scrollbar on hover, but our scrollbar is 6px,
+ * shifting everything below the table when that swap happens.
+ */
+body[data-dsh-deepclaude] .gKv1-q_root .gKv1-q_body .md-table-wide {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  margin-left: 0;
+  padding-left: 0;
+  overflow-x: auto;
+  padding-bottom: 0;
+}
+
+body[data-dsh-deepclaude] .icaHSq_column {
+  --dsh-chat-flow-gap: 10px;
+}
+
+/* User message: soft raised bubble, as in the reference. */
+body[data-dsh-deepclaude] .IzP3Va_bubble {
+  padding: 7px 14px;
+  border-radius: var(--dsc-tx-composer-radius);
+  background: var(--dsc-tx-raised);
+  color: var(--dsc-tx-text);
+  font-size: var(--dsh-content-font-size, 14px);
+  line-height: 22px;
+}
+
+body[data-dsh-deepclaude] .IzP3Va_userStack {
+  max-width: min(calc(var(--dsh-chat-content-width) * 0.72), 82%);
+  gap: 6px;
+}
+
+/* Tool and reasoning rows: quiet single lines. */
+body[data-dsh-deepclaude] .Q2dzhW_root,
+body[data-dsh-deepclaude] .HiSsxa_root,
+body[data-dsh-deepclaude] .-gRAhq_root {
+  color: var(--dsc-tx-text-secondary);
+  font-size: var(--dsc-tx-font-size-body);
+}
+
+/* Native clock keeps ticking behind the optional Claude presentation. */
+body[data-dsh-deepclaude] [data-dsc-running-style="claude"] > :not(.dsc-running-content) {
+  display: none !important;
+}
+
+body[data-dsh-deepclaude] .dsc-running-content {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  color: var(--dsc-tx-text-secondary);
+  font: 400 12px/24px var(--dsc-tx-font-ui);
+  font-variant-numeric: tabular-nums;
+  white-space: pre-wrap;
+}
+
+body[data-dsh-deepclaude] .dsc-running-star {
+  display: inline-flex;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-inline-end: 14px;
+  align-items: center;
+  justify-content: center;
+}
+
+body[data-dsh-deepclaude] .dsc-running-star::before {
+  content: '';
+  width: 16px;
+  height: 16px;
+  animation: dsc-star-breathe 1.2s cubic-bezier(.45, 0, .55, 1) infinite;
+}
+
+/* A quick 360ms contraction, followed by a gentler spread; no spin. */
+@keyframes dsc-star-breathe {
+  0%, 100% { transform: scale(1, 1); }
+  30% { transform: scale(.54, .62); }
+  72% { transform: scale(.9, .85); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-dsh-deepclaude] .dsc-running-star::before { animation: none; }
+}
+
+/* Completed-turn file summary. The host owns file previews, review navigation,
+   localized counts and its list fold; the footer forwards the native header. */
+body[data-dsh-deepclaude] [data-turn-tail] [data-changed-files] button[class*="_header"] {
+  height: auto;
+  min-height: 32px;
+  padding: 6px 12px;
+  background: transparent;
+  gap: 8px;
+}
+
+body[data-dsh-deepclaude] [data-turn-tail] [data-changed-files] [class*="_title"] {
+  font: 400 13px/20px var(--dsc-tx-font-ui);
+}
+
+body[data-dsh-deepclaude] [data-turn-tail] [data-changed-files]:not([data-single="true"]) button[class*="_header"] :is([class*="_tile"], [class*="_stat"]) {
+  display: none;
+}
+
+body[data-dsh-deepclaude] [data-turn-tail] [data-changed-files] > ul {
+  padding: 4px 0 0;
+  border-top: 1px solid var(--dsc-tx-border);
+}
+
+body[data-dsh-deepclaude] [data-turn-tail] [data-changed-files] ul button[class*="_row"] {
+  width: calc(100% - 6px);
+  margin-inline: 3px;
+  min-height: 28px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  gap: 8px;
+  color: var(--dsc-tx-text);
+  font: 14px/20px var(--dsc-tx-font-ui);
+}
+
+body[data-dsh-deepclaude] [data-turn-tail] [data-changed-files] ul [class*="_path"] {
+  flex: 1;
+  font: inherit;
+}
+
+body[data-dsh-deepclaude] [data-turn-tail] [data-changed-files] :is([data-dsc-changes-icon], [class*="_tile"]) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+body[data-dsh-deepclaude] [data-turn-tail] [data-changed-files] :is([data-dsc-changes-icon], [class*="_tile"]) svg {
+  width: 16px;
+  height: 16px;
+}
+
+body[data-dsh-deepclaude] [data-turn-tail] [data-changed-files] :is([class*="_counts"], [class*="_statCounts"]) {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+  font: 12px/20px var(--dsc-tx-font-code);
+}
+
+/* Native list expansion uses the same compact row as files and review,
+   instead of the host's full-width grey footer strip. */
+body[data-dsh-deepclaude] [data-turn-tail] [data-changed-files] > button[class*="_toggle"] {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  box-sizing: border-box;
+  width: calc(100% - 6px);
+  height: auto;
+  min-height: 28px;
+  margin: 0 3px 3px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsc-tx-text);
+  font: 14px/20px var(--dsc-tx-font-ui);
+  text-align: start;
+  cursor: pointer;
+}
+
+body[data-dsh-deepclaude] [data-turn-tail] [data-changed-files] > button[class*="_toggle"] svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+
+body[data-dsh-deepclaude] [data-turn-tail] [data-changed-files] > button[class*="_toggle"]:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--dsc-tx-hover);
+}
+
+body[data-dsh-deepclaude] [data-turn-tail] [data-changed-files] > button[class*="_toggle"]:focus-visible {
+  outline: 2px solid var(--dsc-tx-text-muted);
+  outline-offset: -3px;
+}
+
+body[data-dsh-deepclaude] [data-turn-tail] [data-changed-files] [data-dsc-changes-review] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  position: relative;
+  box-sizing: border-box;
+  width: calc(100% - 6px);
+  min-height: 28px;
+  margin: 0 3px 3px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsc-tx-text);
+  font: 14px/20px var(--dsc-tx-font-ui);
+  text-align: start;
+  cursor: pointer;
+}
+
+body[data-dsh-deepclaude] [data-turn-tail] [data-changed-files] [data-dsc-changes-review]:hover:not(:disabled) {
+  background: var(--dsc-tx-hover);
+}
+
+body[data-dsh-deepclaude] [data-turn-tail] [data-changed-files] [data-dsc-changes-review]:focus-visible {
+  outline: 2px solid var(--dsc-tx-text-muted);
+  outline-offset: -3px;
+}
+
+body[data-dsh-deepclaude] [data-turn-tail] [data-changed-files] [data-dsc-changes-review]:disabled {
+  cursor: progress;
+}
+
+body[data-dsh-deepclaude] [data-turn-tail] [data-changed-files][data-single="true"] [class*="_titles"] {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+body[data-dsh-deepclaude] [data-turn-tail] [data-changed-files][data-single="true"] [class*="_stat"] {
+  margin-inline-start: auto;
+}
+
+body[data-dsh-deepclaude] [data-turn-tail] [data-changed-files] [class*="_previewHint"] {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  body[data-dsh-deepclaude] [data-turn-tail] [data-changed-files] :is(ul button[class*="_row"], [data-dsc-changes-review]) {
+    min-height: 44px;
+  }
+}
+
+/* Single-file summaries share the same heading / file row / footer layout.
+   The original header remains the file row, preserving its hover preview. */
+body[data-dsh-deepclaude] [data-turn-tail] [data-changed-files] [data-dsc-changes-heading] {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--dsc-tx-border);
+  color: var(--dsc-tx-text);
+  font: 400 13px/20px var(--dsc-tx-font-ui);
+}
+
+body[data-dsh-deepclaude] [data-turn-tail] [data-changed-files][data-dsc-changes-single] button[class*="_header"] {
+  width: calc(100% - 6px);
+  min-height: 28px;
+  margin: 4px 3px 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+body[data-dsh-deepclaude] [data-turn-tail] [data-changed-files][data-dsc-changes-single] button[class*="_header"] > [class*="_titles"] {
+  display: none;
+}
+
+body[data-dsh-deepclaude] [data-turn-tail] [data-changed-files] [data-dsc-changes-single-name] {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 14px/20px var(--dsc-tx-font-ui);
+}
+
+/* The reference footer has an inset hover seat and a short, arrowless hint.
+   Its accessible description is supplied alongside the visual text. */
+body[data-dsh-deepclaude] [data-turn-tail] [data-changed-files] [data-dsc-changes-review]::after {
+  content: attr(data-dsc-changes-tooltip);
+  position: absolute;
+  z-index: 2;
+  inset-inline-start: 50%;
+  bottom: calc(100% + 4px);
+  transform: translateX(-50%);
+  max-width: calc(100% - 16px);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--dsc-tx-text-strong);
+  color: var(--dsc-tx-text-inverse);
+  box-shadow: var(--dsc-tx-dialog-shadow);
+  font: 13px/20px var(--dsc-tx-font-ui);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 100ms ease, visibility 100ms ease;
+}
+
+body[data-dsh-deepclaude] [data-turn-tail] [data-changed-files] [data-dsc-changes-review]:is(:hover, :focus-visible):not(:disabled)::after {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 300ms;
+}
+
+/* File rows use the same inset rounded hover seat as the review footer. Native
+   row buttons and their hover-preview wrappers retain the original handlers. */
+body[data-dsh-deepclaude] [data-turn-tail] [data-changed-files] ul button[class*="_row"]:is(:hover, :focus-visible):not(:disabled),
+body[data-dsh-deepclaude] [data-turn-tail] [data-changed-files][data-dsc-changes-single] button[class*="_header"]:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--dsc-tx-hover);
+}
+
+@media (pointer: coarse) {
+  body[data-dsh-deepclaude] [data-turn-tail] [data-changed-files][data-dsc-changes-single] button[class*="_header"] {
+    min-height: 44px;
+  }
+}
+
+/* ChangedFiles hover comparisons are portaled under body, outside the summary.
+   Hide both their content and outer surface so no empty floating card remains. */
+body[data-dsh-deepclaude] [data-changes-hover-preview],
+body[data-dsh-deepclaude] body > div:has(> [data-changes-hover-preview]) {
+  display: none;
+}
+
+body[data-dsh-deepclaude] [data-changed-files] [data-dsc-changes-title-source] {
+  display: none;
+}
+
+body[data-dsh-deepclaude] [data-changed-files] [data-dsc-changes-title] {
+  font: 400 13px/20px var(--dsc-tx-font-ui);
+}
+
+/* Dark reference user bubbles share the input surface's neutral fill. */
+body[data-dsh-deepclaude] body[data-ds-dark-theme] .IzP3Va_bubble {
+  background: var(--dsc-tx-card);
+}

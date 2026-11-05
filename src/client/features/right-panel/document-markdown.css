@@ -1,0 +1,345 @@
+/**
+ * The document pane's rendered Markdown.
+ *
+ * This repo's own extension: the reference styles the right panel's chrome and
+ * leaves the rendered document at the host's defaults, so a readme in the pane
+ * reads nothing like the same Markdown in the transcript. These rules are the
+ * transcript's reply typography, re-scoped to `[data-document-markdown]`, so one
+ * document reads the same wherever it is open. Derived from
+ * src/client/features/conversation/conversation.css — keep the two in step.
+ */
+body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] {
+  font-size: var(--dsc-tx-font-size-body);
+  line-height: var(--dsc-tx-transcript-line-height);
+  color: var(--dsc-tx-text);
+}
+
+/* The host's MarkdownText inside the pane. The compact variant the transcript
+   can show never appears here, so this scope does not filter on it. */
+body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] {
+  font-family: var(--dsc-tx-font-ui);
+  font-size: inherit;
+  /* The host runs the transcript body at 14px/24px with 16px paragraph gaps;
+     the reference keeps 14px on a 20px line and pulls the gaps in, which is the
+     rhythm a document read next to its own code should keep. */
+  line-height: var(--dsc-tx-transcript-line-height);
+  color: var(--dsc-tx-text);
+}
+
+body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] :is(a, ._fileMention_1ypvv_85) {
+  max-width: 100%;
+  color: var(--dsc-tx-link);
+  font-weight: 500;
+  text-decoration-line: underline;
+  text-decoration-style: solid;
+  text-decoration-color: var(--dsc-tx-link-underline);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] :is(a, ._fileMention_1ypvv_85):is(:hover, :focus) {
+  text-decoration-color: var(--dsc-tx-link);
+}
+
+/*
+ * Render URL and file links as text alone. The host uses `.linkIcon` for
+ * category glyphs inside anchors and file mentions; hiding it also removes
+ * its margin while preserving the link text, underline and click behavior.
+ */
+body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] :is(a, ._fileMention_1ypvv_85) ._linkIcon_1ypvv_94 {
+  display: none;
+}
+
+/* Limit chips to the text column so long identifiers can wrap inside them.
+   The host uses !important for its code-size ratio, so this override must too.
+   The fenced block is not a chip: it takes its own rule below. */
+body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] :not(pre) > code {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: baseline;
+  font-family: var(--dsc-tx-font-code);
+  font-size: 0.95em !important;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--dsc-tx-inline-code-text);
+  background: var(--dsc-tx-inline-code-fill);
+  border: 1px solid var(--dsc-tx-inline-code-border);
+  border-radius: 5px;
+  padding: 0 4px;
+  overflow-wrap: anywhere;
+}
+
+body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] strong {
+  font-weight: var(--dsc-tx-font-weight-strong);
+}
+
+/*
+ * Headings. The host draws the transcript's h1/h2/h3 at 21/19/18px inside a
+ * 32px top and 16px bottom margin, a full step larger and a good deal looser
+ * than the reference: its crop measures a 19px h1 and a 16px h2 (the tokens in
+ * `theme/tokens.css` carry that measurement), and the ink between two stacked
+ * headings is 20 device px against this plugin's 68. The margin below is what
+ * puts that gap back — the collapsed 8px plus each heading's own half-leading
+ * lands within a couple of device px of the reference at @2x. h4-h6 keep the
+ * host's size (body size, weight 600) and take the same rhythm.
+ */
+body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] :is(h1, h2, h3) {
+  margin: 8px 0 6px;
+}
+
+body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] h1 {
+  font-size: var(--dsc-tx-font-size-h1);
+  line-height: 26px;
+}
+
+body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] h2 {
+  font-size: var(--dsc-tx-font-size-h2);
+  line-height: 22px;
+}
+
+body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] h3 {
+  font-size: var(--dsc-tx-font-size-h3);
+  line-height: 20px;
+}
+
+body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] :is(h4, h5, h6) {
+  margin: 10px 0 6px;
+}
+
+/*
+ * Block rhythm. The host spaces the transcript's blocks at 16px. The reference
+ * runs tighter around prose and quotes — its crop puts a paragraph-to-quote and
+ * a quote-to-list run at 18 device px of ink, which is ~7-10px of collapsed
+ * margin once each block's half-leading is taken off — while its lists and its
+ * table and code cards keep the host's step. Only the two that differ move;
+ * list items keep the host's own 8px rhythm.
+ *
+ * The list guard is written on the paragraph — `p:not(li p)` — and not as a
+ * `:not(li) > p` child of the root: a paragraph in this DOM is the root's own
+ * child, and a descendant combinator there asks for a parent *below* the root,
+ * so it matched nothing but the paragraphs nested one level deeper (a quote's)
+ * and every top-level paragraph kept the host's 16px.
+ */
+body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] p:not(li p) {
+  margin: 10px 0;
+}
+
+/*
+ * Blockquote. The host draws a 2px rule in `--dsw-alias-label-caption` — its
+ * own mid grey — and leaves the text at full body ink, so a quote reads as an
+ * indented paragraph rather than as a quote. The reference draws a 4px rule in
+ * the same value as this plugin's outline token, with its text one step down in
+ * ink (this plugin's secondary step, against a body that stays near-black). The
+ * rule-to-text distance matches in both (27 and 29 device px), so only the
+ * rule's weight, its colour and the text's ink move.
+ */
+body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] blockquote {
+  margin: 10px 0;
+  border-left: 4px solid var(--dsc-tx-border);
+  padding-left: 15px;
+  color: var(--dsc-tx-text-secondary);
+}
+
+body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] hr {
+  /* The host spaces the rule at 32px on each side; the reference's crop puts
+     its card-rule-copy run at 71 device px of ink, which is ~20px a side. */
+  margin: 20px 0;
+}
+
+/*
+ * List rhythm. The host sizes its marker's own line at the 24px it used to draw
+ * the body at, so the marker box stands a step taller than the transcript's
+ * leading and stretches every list row to 22px — the item pitch lands at 28
+ * where the reference's own rows measure 26 (its 40 device px at 1.53). The
+ * marker rides the item's line instead, which is what a browser that sets no
+ * marker line at all would do.
+ */
+body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] li::marker {
+  line-height: inherit;
+}
+
+/*
+ * Task lists. The host leaves the list marker in place, so a `- [x]` row draws
+ * "• ☑ label" where the reference draws the checkbox alone, and its 6px
+ * inter-item margin — which the reference's own rows do not carry — widens the
+ * pitch to 46 device px against the reference's 35. The marker goes and the
+ * margin goes with it; the checkbox itself already matches (the reference's
+ * fill measures the same 20 device px in the host's grey accent).
+ *
+ * The checkbox sits directly in the item in a tight list and inside the item's
+ * paragraph in a loose one, so both shapes are named.
+ */
+body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] :is(li:has(> input[type="checkbox"]), li:has(> p:first-child > input[type="checkbox"])) {
+  list-style: none;
+  margin-top: 0;
+}
+
+body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] input[type="checkbox"] {
+  /* The host's 8px trailing margin leaves 20 device px before the label where
+     the reference leaves 10. */
+  margin-right: 6px;
+}
+
+/*
+ * Fenced code blocks take the reference's outlined card: a white fill inside a
+ * single hairline, replacing the host's cool wash. The host paints three nested
+ * surfaces with that wash — the wrapper, the language banner and `pre` itself —
+ * and the banner's outer wrapper falls back to the page token, so every one of
+ * them is repainted here; leaving any single layer would show a grey band.
+ *
+ * `data-code-wrap` is a stable host anchor (the class list also carries
+ * `md-code-block`); the inner layers are reached through it so no hashed class
+ * name is repeated here.
+ *
+ * The card is also a *row*, because the reference's is. Its one-line fence
+ * draws as a single 33px-tall card (50 device px at @2x) that hugs its content —
+ * code first, the copy control (and the wrap toggle, and the run control on a
+ * shell fence) trailing it — and floors at 320px, which is why its own short
+ * `npm run check` card carries a wide gap between the code and its controls.
+ * The host instead fills the column and stacks a 36px language banner over a
+ * `pre` padded `6px 22px 20px`, which is 135 device px for that same one line.
+ *
+ * So the block becomes a flex row with the banner reversed behind the code: the
+ * banner's controls ride the first code line, the `pre` takes the row's spare
+ * width (pushing those controls to the trailing edge exactly as the reference's
+ * floored card does) and the column stays the ceiling. `min(320px, 100%)` keeps
+ * a narrow transcript from being pushed out by the floor.
+ */
+body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] [data-code-wrap] {
+  box-sizing: border-box;
+  border: 1px solid var(--dsc-tx-border);
+  border-radius: var(--dsc-tx-code-radius);
+  background: var(--dsc-tx-card);
+  display: flex;
+  /* The banner is the DOM's first child; the code reads first. */
+  flex-direction: row-reverse;
+  align-items: flex-start;
+  width: fit-content;
+  min-width: min(320px, 100%);
+  max-width: 100%;
+}
+
+body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] [data-code-wrap] > *,
+body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] [data-code-wrap] [data-code-block-banner],
+body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] [data-code-wrap] pre {
+  /* The card owns the surface now; the layers inside it only carry text. */
+  background: transparent;
+  border-radius: 0;
+}
+
+/*
+ * The banner stops being a row above the code. Its wrapper is the sticky
+ * scroller that used to pin the language row to the top of a tall card; in a
+ * row it is the card's trailing control strip, seated on the first code line
+ * (31px = the `pre`'s 6px padding over the host's 19px code line), which is the
+ * whole card when the fence is one line. The host's own compact variant
+ * neutralises the same wrapper the same way.
+ */
+body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] [data-code-wrap] > :has(> [data-code-block-banner]) {
+  position: static;
+  z-index: auto;
+  display: flex;
+  align-items: center;
+  height: 31px;
+}
+
+body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] [data-code-wrap] [data-code-block-banner] {
+  width: 100%;
+  /* 11px, not 12: the card's own 1px outline sits outside this padding and the
+     reference measures its 18 device px from the card's outer edge. */
+  padding: 0 11px 0 0;
+  font: inherit;
+}
+
+/*
+ * The language label is not painted: the reference's card shows the code and its
+ * controls alone, and its short card is 320px wide for 90px of code precisely
+ * because nothing else sits in that row. The label is the banner's leading
+ * group in both of the host's toolbar shapes, so it is named structurally
+ * rather than by its hashed class; the copy and wrap controls, their labels and
+ * the run control on a shell fence all stay.
+ */
+body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] [data-code-wrap] [data-code-block-banner] > :first-child {
+  display: none;
+}
+
+/*
+ * The code keeps the host's 19px line and takes the reference's size (one step
+ * under the body, where the host draws it at 11px) and its padding: the
+ * reference holds the line with ~6px above and below and 16px of leading inset
+ * (26 device px at @2x), against the host's `6px 22px 20px`. `min-width: 0`
+ * lets the code shrink below its own content when the wrap toggle is off.
+ */
+body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] [data-code-wrap] pre {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 6px 16px;
+  font-size: var(--dsc-tx-font-size-muted);
+}
+
+/*
+ * Tables: one rounded card, as in the reference. The host collapses borders,
+ * takes every cell's leading padding away (`padding: 10px 16px 10px 0`) and
+ * leaves the row rule to each cell, so a card that can carry a radius needs
+ * separate borders, one outline of its own and its own cell padding. The head
+ * keeps a filled surface and a rule one step darker than the outline; body rows
+ * are separated by hairlines, and the card's own edge closes the last one.
+ * Column alignment markers stay the host's business.
+ */
+body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] table {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  border: 1px solid var(--dsc-tx-border);
+  border-radius: var(--dsc-tx-table-radius);
+  border-collapse: separate;
+  border-spacing: 0;
+  /* The head fill and the row rules are painted by the cells, so the card has
+     to clip them to its own radius. */
+  overflow: hidden;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] :is(th, td) {
+  /* The host sizes table text one step below the transcript; the reference
+     keeps a table at body size. Its row is 33px — the transcript's 20px line
+     with 6px above and below, which is the 51 device px both shots measure —
+     so the cells keep the body leading and pay the difference in padding. */
+  font-size: inherit;
+  line-height: inherit;
+  padding: 6px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--dsc-tx-border);
+  vertical-align: middle;
+}
+
+body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] thead th {
+  background: var(--dsc-tx-raised);
+  border-bottom-color: var(--dsc-tx-table-head-line);
+  color: var(--dsc-tx-text);
+  font-weight: var(--dsc-tx-font-weight-strong);
+}
+
+body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] tbody tr:last-child :is(th, td) {
+  border-bottom: 0;
+}
+
+/*
+ * Wide tables stay inside the pane's text column.
+ *
+ * The host marks every table of four columns or more `md-table-wide` and, in
+ * the transcript, bleeds that wrapper out through `--dsh-table-spare` /
+ * `--dsh-table-lead` and a negative margin. In the pane that bleed would run
+ * under the pane's own padding, so it is cancelled here and a table that cannot
+ * wrap far enough scrolls inside the column instead.
+ */
+body[data-dsh-deepclaude] [data-document-markdown] .md-table-wide {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  margin-left: 0;
+  padding-left: 0;
+  overflow-x: auto;
+  padding-bottom: 0;
+}

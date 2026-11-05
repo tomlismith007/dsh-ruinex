@@ -27,9 +27,25 @@ const OBSERVER_MODULES = new Set([
   'src/client/compat/host-services.ts',
   'src/client/compat/host-build.ts',
   'src/client/compat/composer-layout.ts',
-  'src/client/compat/file-workbench.ts',
+  'src/client/compat/composer-memory-dom.ts',
   'src/client/core/locale.ts',
   'src/client/core/persistent.ts',
+  'src/client/compat/right-panes.ts',
+  'src/client/compat/files-pane.ts',
+  'src/client/compat/pane-chrome.ts',
+  'src/client/compat/conversation-stream.ts',
+  'src/client/compat/changed-files.ts',
+  'src/client/compat/running-status.ts',
+  'src/client/compat/running-line.ts',
+  'src/client/compat/conversation-fade.ts',
+  'src/client/compat/conversation-process.ts',
+  'src/client/compat/tool-call-groups.ts',
+  'src/client/compat/tool-call-labels.ts',
+  'src/client/compat/tool-call-details.ts',
+  'src/client/compat/context-meter.ts',
+  'src/client/compat/usage-seat.ts',
+  'src/client/compat/mascot-seat.ts',
+  'src/client/compat/dom-observer.ts',
 ])
 
 function normalize(path) {
@@ -92,3 +108,4 @@ if (problems.length > 0) {
   process.exit(1)
 }
 console.log('Architecture checks passed.')
+

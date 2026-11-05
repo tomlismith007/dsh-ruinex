@@ -1,0 +1,682 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { JSDOM } from 'jsdom'
+import { apply } from '../src/client/index.ts'
+import type { ThemeHostContext, ThemeLogger } from '../src/client/activation.ts'
+import { mountUsageSeat, USAGE_SEAT_ATTR } from '../src/client/compat/usage-seat.ts'
+import { createUsageSource } from '../src/client/features/usage-heatmap/source.ts'
+import { copyOf } from '../src/client/features/usage-heatmap/copy.ts'
+import { ioSlices, ringGradient, wholePercents, workspaceSlices } from '../src/client/features/usage-heatmap/Distribution.tsx'
+import { UsageHeatmap } from '../src/client/features/usage-heatmap/Heatmap.tsx'
+import { niceMax, weekView } from '../src/client/features/usage-heatmap/WeekChart.tsx'
+import { formatTokens, levelOf } from '../src/client/features/usage-heatmap/format.ts'
+import { EMPTY_SESSION_USAGE, foldEvents, rawTokens } from '../src/host/usage/fold.ts'
+import { buildSnapshot } from '../src/host/usage/snapshot.ts'
+import type { SnapshotSession } from '../src/host/usage/snapshot.ts'
+import { mountUsage, resolveUsageCachePath } from '../src/host/usage/service.ts'
+import {
+  localDayKey,
+  readUsageSnapshot,
+  shiftDayKey,
+  USAGE_PATH,
+  USAGE_VERSION,
+  USAGE_WEEKS,
+} from '../src/shared/usage.ts'
+import type { UsageDay, UsageSnapshot } from '../src/shared/usage.ts'
+
+/** A fixed instant, so the window never depends on the day the suite runs. */
+const NOON = new Date(2026, 10, 3, 12, 0, 0).getTime()
+
+function dayAt(daysAgo: number): string {
+  return shiftDayKey(localDayKey(NOON), -daysAgo)
+}
+
+function instantOf(day: string): number {
+  const [year, month, date] = day.split('-').map(Number)
+  return new Date(year ?? 1970, (month ?? 1) - 1, date ?? 1, 12).getTime()
+}
+
+interface SessionOptions {
+  readonly cacheTokens?: number
+  readonly outputTokens?: number
+  readonly workspace?: string
+}
+
+function session(
+  entries: readonly (readonly [string, number, number])[],
+  options: SessionOptions = {},
+): SnapshotSession {
+  const days: Record<string, { tokens: number; prompts: number }> = {}
+  let tokens = 0
+  let prompts = 0
+  for (const [day, dayTokens, dayPrompts] of entries) {
+    days[day] = { tokens: dayTokens, prompts: dayPrompts }
+    tokens += dayTokens
+    prompts += dayPrompts
+  }
+  return {
+    prompts,
+    tokens,
+    cacheTokens: options.cacheTokens ?? 0,
+    outputTokens: options.outputTokens ?? 0,
+    workspace: options.workspace ?? '',
+    days,
+  }
+}
+
+test('the fold counts a human prompt and the tokens one message reports', () => {
+  const day = dayAt(0)
+  const time = instantOf(day)
+  const next = foldEvents(EMPTY_SESSION_USAGE, [
+    { seq: 0, time, type: 'user/message', data: { source: { kind: 'user' } } },
+    { seq: 1, time, type: 'assistant/message', data: { usage: { totalTokens: 120 } } },
+    /* A tool result is a `user/message` too, and counts as no prompt. */
+    { seq: 2, time, type: 'user/message', data: { source: { kind: 'tool' } } },
+    { seq: 3, time, type: 'assistant/message', data: { usage: { inputTokens: 10, outputTokens: 5 } } },
+  ])
+
+  assert.equal(next.prompts, 1)
+  assert.equal(next.tokens, 135)
+  assert.equal(next.cacheTokens, 0)
+  assert.equal(next.outputTokens, 5)
+  assert.deepEqual(next.days[day], { tokens: 135, prompts: 1 })
+})
+
+test('the fold keeps cache and output inside the message total', () => {
+  const next = foldEvents(EMPTY_SESSION_USAGE, [
+    {
+      seq: 0,
+      time: NOON,
+      type: 'assistant/message',
+      data: { usage: { totalTokens: 155, outputTokens: 20, cacheReadTokens: 30, cacheWriteTokens: 5 } },
+    },
+    {
+      seq: 1,
+      time: NOON,
+      type: 'assistant/message',
+      /* A provider that over-reports output must not push input negative. */
+      data: { usage: { totalTokens: 100, outputTokens: 200, cacheReadTokens: 50 } },
+    },
+  ])
+
+  assert.equal(next.tokens, 255)
+  assert.equal(next.cacheTokens, 35)
+  assert.equal(next.outputTokens, 120)
+})
+
+test('the fold keeps its value when a pass counts nothing', () => {
+  const state = session([['2026-11-03', 10, 1]])
+
+  assert.equal(foldEvents(state, []), state)
+  assert.equal(foldEvents(state, [{ seq: 0, time: NOON, type: 'assistant/message', data: {} }]), state)
+})
+
+test('rawTokens prefers the provider total and sums the parts otherwise', () => {
+  assert.equal(rawTokens({ totalTokens: 900, inputTokens: 1 }), 900)
+  assert.equal(rawTokens({ inputTokens: 10, outputTokens: 5, cacheReadTokens: 3, cacheWriteTokens: 2 }), 20)
+  assert.equal(rawTokens({ inputTokens: -4, outputTokens: 2 }), 2)
+  assert.equal(rawTokens({}), 0)
+})
+
+test('the snapshot windows the days, keeps whole-history totals and ends the streak today', () => {
+  const sessions = [
+    session(
+      [
+        [dayAt(0), 400, 1],
+        [dayAt(1), 200, 1],
+        [dayAt(2), 0, 1],
+      ],
+      { cacheTokens: 600, outputTokens: 150, workspace: 'alpha' },
+    ),
+    session([[dayAt(200), 900, 1]], { cacheTokens: 100, outputTokens: 50, workspace: 'beta' }),
+  ]
+  const snapshot = buildSnapshot(sessions, { now: NOON, pending: 2 })
+
+  assert.equal(snapshot.version, USAGE_VERSION)
+  assert.equal(snapshot.pending, 2)
+  assert.equal(snapshot.computedAt, NOON)
+  /* The card draws the window only; the totals count every day ever folded. */
+  assert.deepEqual(snapshot.days, [
+    [dayAt(1), 200],
+    [dayAt(0), 400],
+  ])
+  assert.equal(snapshot.totals.tokens, 1500)
+  assert.equal(snapshot.totals.cacheTokens, 700)
+  assert.equal(snapshot.totals.outputTokens, 200)
+  assert.equal(snapshot.totals.prompts, 4)
+  assert.equal(snapshot.totals.sessions, 2)
+  assert.equal(snapshot.totals.activeDays, 4)
+  /* Today and yesterday are active, and the day before that holds a prompt. */
+  assert.equal(snapshot.totals.streak, 3)
+  assert.deepEqual(snapshot.workspaces, [
+    { name: 'beta', tokens: 900 },
+    { name: 'alpha', tokens: 600 },
+  ])
+})
+
+test('a snapshot a reader can see unchanged is not drawn again', () => {
+  const body = buildSnapshot([session([[dayAt(0), 12, 1]])], { now: NOON, pending: 0 })
+  const parsed = readUsageSnapshot(JSON.parse(JSON.stringify(body)))
+
+  assert.deepEqual(parsed, body)
+  assert.equal(readUsageSnapshot({ ...JSON.parse(JSON.stringify(body)), version: 9 }), null)
+  assert.equal(readUsageSnapshot({ ...JSON.parse(JSON.stringify(body)), days: [['2026-11-03', -1]] }), null)
+  assert.equal(readUsageSnapshot({ ...JSON.parse(JSON.stringify(body)), totals: {} }), null)
+  assert.equal(readUsageSnapshot({ ...JSON.parse(JSON.stringify(body)), workspaces: undefined }), null)
+  assert.equal(
+    readUsageSnapshot({
+      ...JSON.parse(JSON.stringify(body)),
+      workspaces: [
+        { name: 'same', tokens: 1 },
+        { name: 'same', tokens: 2 },
+      ],
+    }),
+    null,
+  )
+  assert.equal(
+    readUsageSnapshot({
+      ...JSON.parse(JSON.stringify(body)),
+      totals: { ...body.totals, cacheTokens: body.totals.tokens + 1 },
+    }),
+    null,
+  )
+})
+
+interface Route {
+  readonly path: string
+  readonly methods: readonly string[]
+  readonly requestBody: string
+  readonly fetch: (request: Request) => Promise<Response>
+}
+
+/** The slice of the Cordis host context `mountUsage` touches. */
+interface HostFixture {
+  get(name: string): unknown
+  inject(names: readonly string[], run: (context: HostFixture) => void): void
+  effect(run: () => unknown): void
+}
+
+function hostHarness(services: Record<string, unknown>) {
+  const registered: Route[] = []
+  const disposers: (() => void)[] = []
+  const injected: string[][] = []
+  const context: HostFixture = {
+    get: (name: string) => services[name],
+    inject(names: readonly string[], run: (context: HostFixture) => void) {
+      injected.push([...names])
+      for (const name of names) if (services[name] === undefined) return
+      run(context)
+    },
+    effect(run: () => unknown) {
+      const disposer = run()
+      if (typeof disposer === 'function') disposers.push(disposer as () => void)
+    },
+  }
+  return {
+    context,
+    registered,
+    injected,
+    dispose() {
+      for (const disposer of disposers.splice(0).reverse()) disposer()
+    },
+  }
+}
+
+function persisted(events: readonly unknown[]) {
+  let opened = 0
+  return {
+    get opened() {
+      return opened
+    },
+    list: async () => [
+      { header: { id: 'session-1', cwd: 'D:\\dsh-deepclaude\\' }, revision: 'rev-1', sizeBytes: 512 },
+    ],
+    open: async () => {
+      opened += 1
+      return {
+        inheritedEventCount: 0,
+        read: async (offset = 0) => ({ events: events.slice(offset) }),
+        close: async () => {},
+      }
+    },
+  }
+}
+
+test('the route folds a stored log into the snapshot the card draws', async () => {
+  const day = dayAt(0)
+  const time = instantOf(day)
+  const store = persisted([
+    { seq: 0, time, type: 'user/message', data: { source: { kind: 'user' } } },
+    { seq: 1, time, type: 'assistant/message', data: { usage: { inputTokens: 10, outputTokens: 5 } } },
+  ])
+  const harness = hostHarness({
+    sessionPersistence: store,
+    connection: { fetch: { register: (route: Route) => harness.registered.push(route) } },
+  })
+
+  mountUsage(harness.context, { cachePath: null })
+
+  assert.deepEqual(harness.injected, [['sessionPersistence', 'connection']])
+  assert.equal(harness.registered.length, 1)
+  const route = harness.registered[0]
+  assert.ok(route)
+  assert.equal(route.path, USAGE_PATH)
+  assert.deepEqual(route.methods, ['GET'])
+  assert.equal(route.requestBody, 'buffered')
+
+  const response = await route.fetch(new Request(`http://localhost${USAGE_PATH}`))
+  assert.equal(response.headers.get('cache-control'), 'no-store')
+  const body = readUsageSnapshot(await response.json())
+  assert.ok(body)
+  assert.equal(body.totals.tokens, 15)
+  assert.equal(body.totals.cacheTokens, 0)
+  assert.equal(body.totals.outputTokens, 5)
+  assert.equal(body.totals.prompts, 1)
+  assert.equal(body.totals.sessions, 1)
+  assert.deepEqual(body.days, [[day, 15]])
+  assert.deepEqual(body.workspaces, [{ name: 'dsh-deepclaude', tokens: 15 }])
+
+  /* A second poll reads the log it already folded, not the log again. */
+  await route.fetch(new Request(`http://localhost${USAGE_PATH}`))
+  assert.equal(store.opened, 1)
+
+  harness.dispose()
+})
+
+test('a cold pass folds each changed session once and settles pending at zero', async () => {
+  const day = dayAt(0)
+  const time = instantOf(day)
+  const ids = ['session-1', 'session-2', 'session-3', 'session-4']
+  const opened = new Map<string, number>()
+  const store = {
+    list: async () =>
+      ids.map((id, index) => ({
+        header: { id, cwd: 'D:\\dsh-deepclaude\\' },
+        revision: `rev-${index + 1}`,
+        sizeBytes: 512,
+      })),
+    open: async (id: string) => {
+      opened.set(id, (opened.get(id) ?? 0) + 1)
+      return {
+        inheritedEventCount: 0,
+        read: async (offset = 0) => ({
+          events: [
+            { seq: 0, time, type: 'user/message', data: { source: { kind: 'user' } } },
+            { seq: 1, time, type: 'assistant/message', data: { usage: { inputTokens: 10, outputTokens: 5 } } },
+          ].slice(offset),
+        }),
+        close: async () => {},
+      }
+    },
+  }
+  const harness = hostHarness({
+    sessionPersistence: store,
+    connection: { fetch: { register: (route: Route) => harness.registered.push(route) } },
+  })
+
+  mountUsage(harness.context, { cachePath: null })
+
+  const route = harness.registered[0]
+  assert.ok(route)
+  const body = readUsageSnapshot(await (await route.fetch(new Request(`http://localhost${USAGE_PATH}`))).json())
+  assert.ok(body)
+  assert.equal(body.totals.sessions, 4)
+  assert.equal(body.totals.tokens, 60)
+  /* Each lane folds a stride of the queue, so a session is never folded twice. */
+  assert.deepEqual([...opened.entries()].sort(), ids.map(id => [id, 1]))
+  /* `pending` counts the sessions still queued, never the folds in flight. */
+  assert.equal(body.pending, 0)
+
+  harness.dispose()
+})
+
+test('a warm start answers from the fold cache before it refolds', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'dsc-usage-cache-'))
+  const cachePath = join(directory, 'usage-v2.json')
+  const day = dayAt(0)
+  const time = instantOf(day)
+  const events = [
+    { seq: 0, time, type: 'user/message', data: { source: { kind: 'user' } } },
+    { seq: 1, time, type: 'assistant/message', data: { usage: { inputTokens: 10, outputTokens: 5 } } },
+  ]
+  try {
+    const firstStore = persisted(events)
+    const first = hostHarness({
+      sessionPersistence: firstStore,
+      connection: { fetch: { register: (route: Route) => first.registered.push(route) } },
+    })
+    mountUsage(first.context, { cachePath })
+    const firstRoute = first.registered[0]
+    assert.ok(firstRoute)
+    const firstBody = readUsageSnapshot(
+      await (await firstRoute.fetch(new Request(`http://localhost${USAGE_PATH}`))).json(),
+    )
+    assert.equal(firstBody?.totals.tokens, 15)
+    assert.ok(existsSync(cachePath))
+    first.dispose()
+
+    /* The next host answers from the cache even when the log is unreadable. */
+    let opened = 0
+    const secondStore = {
+      list: async () => [
+        { header: { id: 'session-1', cwd: 'D:\\dsh-deepclaude\\' }, revision: 'rev-1', sizeBytes: 512 },
+      ],
+      open: async () => {
+        opened += 1
+        throw new Error('the cached route should not need the log')
+      },
+    }
+    const second = hostHarness({
+      sessionPersistence: secondStore,
+      connection: { fetch: { register: (route: Route) => second.registered.push(route) } },
+    })
+    mountUsage(second.context, { cachePath })
+    const route = second.registered[0]
+    assert.ok(route)
+    const body = readUsageSnapshot(await (await route.fetch(new Request(`http://localhost${USAGE_PATH}`))).json())
+    assert.equal(body?.totals.tokens, 15)
+    assert.equal(body?.pending, 1)
+    assert.equal(opened, 0)
+    second.dispose()
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+test('the fold cache resolves the harness home when DSH_HOME is absent', () => {
+  const home = join(tmpdir(), 'dsc-home')
+  const cacheOf = (root: string): string => join(root, 'cache', 'dsh-deepclaude', `usage-v${USAGE_VERSION}.json`)
+
+  /* The Desktop case: the host never exports DSH_HOME, so the cache must fall
+     back to the harness default instead of being disabled. */
+  assert.equal(resolveUsageCachePath({}, home), cacheOf(join(home, '.dsh')))
+
+  /* A blank value is unset, as in the host's own home resolution. */
+  assert.equal(resolveUsageCachePath({ DSH_HOME: '   ' }, home), cacheOf(join(home, '.dsh')))
+
+  /* An explicit home wins, and a leading ~ expands against the OS home. */
+  const explicit = join(tmpdir(), 'dsc-home-explicit')
+  assert.equal(resolveUsageCachePath({ DSH_HOME: explicit }, home), cacheOf(explicit))
+  assert.equal(resolveUsageCachePath({ DSH_HOME: join('~', 'custom') }, home), cacheOf(join(home, 'custom')))
+
+  /* A relative value resolves against the host's working directory. */
+  assert.equal(resolveUsageCachePath({ DSH_HOME: 'relative-home' }, home), cacheOf(resolve('relative-home')))
+})
+
+test('a host missing either service registers no route', () => {
+  const harness = hostHarness({ connection: { fetch: { register: () => {} } } })
+
+  mountUsage(harness.context, { cachePath: null })
+
+  assert.equal(harness.registered.length, 0)
+})
+
+function heroDocument(): Document {
+  return new JSDOM(
+    `<!doctype html><html><body>
+      <div class="an3WzG_composerStack an3WzG_composerHero">
+        <div class="WOwLGG_root">
+          <div class="WOwLGG_stack">
+            <div class="WOwLGG_headline"></div>
+            <div class="WOwLGG_body"></div>
+          </div>
+        </div>
+      </div>
+    </body></html>`,
+    { url: 'http://localhost/', pretendToBeVisual: true },
+  ).window.document
+}
+
+function settle(): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, 24))
+}
+
+test('the seat lands in the hero shell body and leaves with its teardown', async () => {
+  const document = heroDocument()
+  const seats: (HTMLElement | null)[] = []
+
+  const dispose = mountUsageSeat(document, { onSeat: seat => seats.push(seat) }, error => {
+    throw error
+  })
+
+  const body = document.querySelector('.WOwLGG_body')
+  assert.ok(body)
+  assert.ok(body.querySelector(`[${USAGE_SEAT_ATTR}]`))
+  assert.deepEqual(seats.map(seat => seat !== null), [true])
+
+  /* The host rebuilds the blank session: the hero leaves, then a new one arrives. */
+  const hero = document.querySelector('.an3WzG_composerHero')
+  hero?.remove()
+  await settle()
+  assert.equal(document.querySelector(`[${USAGE_SEAT_ATTR}]`), null)
+  assert.equal(seats.at(-1), null)
+
+  document.body.append(new JSDOM(heroDocument().body.innerHTML).window.document.body.firstElementChild as Node)
+  await settle()
+  const fresh = document.querySelector('.WOwLGG_body')
+  assert.ok(fresh)
+  assert.ok(fresh.querySelector(`[${USAGE_SEAT_ATTR}]`))
+  assert.equal(seats.at(-1)?.getAttribute(USAGE_SEAT_ATTR), '')
+
+  dispose()
+  assert.equal(document.querySelector(`[${USAGE_SEAT_ATTR}]`), null)
+})
+
+test('the poller publishes an accepted snapshot and reports a stopped host once', async () => {
+  const snapshot = buildSnapshot([session([[dayAt(0), 42, 1]])], { now: NOON, pending: 0 })
+  const failures: string[] = []
+  let ok = true
+  const source = createUsageSource({
+    path: USAGE_PATH,
+    fetch: async () => {
+      if (!ok) throw new Error('usage route answered 404')
+      return new Response(JSON.stringify(snapshot), { status: 200 })
+    },
+    report: message => failures.push(message),
+  })
+
+  source.setActive(true)
+  await settle()
+  assert.equal(source.current()?.totals.tokens, 42)
+  assert.deepEqual(failures, [])
+
+  /* A host whose half is not mounted answers the same way on every poll. */
+  ok = false
+  for (let poll = 0; poll < 3; poll += 1) {
+    source.setActive(false)
+    source.setActive(true)
+    await settle()
+  }
+  assert.deepEqual(failures, ['usage: snapshot request failed'])
+  /* The last accepted snapshot stays on the card while the retries run. */
+  assert.equal(source.current()?.totals.tokens, 42)
+
+  source.dispose()
+})
+
+test('the card draws 26 weeks, two rings and seven bars from the host snapshot', () => {
+  const snapshot: UsageSnapshot = buildSnapshot(
+    [session([[dayAt(0), 1_000, 1], [dayAt(1), 250, 1]], { workspace: 'dsh-deepclaude' })],
+    { now: NOON, pending: 2 },
+  )
+  const markup = renderToStaticMarkup(createElement(UsageHeatmap, { snapshot, language: 'zh', now: NOON }))
+
+  assert.equal(markup.match(/class="dsc-usage-cell"/g)?.length, USAGE_WEEKS * 7)
+  assert.equal(markup.match(/class="dsc-usage-ring"/g)?.length, 2)
+  assert.equal(markup.match(/class="dsc-usage-bar"/g)?.length, 7)
+  assert.equal(markup.match(/class="dsc-usage-bar-tip"/g)?.length, 7)
+  assert.equal(markup.match(/role="group"/g)?.length, 7)
+  assert.doesNotMatch(markup, /class="dsc-usage-values"/)
+  assert.match(markup, /data-state="counting"/)
+  assert.match(markup, /1\.3k/)
+  assert.match(markup, /data-level="4"/)
+  assert.match(markup, /data-level="1"/)
+  assert.match(markup, /Token 分布/)
+  assert.match(markup, /按工作区/)
+  assert.match(markup, /输入 \/ 输出/)
+  assert.match(markup, /近 7 天 Token/)
+  assert.match(markup, /Token 热力图/)
+  assert.match(markup, /统计中/)
+  assert.match(markup, /今天/)
+
+  const waiting = renderToStaticMarkup(
+    createElement(UsageHeatmap, { snapshot: null, language: 'en', now: NOON }),
+  )
+  assert.match(waiting, /data-state="waiting"/)
+  assert.match(waiting, /Token distribution/)
+  assert.match(waiting, /Token heatmap/)
+  assert.doesNotMatch(waiting, /class="dsc-usage-bar-tip"/)
+  const waitingAxis = waiting.match(/class="dsc-usage-axis"[\s\S]*?<\/div>/)?.[0] ?? ''
+  assert.doesNotMatch(waitingAxis, /<span>[^<]+<\/span>/)
+  const waitingLines = waiting.match(/class="dsc-usage-gridlines"[\s\S]*?<\/div>/)?.[0] ?? ''
+  assert.equal(waitingLines.match(/<span/g)?.length, 1)
+})
+
+test('the rings fold long workspaces into other and keep cache out of input and output', () => {
+  const snapshot: UsageSnapshot = buildSnapshot(
+    [
+      session([[dayAt(0), 100, 1]], { workspace: 'a', cacheTokens: 40, outputTokens: 20 }),
+      session([[dayAt(0), 50, 1]], { workspace: 'b' }),
+      session([[dayAt(0), 30, 1]], { workspace: 'c' }),
+      session([[dayAt(0), 10, 1]], { workspace: 'd' }),
+    ],
+    { now: NOON, pending: 0 },
+  )
+  const copy = copyOf('zh')
+  const workspaces = workspaceSlices(snapshot, copy)
+  const io = ioSlices(snapshot, copy)
+
+  assert.deepEqual(
+    workspaces.map(slice => [slice.label, slice.percent]),
+    [['a', 53], ['b', 26], ['c', 16], ['其他', 5]],
+  )
+  assert.deepEqual(
+    io.map(slice => [slice.label, slice.percent]),
+    [['输入', 87], ['输出', 13]],
+  )
+  assert.match(ringGradient(io), /conic-gradient/)
+  assert.match(ringGradient(io), /var\(--dsc-chart-1\)/)
+  assert.deepEqual(wholePercents([1, 1, 1]), [34, 33, 33])
+})
+
+test('the week view fills quiet days, finds the peak and rounds the axis', () => {
+  const days: UsageDay[] = [[dayAt(4), 10], [dayAt(0), 20]]
+  const view = weekView(days, NOON, 'zh')
+
+  assert.equal(view.bars.length, 7)
+  assert.equal(view.total, 30)
+  assert.equal(view.average, 4)
+  assert.equal(view.activeDays, 2)
+  assert.equal(view.peakDay, dayAt(0))
+  assert.equal(view.peakTokens, 20)
+  assert.equal(view.bars[6]?.today, true)
+  assert.equal(view.bars[6]?.dateLabel, '11/03')
+  assert.equal(view.bars[6]?.weekday, '二')
+  assert.equal(view.bars[6]?.percent, 100)
+  assert.equal(view.step, 5)
+  assert.deepEqual(view.ticks, [20, 15, 10, 5, 0])
+  assert.equal(niceMax(20), 20)
+  assert.equal(niceMax(0), 1)
+  assert.equal(niceMax(124_800_000), 125_000_000)
+})
+
+test('the axis labels every step and rules the top reading', () => {
+  const days: UsageDay[] = [[dayAt(1), 298_208_993], [dayAt(0), 193_471_289]]
+  const view = weekView(days, NOON, 'zh')
+
+  assert.equal(view.max, 300_000_000)
+  assert.equal(view.step, 100_000_000)
+  assert.deepEqual(view.ticks, [300_000_000, 200_000_000, 100_000_000, 0])
+
+  const snapshot = buildSnapshot(
+    [session([[dayAt(1), 298_208_993, 1], [dayAt(0), 193_471_289, 1]])],
+    { now: NOON, pending: 0 },
+  )
+  const markup = renderToStaticMarkup(createElement(UsageHeatmap, { snapshot, language: 'zh', now: NOON }))
+  assert.match(
+    markup,
+    /class="dsc-usage-axis"[^>]*><span>300M<\/span><span>200M<\/span><span>100M<\/span><span>0<\/span>/,
+  )
+  const gridlines = markup.match(/class="dsc-usage-gridlines"[\s\S]*?<\/div>/)?.[0] ?? ''
+  assert.equal(gridlines.match(/<span/g)?.length, 4)
+  assert.match(gridlines, /style="top:0%"/)
+  assert.match(gridlines, /style="top:100%"/)
+})
+
+test('a 2.5 step keeps its half-way labels apart', () => {
+  const view = weekView([[dayAt(0), 11]], NOON, 'zh')
+
+  assert.equal(view.max, 12.5)
+  assert.equal(view.step, 2.5)
+  assert.deepEqual(view.ticks, [12.5, 10, 7.5, 5, 2.5, 0])
+
+  const snapshot = buildSnapshot([session([[dayAt(0), 11, 1]])], { now: NOON, pending: 0 })
+  const markup = renderToStaticMarkup(createElement(UsageHeatmap, { snapshot, language: 'zh', now: NOON }))
+  assert.match(
+    markup,
+    /<span>12\.5<\/span><span>10<\/span><span>7\.5<\/span><span>5<\/span><span>2\.5<\/span><span>0<\/span>/,
+  )
+})
+
+test('the theme mounts the card stylesheet and leaves the hero alone without a hero', () => {
+  const document = new JSDOM('<!doctype html><html><head></head><body></body></html>', {
+    url: 'http://localhost/',
+  }).window.document
+  const disposers: (() => void)[] = []
+  const logger: ThemeLogger = { error() {} }
+  const ctx: ThemeHostContext = {
+    effect(run) {
+      const disposer = run()
+      if (typeof disposer === 'function') disposers.push(disposer)
+    },
+    logger,
+  }
+
+  apply(ctx, { document, logger })
+
+  const style = document.querySelector('style[data-dsc-usage-style]')
+  assert.ok(style)
+  assert.match(style.textContent ?? '', /\[data-dsc-usage-seat\]/)
+  assert.match(style.textContent ?? '', /\.dsc-usage-cell/)
+  // The seat is the Composer column and the card starts on its leading edge,
+  // so the card cannot drift to a centred width of its own.
+  assert.match(
+    style.textContent ?? '',
+    /\[data-dsc-usage-seat\] \{[^}]*width: min\(var\(--dsc-composer-width\), calc\(100% \+ 16px\)\);[^}]*align-self: center;/,
+  )
+  assert.match(style.textContent ?? '', /\.dsc-usage \{[^}]*width: 100%;/)
+  assert.match(
+    style.textContent ?? '',
+    /\.dsc-usage-board \{[^}]*grid-template-columns: minmax\(0, 1\.36fr\) minmax\(0, 1fr\);/,
+  )
+  assert.match(style.textContent ?? '', /@container \(max-width: 560px\)/)
+  assert.match(style.textContent ?? '', /\.dsc-usage-ring \{[^}]*clip-path: circle\(50%\);/)
+  assert.match(style.textContent ?? '', /\.dsc-usage-bar-tip \{[^}]*opacity: 0;/)
+  assert.match(style.textContent ?? '', /\.dsc-usage-gridlines span \{[^}]*border-top: 1px solid var\(--dsc-border\);/)
+  assert.match(
+    style.textContent ?? '',
+    /\.dsc-usage-gridlines span:last-child \{[^}]*border-top-color: var\(--dsc-border-strong\);/,
+  )
+  assert.doesNotMatch(style.textContent ?? '', /\.dsc-usage-gridlines span:first-child/)
+  assert.doesNotMatch(style.textContent ?? '', /\.dsc-usage-values/)
+  assert.equal(document.querySelector(`[${USAGE_SEAT_ATTR}]`), null)
+
+  for (const disposer of disposers.splice(0).reverse()) disposer()
+  assert.equal(document.querySelector('style[data-dsc-usage-style]'), null)
+})
+
+test('levelOf keeps a quiet day empty and the busiest day on the top step', () => {
+  assert.equal(levelOf(0, 100), 0)
+  assert.equal(levelOf(1, 100), 1)
+  assert.equal(levelOf(100, 100), 4)
+  assert.equal(formatTokens(0), '0')
+  assert.equal(formatTokens(963_600), '963.6k')
+  assert.equal(formatTokens(1_200_000), '1.2M')
+  assert.equal(formatTokens(1_800_000_000), '1.8B')
+})

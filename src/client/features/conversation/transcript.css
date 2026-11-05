@@ -1,0 +1,23 @@
+/*
+ * A column drag re-lays-out the whole transcript.
+ *
+ * The host's chat view is one block of rows — a message part, a process step, a
+ * tool result — and changing the centre column's width re-wraps every one of
+ * them, on screen and off. A reader's history is long, so a drag pays for rows
+ * nobody is looking at on every frame it reports, which is a large part of why
+ * the panel edge trails the pointer while it is being dragged.
+ *
+ * A row outside the scrollport is given no layout of its own until it scrolls
+ * back in. `contain-intrinsic-size: auto <length>` is what keeps that honest:
+ * the browser remembers the height a row last reported, so a row that has been
+ * drawn once holds its exact height while it is skipped and the scrollbar does
+ * not shift as the reader scrolls back through it. The length is only the first
+ * guess, for a row that has never been drawn.
+ *
+ * The row is the host's own `data-chat-flow-key` box: a stable attribute, and
+ * the finest granularity the chat view offers — one row per rendered node.
+ */
+body[data-dsh-deepclaude] [data-conversation-region="chat"] [data-chat-flow-key] {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 96px;
+}

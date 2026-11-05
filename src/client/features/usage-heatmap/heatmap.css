@@ -1,0 +1,760 @@
+/*
+ * The blank session's usage card.
+ *
+ * The card lives in the host's hero shell body, under the greeting. The seat
+ * takes the Composer column — the same box as the input card and the workspace
+ * row — and the card fills it: a distribution column on the left, the last
+ * seven days on the right, a divider between them. Every colour is a token
+ * (`--dsc-chart-*`, `--dsc-heat-*`, `--dsc-border`, `--dsc-surface`), so the
+ * palette follows the theme instead of the card.
+ */
+
+[data-dsc-usage-seat] {
+  box-sizing: border-box;
+  /* The seat stands in the hero shell, whose stack is inset by the shell's own
+     24px padding, while the input card is inset by the Composer's 16px side
+     clearance — 8px more on each side. The seat grows by those 16px so that on
+     a column narrower than the Composer width it still lands on the input's
+     box instead of drifting 8px inboard of it. */
+  width: min(var(--dsc-composer-width), calc(100% + 16px));
+  min-width: 0;
+  /* Centred on the shell's centre, which is the Composer's centre. `align-self`
+     rather than `margin-inline: auto`: a flex item wider than its line cannot
+     be centred by auto margins (they resolve to the start edge), and this seat
+     is deliberately 8px wider than the stack on each side. */
+  align-self: center;
+  margin: 10px 0 0;
+}
+
+.dsc-usage {
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px 14px;
+  border: 1px solid var(--dsc-border);
+  border-radius: var(--dsc-panel-radius);
+  background: var(--dsc-surface);
+  box-shadow: 0 1px 2px var(--dsc-shadow-soft);
+  color: var(--dsc-text);
+  font-family: var(--dsc-font-ui);
+  container-type: inline-size;
+}
+
+.dsc-usage-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr);
+  align-items: stretch;
+  min-width: 0;
+}
+
+.dsc-usage-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding-right: 18px;
+}
+
+/* Header: the reading's name and window on the left, its tokens on the right. */
+
+.dsc-usage-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.dsc-usage-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.dsc-usage-title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.dsc-usage-subtitle {
+  color: var(--dsc-muted);
+  font-size: 11px;
+  line-height: 15px;
+}
+
+.dsc-usage-total {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0;
+  flex: none;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.dsc-usage-total-value {
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 22px;
+}
+
+.dsc-usage-total-unit {
+  color: var(--dsc-muted);
+  font-size: 10px;
+  line-height: 14px;
+}
+
+.dsc-usage-pending {
+  color: var(--dsc-accent);
+  font-size: 10px;
+  line-height: 14px;
+}
+
+/* Distribution: two rings over the whole history, each with its own key. */
+
+.dsc-usage-rings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 14px;
+  row-gap: 8px;
+  align-items: start;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--dsc-border);
+  min-width: 0;
+}
+
+.dsc-usage-ring-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dsc-usage-ring-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dsc-usage-ring-title {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 15px;
+}
+
+.dsc-usage-ring-note {
+  color: var(--dsc-muted);
+  font-size: 9px;
+  line-height: 13px;
+  white-space: nowrap;
+}
+
+.dsc-usage-ring-body {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+
+.dsc-usage-ring {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--dsc-heat-empty);
+  /* `clip-path` is the shape guarantee: a host reset that drops the radius
+     cannot turn the ring (or its hole) into a square. */
+  clip-path: circle(50%);
+}
+
+.dsc-usage-ring::after {
+  content: '';
+  position: absolute;
+  inset: 19%;
+  border-radius: 50%;
+  clip-path: circle(50%);
+  background: var(--dsc-surface);
+}
+
+.dsc-usage-ring-center {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  text-align: center;
+}
+
+.dsc-usage-ring-value {
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+}
+
+.dsc-usage-ring-label {
+  max-width: 46px;
+  overflow: hidden;
+  color: var(--dsc-muted);
+  font-size: 9px;
+  line-height: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dsc-usage-key {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.dsc-usage-key-row {
+  display: grid;
+  grid-template-columns: 6px minmax(0, 1fr) auto;
+  gap: 4px;
+  align-items: center;
+  min-width: 0;
+  font-size: 10px;
+  line-height: 13px;
+}
+
+.dsc-usage-key-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dsc-chart-1);
+}
+
+.dsc-usage-key-dot[data-series="2"] { background: var(--dsc-chart-2); }
+.dsc-usage-key-dot[data-series="3"] { background: var(--dsc-chart-3); }
+.dsc-usage-key-dot[data-series="4"] { background: var(--dsc-chart-4); }
+
+.dsc-usage-key-name {
+  overflow: hidden;
+  color: var(--dsc-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dsc-usage-key-value {
+  color: var(--dsc-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dsc-usage-key-skeleton .dsc-usage-key-dot {
+  background: var(--dsc-heat-empty);
+}
+
+.dsc-usage-key-skeleton .dsc-usage-key-name,
+.dsc-usage-key-skeleton .dsc-usage-key-value {
+  height: 7px;
+  border-radius: 3px;
+  background: var(--dsc-heat-empty);
+}
+
+.dsc-usage-key-skeleton .dsc-usage-key-name { width: 68%; }
+.dsc-usage-key-skeleton .dsc-usage-key-value { width: 24px; justify-self: end; }
+
+.dsc-usage-cache-note {
+  grid-column: 2;
+  justify-self: start;
+  min-width: 0;
+  color: var(--dsc-muted);
+  font-size: 9px;
+  line-height: 13px;
+}
+
+.dsc-usage-cache-note::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--dsc-chart-cache);
+  vertical-align: middle;
+}
+
+/* Calendar: one column per week, one cell per day, the weekday gutter in column 1
+   and the month row above. The grid owns both so the gutter tracks the cell height. */
+
+.dsc-usage-heat {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.dsc-usage-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dsc-usage-section-title {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.dsc-usage-section-note {
+  color: var(--dsc-muted);
+  font-size: 9px;
+  line-height: 13px;
+  white-space: nowrap;
+}
+
+.dsc-usage-plot {
+  position: relative;
+  min-width: 0;
+}
+
+.dsc-usage-grid {
+  display: grid;
+  grid-template-columns: auto repeat(var(--dsc-usage-weeks), minmax(0, 1fr));
+  grid-template-rows: 13px repeat(7, auto);
+  gap: var(--dsc-usage-gap);
+  align-items: center;
+}
+
+.dsc-usage-month {
+  grid-row: 1;
+  color: var(--dsc-muted);
+  font-size: 10px;
+  line-height: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.dsc-usage-weekday {
+  grid-column: 1;
+  padding-right: 2px;
+  color: var(--dsc-muted);
+  font-size: 9px;
+  line-height: 12px;
+  text-align: right;
+}
+
+.dsc-usage-cell {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--dsc-usage-radius);
+  background: var(--dsc-heat-empty);
+}
+
+.dsc-usage-cell[data-future] {
+  background: transparent;
+}
+
+.dsc-usage-cell[data-level="1"] { background: var(--dsc-heat-1); }
+.dsc-usage-cell[data-level="2"] { background: var(--dsc-heat-2); }
+.dsc-usage-cell[data-level="3"] { background: var(--dsc-heat-3); }
+.dsc-usage-cell[data-level="4"] { background: var(--dsc-heat-4); }
+
+/* One tooltip for the whole plot: it moves between the cells instead of each cell
+   carrying its own, so the card never shows two readings at once. */
+
+.dsc-usage-tip {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 8px;
+  border: 1px solid var(--dsc-border);
+  border-radius: 7px;
+  background: var(--dsc-surface);
+  box-shadow: var(--dsc-shadow-popover);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.dsc-usage-tip-day {
+  color: var(--dsc-muted);
+  font-size: 10px;
+  line-height: 14px;
+}
+
+.dsc-usage-tip-value {
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 15px;
+}
+
+/* Footer: the window's shape on the left, the scale's key on the right. */
+
+.dsc-usage-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  margin-top: auto;
+}
+
+.dsc-usage-stats {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin: 0;
+  min-width: 0;
+}
+
+.dsc-usage-stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+}
+
+.dsc-usage-stat dt {
+  color: var(--dsc-muted);
+  font-size: 10px;
+  line-height: 14px;
+}
+
+.dsc-usage-stat dd {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+}
+
+.dsc-usage-stat-unit {
+  margin-left: 1px;
+  color: var(--dsc-muted);
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.dsc-usage-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  color: var(--dsc-muted);
+  font-size: 10px;
+  line-height: 14px;
+}
+
+.dsc-usage-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--dsc-heat-empty);
+}
+
+.dsc-usage-swatch[data-level="1"] { background: var(--dsc-heat-1); }
+.dsc-usage-swatch[data-level="2"] { background: var(--dsc-heat-2); }
+.dsc-usage-swatch[data-level="3"] { background: var(--dsc-heat-3); }
+.dsc-usage-swatch[data-level="4"] { background: var(--dsc-heat-4); }
+
+/* The seven-day side: header, gridlines, bars and labels share one column. */
+
+.dsc-usage-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding-left: 18px;
+  border-left: 1px solid var(--dsc-border);
+}
+
+.dsc-usage-side-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.dsc-usage-chart {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0 8px;
+  min-height: 190px;
+}
+
+.dsc-usage-axis {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 0 0 43px;
+  color: var(--dsc-muted);
+  font-size: 9px;
+  line-height: 12px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.dsc-usage-bars {
+  grid-column: 2;
+  grid-row: 1;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 43px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.dsc-usage-bar-area {
+  position: relative;
+  min-height: 0;
+}
+
+/* One hairline per labelled step; the baseline closes the plot. The chart does
+   not draw a rule under the bars' values; a value lives in the bar's hover tip. */
+.dsc-usage-gridlines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.dsc-usage-gridlines span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--dsc-border);
+}
+
+.dsc-usage-gridlines span:last-child {
+  border-top-color: var(--dsc-border-strong);
+}
+
+.dsc-usage-bar-columns {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  align-items: end;
+}
+
+.dsc-usage-bar-col {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 100%;
+  min-width: 0;
+  outline: none;
+}
+
+.dsc-usage-bar-col:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--dsc-accent);
+  outline-offset: 1px;
+}
+
+.dsc-usage-bar {
+  width: min(36px, 70%);
+  min-height: 2px;
+  flex: none;
+  border-radius: 4px 4px 2px 2px;
+  background: var(--dsc-chart-1);
+}
+
+/* The reading appears at the top of the bar on hover or keyboard focus, not in
+   a permanent row above the plot. */
+.dsc-usage-bar-tip {
+  position: absolute;
+  left: 50%;
+  z-index: 4;
+  padding: 4px 7px;
+  border: 1px solid var(--dsc-border);
+  border-radius: 6px;
+  background: var(--dsc-surface);
+  box-shadow: var(--dsc-shadow-popover);
+  color: var(--dsc-text);
+  font-size: 9px;
+  line-height: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 3px);
+  transition: opacity 120ms ease, transform 120ms ease;
+}
+
+.dsc-usage-bar-col:hover .dsc-usage-bar-tip,
+.dsc-usage-bar-col:focus-visible .dsc-usage-bar-tip {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.dsc-usage-bar[data-zero] {
+  border-radius: 2px;
+  background: var(--dsc-heat-2);
+}
+
+.dsc-usage-bar-labels {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 5px;
+  min-width: 0;
+}
+
+.dsc-usage-bar-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  min-width: 0;
+}
+
+.dsc-usage-bar-date {
+  color: var(--dsc-text);
+  font-size: 9px;
+  line-height: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dsc-usage-bar-weekday {
+  color: var(--dsc-muted);
+  font-size: 9px;
+  line-height: 12px;
+}
+
+.dsc-usage-today {
+  display: block;
+  min-height: 15px;
+  font-size: 8px;
+  line-height: 13px;
+  white-space: nowrap;
+}
+
+.dsc-usage-bar-label[data-today] .dsc-usage-today {
+  margin-top: 2px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--dsc-text);
+  color: var(--dsc-surface);
+}
+
+.dsc-usage-side-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+  color: var(--dsc-muted);
+  font-size: 9px;
+  line-height: 13px;
+}
+
+.dsc-usage-side-stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.dsc-usage-side-stat b {
+  color: var(--dsc-text);
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Before the first answer the card holds its box and says nothing about the numbers. */
+
+.dsc-usage[data-state="waiting"] .dsc-usage-total-value {
+  color: var(--dsc-text-placeholder);
+}
+
+/* Below the two-column width the seven-day chart moves under the distribution. */
+
+@container (max-width: 560px) {
+  .dsc-usage-board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dsc-usage-main {
+    padding-right: 0;
+  }
+
+  .dsc-usage-side {
+    margin-top: 14px;
+    padding: 14px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--dsc-border);
+  }
+
+  .dsc-usage-chart {
+    min-height: 170px;
+  }
+}
+
+/* At this card width the keys no longer fit beside two rings. `grid-column: 1`
+   on the cache note is load-bearing: leaving it in column 2 creates an implicit
+   second column and the two ring groups stay side by side. */
+@container (max-width: 640px) {
+  .dsc-usage-rings {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 12px;
+  }
+
+  .dsc-usage-cache-note {
+    grid-column: 1;
+  }
+
+  .dsc-usage-ring-body {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+
+  .dsc-usage-ring {
+    width: 64px;
+    height: 64px;
+  }
+}
+
+/* Two rings still sit side by side here, but the keys need the eight pixels the
+   smaller ring frees so a workspace name is not cut to an ellipsis. */
+@container (min-width: 641px) and (max-width: 700px) {
+  .dsc-usage-ring-body {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+
+  .dsc-usage-ring {
+    width: 64px;
+    height: 64px;
+  }
+}
+
+@container (max-width: 360px) {
+  .dsc-usage-legend {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .dsc-usage {
+    padding: 12px 12px 10px;
+  }
+}

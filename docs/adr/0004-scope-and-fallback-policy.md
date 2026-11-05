@@ -9,3 +9,7 @@ The architecture package is separate from the v1 implementation. V1 covers the l
 Consequences: v1 is narrower and more testable; users without `dsh-context` keep the host context surface, and there is no fee UI unless a plugin owns it. `dsh-cost-meter` is uninstalled and removed from the supported matrix.
 
 Considered options: duplicating Context and fee panels (rejected: duplicate UI and inconsistent data), and promising arbitrary plugin compatibility (rejected: untestable).
+
+## Extension note (2026-11-04)
+
+The blank-session usage card is an accepted v1 surface and does not reopen the fee/context-panel exclusion. It is theme-owned, adds a host-half fold and cache, and serves one `GET /api/dsc-usage` snapshot; it shows token usage (workspace, input/output, daily history) and no cost, balance, peak, or context breakdown. The host-half data source and cache are specified in [ADR 0007](0007-token-heatmap-host-fold.md).

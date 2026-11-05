@@ -16,6 +16,12 @@ export interface EffortSliderProps {
 
 const PENDING_ECHO_MS = 12_000
 const DRAG_THRESHOLD_PX = 3
+/**
+ * Colors the ladder below the top tier walks: orange, yellow, pink, purple,
+ * cyan. A deeper ladder clamps to the last step; the top tier always keeps the
+ * slider's end color (accent).
+ */
+const TIER_STEPS = 5
 
 interface PendingSelection {
   readonly id: string | undefined
@@ -62,6 +68,7 @@ export function EffortSlider({ port, language }: EffortSliderProps) {
   const current = options[shownIndex]
   const progress = max <= 0 ? 1 : clamp((live ?? selectedIndex) / max, 0, 1)
   const apex = adjustable && shownIndex === max
+  const tier = clamp(max - shownIndex, 0, TIER_STEPS)
   const knobStyle = { left: `${progress * 100}%` } as CSSProperties
   const fillStyle = { width: `${progress * 100}%` } as CSSProperties
 
@@ -284,7 +291,13 @@ export function EffortSlider({ port, language }: EffortSliderProps) {
   }
 
   return (
-    <span ref={root} className="dsc-effort" data-dsc-effort data-level={shownIndex === max ? 'max' : 'normal'}>
+    <span
+      ref={root}
+      className="dsc-effort"
+      data-dsc-effort
+      data-level={shownIndex === max ? 'max' : 'normal'}
+      data-tier={tier}
+    >
       <button
         ref={trigger}
         type="button"

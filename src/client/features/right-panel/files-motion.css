@@ -1,0 +1,32 @@
+/* The tree's half of the card closes where its travel ends, and the document
+   takes the room. The reference switches both halves in one frame — no column
+   width transition, hidden content out of the hit and focus order at once (see
+   `DESIGN.md` 6.9) — so this file is this repo's own extension: the room
+   arrives instead of appearing.
+
+   The mark the rules hang on is written by the pane layer for the length of one
+   transition, and only when the tree's own hidden state flips. A seam drag, a
+   host panel resize or a session switch moves the same boxes without it, so the
+   geometry keeps tracking the pointer frame for frame.
+
+   The tree pane clips while it moves: its rows are then revealed by the
+   widening strip rather than painted over the document, which is what makes the
+   reopening read as the tree sliding back in. Collapsing shows an empty strip
+   narrowing, because the pane's own header and body leave in the frame the
+   attribute flips. */
+
+body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-pane-motion] [data-dsc-pane-tree] {
+  overflow: hidden;
+  transition: width 0.2s var(--ds-ease-in-out, ease-in-out);
+}
+
+body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-pane-motion] [data-dsc-pane-preview] > :nth-child(2) {
+  transition: padding-left 0.2s var(--ds-ease-in-out, ease-in-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-pane-motion] [data-dsc-pane-tree],
+  body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-pane-motion] [data-dsc-pane-preview] > :nth-child(2) {
+    transition: none;
+  }
+}

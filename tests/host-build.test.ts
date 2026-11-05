@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { apply } from '../src/client/index.ts'
+import { detectHostBuild } from '../src/client/compat/host-build.ts'
+import { hostPrefixBuild } from '../src/client/compat/host-prefixes.ts'
 import type { ThemeHostContext, ThemeLogger } from '../src/client/activation.ts'
 
 function createDocument(frameClass?: string, platform = 'win32') {
@@ -44,7 +46,7 @@ test('a recognized macOS build is reported as best-effort', () => {
   harness.dispose()
 })
 
-test('a recognized Windows rc.5 build is reported as supported', () => {
+test('a recognized Windows 0.2.2-rc.1 build is reported as supported', () => {
   const document = createDocument('mP3x-q_frame')
   const harness = createHarness()
 
@@ -52,6 +54,8 @@ test('a recognized Windows rc.5 build is reported as supported', () => {
 
   assert.equal(document.body.getAttribute('data-dsc-host-build'), 'identified')
   assert.equal(document.body.getAttribute('data-dsc-host-support'), 'supported')
+  assert.equal(detectHostBuild(document).buildId, 'dsh-0.2.2-rc.1-win32')
+  assert.equal(hostPrefixBuild(document), 'windows')
   assert.equal(document.querySelector('[data-dsc-host-diagnostic]'), null)
   assert.ok(document.querySelector('style[data-dsc-theme-tokens]'))
 

@@ -1,6 +1,17 @@
 /**
- * The DSH/Cordis loader registers the package through this host entry. It stays
- * route-free and service-free until a feature proves that Node-side capability
- * is required; the browser half owns the theme itself.
+ * The DSH/Cordis loader registers the package through this host entry. The
+ * browser half owns the theme itself; the one Node-side capability the theme
+ * needs is the usage route, because no host service publishes cross-session
+ * tokens bucketed by local day.
  */
-export function apply(): void {}
+import { mountUsage } from './usage/service.ts'
+
+interface HostContext {
+  get(name: string): unknown
+  inject(names: readonly string[], run: (context: HostContext) => void): unknown
+  effect(run: () => unknown, label?: string): unknown
+}
+
+export function apply(ctx: HostContext): void {
+  mountUsage(ctx)
+}

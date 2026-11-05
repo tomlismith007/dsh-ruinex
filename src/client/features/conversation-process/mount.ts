@@ -1,72 +1,50 @@
+/**
+ * Work steps: show what the turn did, instead of a folded summary line.
+ *
+ * DSH renders a finished turn's work as two disclosures — the turn header
+ * ("completed, took 24m51s") and one activity row per step group ("ran a
+ * command, read files, updated the plan and more"). Collapsed, they are the
+ * only thing a reader sees of a long stretch of work: the summary names the
+ * first three kinds it can count and nothing else, and the rows underneath stay
+ * shut.
+ *
+ * This feature opens them the way a reader would — by clicking the host's own
+ * disclosure buttons — and hides the two headers once they are open, so the
+ * steps themselves are what the transcript shows. Leaf disclosures (one tool
+ * call, one reasoning block) keep their independent state: only the turn and
+ * step-group containers are touched.
+ *
+ * Both halves are a first-party port of `dsh-claude-desktop-theme`'s
+ * `compat/conversation-process.ts` and `features/conversation/process-expanded.css`
+ * (see `scripts/lib/conversation-port.mjs`), mounted together because either one
+ * alone is wrong: the stylesheet without the clicks hides headers over a still
+ * collapsed body, and the clicks without the stylesheet expand into a box the
+ * host still clips at its own height limit.
+ */
 import type { ThemeFeature } from '../../activation.ts'
-import type { ConversationProcessSurfacePort } from '../../contracts/conversation-process.ts'
-
-const STYLE = `
-.dsc-process-count {
-  margin-inline-start: 6px;
-  color: var(--dsc-muted);
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-[data-dsc-process="true"] {
-  /* Host spacing/folding stays in charge; this only marks the annotated group. */
-  --dsc-process-marked: 1;
-}
-`
+import { mountConversationProcess } from '../../compat/conversation-process.ts'
+import { observerAvailable } from '../../compat/dom-observer.ts'
+import processExpandedCss from '../conversation/process-expanded.css'
 
 export const conversationProcessFeature: ThemeFeature = {
   id: 'conversation-process',
   install(env) {
-    const surface: ConversationProcessSurfacePort | undefined = env.host.conversationProcess
-    if (surface === undefined) return
+    const { document, logger, cleanup } = env
 
-    const style = env.document.createElement('style')
-    style.setAttribute('data-dsc-process-style', 'true')
-    style.textContent = STYLE
-    env.document.head.append(style)
+    /* The sheet is the reference's own, rewritten for this repo's body marker by
+       the port; it names no host class, so no prefix aliasing is needed. It lives
+       beside the conversation feature because that is the reference's layout. */
+    const style = document.createElement('style')
+    style.setAttribute('data-dsc-process-expanded', 'true')
+    style.textContent = processExpandedCss
+    document.head.append(style)
+    cleanup.add(() => style.remove())
 
-    const summaries = new Map<HTMLElement, HTMLSpanElement>()
+    // The adapter observes a live document through the ambient observer API.
+    if (!observerAvailable(document)) return
 
-    const sync = () => {
-      const allGroups = surface.groups()
-      const turnGroups = allGroups.filter(group => group.hasAttribute('data-turn-process'))
-      const groups = new Set(turnGroups.length > 0 ? turnGroups : allGroups)
-      for (const [group, summary] of summaries) {
-        if (groups.has(group) && group.isConnected) continue
-        summary.remove()
-        group.removeAttribute('data-dsc-process')
-        summaries.delete(group)
-      }
-      for (const group of groups) {
-        const nested = group.querySelectorAll('[data-step-process]').length
-        const count = nested + (group.hasAttribute('data-step-process') ? 1 : 0)
-        if (count === 0) continue
-        group.setAttribute('data-dsc-process', 'true')
-        let summary = summaries.get(group)
-        if (summary === undefined) {
-          summary = env.document.createElement('span')
-          summary.className = 'dsc-process-count'
-          summary.setAttribute('aria-hidden', 'true')
-          group.append(summary)
-          summaries.set(group, summary)
-        }
-        const text = `${count} ${count === 1 ? 'step' : 'steps'}`
-        if (summary.textContent !== text) summary.textContent = text
-      }
-    }
-
-    const off = surface.subscribe(sync)
-    sync()
-
-    env.cleanup.add(() => {
-      off()
-      for (const [group, summary] of summaries) {
-        summary.remove()
-        group.removeAttribute('data-dsc-process')
-      }
-      summaries.clear()
-      style.remove()
-    })
+    cleanup.add(mountConversationProcess(document, error => {
+      logger.error('conversation: process expansion failed', error)
+    }))
   },
 }

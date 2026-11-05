@@ -1,0 +1,80 @@
+/* The Files page's header, wherever the host draws it (DESIGN.md §6.9).
+
+   Host 0.2.2 moved this row out of `[data-files-root]`: it now sits beside the
+   navigator, as `[data-files-page] > header + [data-files-content] > root`.
+   `compat/files-pane.ts` marks the row with `[data-dsc-files-header]` after it
+   puts the filter and the tree toggle there. The old root-child rules in
+   `right-panel.css` still dress builds that keep the header inside the root;
+   this sheet only adds the shape those rules cannot reach, so neither host
+   build needs the other's rules to be rewritten. */
+
+/* The reference's one-line filter row: 32px, the 26px field starting at the
+   card's gutter, no rule under it. The host draws 38px and its path label is
+   not shown — the filter takes the path's seat and the controls keep the row's
+   end. */
+body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-header] {
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: var(--dsc-rp-right-panel-strip-height);
+  min-width: 0;
+  margin: 0;
+  padding: 0 var(--dsc-rp-right-panel-gutter);
+  gap: 4px;
+  border-bottom: 0;
+}
+
+body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-header] > [data-files-path] {
+  display: none;
+}
+
+/* The reference's row leads with its field and trails its affordances. The
+   plugin's own two controls lead, so they are kept out of this seat. */
+body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-header] > :last-child:not([data-dsc-files-filter]):not([data-dsc-files-toggle]) {
+  margin-left: auto;
+}
+
+/* Inside a tiled pane the native path, reload and open-in-app controls are all
+   in More (`compat/pane-chrome.ts`), so the row is the filter alone. The tree
+   control stays in the DOM and is hidden by the existing pane rule that puts
+   the switch on the caption; hiding it with `display: none` does not stop it
+   from being clicked. */
+body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-pane] [data-dsc-files-header] > :not([data-dsc-files-filter]):not([data-dsc-files-toggle]) {
+  display: none;
+}
+
+/* A placed tree is the whole Files pane, so the page is the header band over the
+   navigator rather than a second grid row inside the root. The root keeps the
+   two-column grid and the landing block; only its first row disappears. */
+body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-pane]:not([data-dsc-pane-tree]) [data-files-page] {
+  min-height: 0;
+}
+
+body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-pane]:not([data-dsc-pane-tree]) [data-files-page] > [data-files-content] {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-pane]:not([data-dsc-pane-tree]) [data-files-page] [data-files-root]:not([data-dsc-files-combined]):not([data-dsc-files-compact]) {
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-pane]:not([data-dsc-pane-tree]) [data-files-page] [data-files-root]:not([data-dsc-files-combined]):not([data-dsc-files-compact]) > [data-files-body] {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-pane]:not([data-dsc-pane-tree]) [data-files-page] [data-files-root]:not([data-dsc-files-combined]):not([data-dsc-files-compact]) > [data-dsc-files-landing] {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+/* Once the tree is put away the whole column goes with it, including this row;
+   the root's own re-open control takes the leading edge. `:has` keeps the state
+   on the root, which is where `files-pane.ts` writes it. */
+body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-files-page]:has([data-files-root][data-dsc-files-tree="hidden"]) > [data-dsc-files-header] {
+  display: none;
+}

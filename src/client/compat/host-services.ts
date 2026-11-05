@@ -1,10 +1,13 @@
 import type { HostServices } from '../contracts/host.ts'
 import type { SearchItem, SearchPort, SearchSnapshot, SearchSurfacePort } from '../contracts/search.ts'
-import type { SettingsPort, SettingsSectionPort, SettingsSnapshot, SettingsSurfacePort } from '../contracts/settings.ts'
+import type {
+  SettingsLauncherPort, SettingsPort, SettingsSectionPort, SettingsSnapshot, SettingsSurfacePort,
+} from '../contracts/settings.ts'
 import { DEFAULT_APPEARANCE, DEFAULT_FEATURE_FLAGS, FEATURE_TOGGLES } from '../contracts/settings.ts'
 import { persistMount } from '../core/persistent.ts'
 import type {
-  SessionGroup, SidebarGroupsPort, SidebarGroupsSnapshot, SidebarGroupsSurfacePort,
+  SessionGroup, SidebarFooterActionProps, SidebarFooterActionsPort,
+  SidebarGroupsPort, SidebarGroupsSnapshot, SidebarGroupsSurfacePort,
 } from '../contracts/sidebar.ts'
 import type {
   SidebarActionProps, SidebarActionsPort, SidebarPanel, SidebarPanelsPort, SidebarPanelsSnapshot, SidebarPanelsSurfacePort,
@@ -12,7 +15,6 @@ import type {
 import type {
   ConversationHeaderPort, ConversationHeaderSurfacePort, HeaderSnapshot,
 } from '../contracts/conversation-header.ts'
-import type { ConversationProcessSurfacePort } from '../contracts/conversation-process.ts'
 import type { ConversationNoticesSurfacePort } from '../contracts/conversation-notices.ts'
 import type { ConversationScrollSurfacePort } from '../contracts/conversation-scroll.ts'
 import type {
@@ -29,8 +31,12 @@ import type {
 } from '../contracts/composer-context.ts'
 import type { ComposerHostSurfacesPort } from '../contracts/composer-host-surfaces.ts'
 import type { RightSidebarStatusPort } from '../contracts/right-sidebar-status.ts'
+import type { RightPanelRect, SidebarRightPort, SidebarTabRecord } from '../contracts/right-panel.ts'
 import type { BottomWorkbenchPort } from '../contracts/bottom-workbench.ts'
 import type { BrowserEntryPort } from '../contracts/browser-entry.ts'
+import type { FileActionOutcome, FileActionsPort } from '../contracts/file-actions.ts'
+import type { MascotSignalsPort } from '../contracts/mascot.ts'
+import { createMascotSignals } from './mascot-signals.ts'
 
 const SETTINGS_ENTRY = 'ui-skin-deepclaude'
 
@@ -84,10 +90,58 @@ interface ListStore<T> {
   subscribe(listener: () => void): () => void
 }
 
+/** The live event feed a session binding exposes; only `subscribe` is used. */
+interface SessionBindingLike {
+  readonly eventSource?: ListStore<unknown>
+}
+
+/** The chat target a conversation binding exposes; read-only structural view. */
+interface ChatTargetLike {
+  getSnapshot(): unknown
+  subscribe(listener: () => void): () => void
+}
+
+/** One entry of the host's open-tab list; every field is read defensively. */
+interface RawSidebarTab {
+  readonly sessionId?: string
+  readonly tabId?: string
+  readonly kind?: string
+  readonly contentId?: string
+}
+
+/** The host's right-sidebar controller; only `openTab` is guaranteed. */
+interface RawSidebarRight {
+  openTab?(kind: string, options?: unknown): void
+  readonly openTabs?: ListStore<readonly RawSidebarTab[]>
+  focus?(tabId: string): void
+  close?(tabId: string): void
+  toggleExpanded?(): void
+  isExpanded?(): boolean
+  float?(tabId: string, rect?: unknown): void
+  dock?(paneId: string): void
+}
+
+/** The two `remote.session` calls `dsh-client-ui-open-in-app` drives. */
+interface RemoteWorkspacePaths {
+  openWorkspacePath(request: {
+    readonly path: string
+    readonly action?: 'reveal'
+  }): Promise<{ readonly ok?: boolean } | undefined>
+  canOpenWorkspacePath?(): Promise<{ readonly ok?: boolean; readonly value?: boolean } | undefined>
+}
+
 /** The subset of the DSH/Cordis context the theme's host adapter reads. */
 export interface RuntimeHostContext {
   readonly configForms?: { get(id: string): ConfigFormPort | undefined }
-  readonly sessions?: { readonly list?: ListStore<SessionList> }
+  readonly sessions?: {
+    readonly list?: ListStore<SessionList>
+    binding?(id: string): SessionBindingLike | null
+  }
+  readonly uiConversation?: {
+    binding(id: string): {
+      target(name: string): ChatTargetLike | null
+    } | null
+  }
   readonly workspaces?: { readonly list?: ListStore<WorkspaceList> }
   readonly uiWorkspace?: {
     openSession?(id: string): void
@@ -99,7 +153,8 @@ export interface RuntimeHostContext {
   }
   readonly get?: (name: string) => unknown
   readonly betterSidebar?: { readonly version?: string; readonly features?: readonly string[] }
-  readonly sidebarRight?: { openTab?(kind: string, options?: unknown): void }
+  readonly remote?: { readonly session?: RemoteWorkspacePaths }
+  readonly sidebarRight?: RawSidebarRight
   readonly sidebarRightTabs?: { get?(kind: string): unknown }
   readonly uiSession?: {
     readonly sessionStatus?: ListStore<ReadonlyMap<string, SessionStatus>>
@@ -151,11 +206,28 @@ export interface RuntimeHostContext {
         readonly label?: string | (() => string)
       }
     }[]
+    entries?(key: string): readonly {
+      readonly options: {
+        readonly id?: string
+        readonly order?: number
+      }
+      /** Owners may attach a shared store; the settings shell publishes its dialog. */
+      readonly store?: SettingsShellStoreDecl
+    }[]
     subscribe(key: string, listener: () => void): () => void
     inject?(name: string, register: () => unknown): unknown
     register?(options: Record<string, unknown>, component: unknown): unknown
   }
 }
+
+/** Structural view of the settings shell store `ui-settings-general` owns. */
+interface SettingsShellInstance {
+  readonly actions?: { open?: () => void }
+}
+interface SettingsShellHandle {
+  create?(scopeKey?: string): SettingsShellInstance
+}
+type SettingsShellStoreDecl = SettingsShellHandle | (() => SettingsShellHandle)
 
 /** Read a Cordis service without requiring it in the client fiber's inject list. */
 type ServiceName = Exclude<keyof RuntimeHostContext, 'get'>
@@ -544,35 +616,6 @@ function createConversationHeaderSurface(document: Document): ConversationHeader
 }
 
 
-function createConversationProcessSurface(document: Document): ConversationProcessSurfacePort {
-  const root = document.querySelector<HTMLElement>('[data-slot="main.conversation"]') ?? document.body
-  const view = document.defaultView
-  const listeners = new Set<() => void>()
-  let observer: MutationObserver | null = null
-  return {
-    groups() {
-      return [...root.querySelectorAll<HTMLElement>('[data-turn-process], [data-step-process]')]
-    },
-    subscribe(listener) {
-      listeners.add(listener)
-      if (listeners.size === 1 && view !== null) {
-        observer = new view.MutationObserver(() => {
-          for (const item of listeners) item()
-        })
-        observer.observe(root, { childList: true, subtree: true })
-      }
-      return () => {
-        listeners.delete(listener)
-        if (listeners.size === 0) {
-          observer?.disconnect()
-          observer = null
-        }
-      }
-    },
-  }
-}
-
-
 function createConversationNoticesSurface(document: Document): ConversationNoticesSurfacePort {
   const root = document.querySelector<HTMLElement>('[data-slot="main.conversation"]') ?? document.body
   const view = document.defaultView
@@ -956,6 +999,54 @@ function createBottomWorkbenchPort(context: RuntimeHostContext): BottomWorkbench
   return { getSnapshot: () => ({ available, features }) }
 }
 
+/**
+ * Reach the workspace-path remote without naming `remote.session` in the client
+ * fiber's inject list: a host build without that service would fail the whole
+ * plugin's activation, and the Files menu only wants it for two optional items.
+ */
+function remoteWorkspacePaths(context: RuntimeHostContext): RemoteWorkspacePaths | undefined {
+  try {
+    const direct = context.get?.('remote.session') as RemoteWorkspacePaths | undefined
+    if (typeof direct?.openWorkspacePath === 'function') return direct
+  } catch {
+    // A host without the namespaced lookup falls through to the parent service.
+  }
+  return service(context, 'remote')?.session
+}
+
+function createFileActionsPort(context: RuntimeHostContext): FileActionsPort {
+  const session = remoteWorkspacePaths(context)
+  const reachable = typeof session?.openWorkspacePath === 'function'
+  /* The host answers this once, and the answer can only narrow the menu: a probe
+     that fails says nothing about the call the reader is about to make, so an
+     unanswered probe leaves the items in place. */
+  let probed: boolean | undefined
+  let probing = false
+  const probe = () => {
+    if (probing) return
+    probing = true
+    void Promise.resolve(session?.canOpenWorkspacePath?.())
+      .then(result => { probed = result?.ok === true ? result.value !== false : undefined })
+      .catch(() => { probing = false })
+  }
+  const call = async (path: string, action?: 'reveal'): Promise<FileActionOutcome> => {
+    try {
+      const result = await session?.openWorkspacePath(action === undefined ? { path } : { path, action })
+      return result?.ok === true ? 'ok' : 'unavailable'
+    } catch {
+      return 'unavailable'
+    }
+  }
+  return {
+    available() {
+      probe()
+      return probed ?? reachable
+    },
+    open: path => call(path),
+    reveal: path => call(path, 'reveal'),
+  }
+}
+
 function createBrowserEntryPort(context: RuntimeHostContext): BrowserEntryPort {
   const tabs = service(context, 'sidebarRightTabs')
   const sidebar = service(context, 'sidebarRight')
@@ -967,6 +1058,61 @@ function createBrowserEntryPort(context: RuntimeHostContext): BrowserEntryPort {
     open() {
       if (available) sidebar?.openTab?.('browser')
     },
+  }
+}
+
+/**
+ * The right-panel port. `openTab` alone is not enough: the pane layer needs the
+ * open-tab store to know what to tile and the float/dock primitives to place
+ * it. A host that lacks either degrades to the CSS-only panel.
+ */
+function createRightPanelPort(context: RuntimeHostContext): SidebarRightPort | null {
+  const sidebar = service(context, 'sidebarRight')
+  if (sidebar === undefined || sidebar === null) return null
+  const store = sidebar.openTabs
+  if (store === undefined || typeof store.getSnapshot !== 'function') return null
+  const openTab = typeof sidebar.openTab === 'function' ? sidebar.openTab.bind(sidebar) : null
+  if (openTab === null) return null
+
+  const read = (): SidebarTabRecord[] => {
+    let raw: readonly RawSidebarTab[] = []
+    try {
+      raw = store.getSnapshot() ?? []
+    } catch {
+      raw = []
+    }
+    if (!Array.isArray(raw)) return []
+    const records: SidebarTabRecord[] = []
+    for (const item of raw) {
+      if (item === null || typeof item !== 'object') continue
+      const tabId = typeof item.tabId === 'string' ? item.tabId : null
+      if (tabId === null || tabId.length === 0) continue
+      records.push({
+        sessionId: typeof item.sessionId === 'string' ? item.sessionId : '',
+        tabId,
+        kind: typeof item.kind === 'string' ? item.kind : '',
+        ...(typeof item.contentId === 'string' ? { contentId: item.contentId } : {}),
+      })
+    }
+    return records
+  }
+
+  const focus = typeof sidebar.focus === 'function' ? sidebar.focus.bind(sidebar) : null
+  const close = typeof sidebar.close === 'function' ? sidebar.close.bind(sidebar) : null
+  const toggleExpanded = typeof sidebar.toggleExpanded === 'function' ? sidebar.toggleExpanded.bind(sidebar) : null
+  const isExpanded = typeof sidebar.isExpanded === 'function' ? sidebar.isExpanded.bind(sidebar) : null
+  const float = typeof sidebar.float === 'function' ? sidebar.float.bind(sidebar) : null
+  const dock = typeof sidebar.dock === 'function' ? sidebar.dock.bind(sidebar) : null
+
+  return {
+    openTabs: { getSnapshot: read, subscribe: listener => store.subscribe(listener) },
+    openTab: (kind, options) => { openTab(kind, options) },
+    focus: tabId => { focus?.(tabId) },
+    ...(close === null ? {} : { close: (tabId: string) => { close(tabId) } }),
+    ...(toggleExpanded === null ? {} : { toggleExpanded: () => { toggleExpanded() } }),
+    ...(isExpanded === null ? {} : { isExpanded: () => isExpanded() }),
+    ...(float === null ? {} : { float: (tabId: string, rect?: RightPanelRect) => { float(tabId, rect) } }),
+    ...(dock === null ? {} : { dock: (paneId: string) => { dock(paneId) } }),
   }
 }
 
@@ -1052,6 +1198,47 @@ function createSidebarActionsPort(context: RuntimeHostContext): SidebarActionsPo
   }
 }
 
+function createSidebarFooterActionsPort(context: RuntimeHostContext): SidebarFooterActionsPort | undefined {
+  const slots = service(context, 'slots')
+  if (slots === undefined || typeof slots.inject !== 'function' || typeof slots.register !== 'function') return undefined
+  return {
+    register(options) {
+      return asDisposer(slots.inject?.('sidebar.footer.action', () => slots.register?.({
+        name: 'sidebar.footer.action',
+        id: options.id,
+        order: options.order ?? 10,
+        locale: options.locale ?? 'dsh-deepclaude',
+      }, options.component as unknown as (props: SidebarFooterActionProps) => unknown)))
+    },
+  }
+}
+
+/**
+ * Reach the settings dialog the host already owns. `sidebar.settings` carries
+ * the shell store whose `create()` returns the singleton instance, so opening
+ * through it respects every close/select path the host wires up.
+ */
+function createSettingsLauncherPort(context: RuntimeHostContext): SettingsLauncherPort | undefined {
+  const slots = service(context, 'slots')
+  const entries = slots?.entries
+  if (entries === undefined) return undefined
+  return {
+    open() {
+      try {
+        const declaration = entries.call(slots, 'sidebar.settings')[0]?.store
+        if (declaration === undefined) return false
+        const handle = typeof declaration === 'function' ? declaration() : declaration
+        const actions = handle.create?.().actions
+        if (actions === undefined || typeof actions.open !== 'function') return false
+        actions.open()
+        return true
+      } catch {
+        return false
+      }
+    },
+  }
+}
+
 function createSettingsSurface(document: Document): SettingsSurfacePort {
   return {
     mount(element) {
@@ -1077,6 +1264,8 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
     settingsSection?: SettingsSectionPort
     search?: SearchPort
     searchSurface?: SearchSurfacePort
+    settingsLauncher?: SettingsLauncherPort
+    sidebarFooterActions?: SidebarFooterActionsPort
     sidebarGroups?: SidebarGroupsPort
     sidebarGroupsSurface?: SidebarGroupsSurfacePort
     sidebarPanels?: SidebarPanelsPort
@@ -1084,7 +1273,6 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
     sidebarActions?: SidebarActionsPort
     conversationHeader?: ConversationHeaderPort
     conversationHeaderSurface?: ConversationHeaderSurfacePort
-    conversationProcess?: ConversationProcessSurfacePort
     conversationNotices?: ConversationNoticesSurfacePort
     conversationScroll?: ConversationScrollSurfacePort
     composerModel?: ComposerModelPort
@@ -1097,8 +1285,11 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
     composerContextSurface?: ComposerContextSurfacePort
     composerHostSurfaces?: ComposerHostSurfacesPort
     rightSidebarStatus?: RightSidebarStatusPort
+    rightPanel?: SidebarRightPort
     bottomWorkbench?: BottomWorkbenchPort
     browserEntry?: BrowserEntryPort
+    fileActions?: FileActionsPort
+    mascotSignals?: MascotSignalsPort
   } = {}
 
   try {
@@ -1111,6 +1302,15 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
     }
   } catch {
     // A missing settings transport is a normal degraded host.
+  }
+
+  try {
+    const launcher = createSettingsLauncherPort(context)
+    if (launcher !== undefined) services.settingsLauncher = launcher
+    const footer = createSidebarFooterActionsPort(context)
+    if (footer !== undefined) services.sidebarFooterActions = footer
+  } catch {
+    // A missing slot ledger is a normal degraded host.
   }
 
   services.search = createSearchPort(context)
@@ -1126,11 +1326,12 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
     // A missing session/workspace catalog is a normal degraded host.
   }
 
-  if (document.querySelector('[data-slot="conversation.session.header.utilities"], [data-slot="conversation.header"]') !== null) {
-    services.conversationHeader = createConversationHeaderPort(document)
-    services.conversationHeaderSurface = createConversationHeaderSurface(document)
-  }
-  services.conversationProcess = createConversationProcessSurface(document)
+  // Never probe the header here: host services resolve during plugin activation,
+  // and the client loads every plugin before it mounts the React tree, so the
+  // conversation header does not exist yet on a cold boot. The surface keeps a
+  // body observer and mounts into the header as soon as it renders.
+  services.conversationHeader = createConversationHeaderPort(document)
+  services.conversationHeaderSurface = createConversationHeaderSurface(document)
   services.conversationNotices = createConversationNoticesSurface(document)
   services.conversationScroll = createConversationScrollSurface(document)
   const composerModel = createComposerModelPort(context, document)
@@ -1157,8 +1358,12 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
   const sidebarActions = createSidebarActionsPort(context)
   if (sidebarActions !== undefined) services.sidebarActions = sidebarActions
   services.rightSidebarStatus = createRightSidebarStatusPort(context)
+  const rightPanel = createRightPanelPort(context)
+  if (rightPanel !== null) services.rightPanel = rightPanel
   services.bottomWorkbench = createBottomWorkbenchPort(context)
   services.browserEntry = createBrowserEntryPort(context)
+  services.fileActions = createFileActionsPort(context)
+  services.mascotSignals = createMascotSignals(context, document)
 
   try {
     const panels = createSidebarPanelsPort(context, document)

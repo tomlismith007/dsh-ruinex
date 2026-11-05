@@ -6,8 +6,11 @@
  * the DeepSeek brand slot and every host click handler remain untouched.
  */
 export const SIDEBAR_CSS = `
+/*
+ * The seam's hairline is drawn on the frame (see SHELL_CSS): the host renders
+ * every slot anchor as display:contents, so a border here would never paint.
+ */
 body[data-dsh-deepclaude] [data-slot="sidebar"] {
-  border-inline-end: 0.5px solid var(--dsc-border);
   font-family: var(--dsc-font-ui);
 }
 
@@ -343,17 +346,6 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] button[data
   line-height: 18px;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] button[data-signed-out]:not([data-collapsed="true"])::after {
-  content: "";
-  width: 6px;
-  height: 6px;
-  flex: none;
-  margin-inline: 2px 3px;
-  border-right: 1.5px solid var(--dsc-muted);
-  border-bottom: 1.5px solid var(--dsc-muted);
-  transform: rotate(45deg) translateY(-1px);
 }
 
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] button[data-signed-out][data-collapsed="true"] {

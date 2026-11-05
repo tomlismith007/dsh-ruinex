@@ -8,7 +8,7 @@ import { apply } from '../src/client/index.ts'
 import type { ThemeHostContext, ThemeLogger } from '../src/client/activation.ts'
 import { settingsFeature } from '../src/client/features/settings/mount.ts'
 import { baseTokensFeature, themeTokensFeature } from '../src/client/theme/mount.ts'
-import { DEFAULT_APPEARANCE, DEFAULT_FEATURE_FLAGS, FEATURE_TOGGLES } from '../src/client/contracts/settings.ts'
+import { DEFAULT_APPEARANCE, DEFAULT_FEATURE_FLAGS, FEATURE_GROUPS, FEATURE_TOGGLES } from '../src/client/contracts/settings.ts'
 import { Simulate } from 'react-dom/test-utils'
 import type {
   SettingsPort, SettingsSectionOptions, SettingsSnapshot, SettingsSurfacePort,
@@ -114,6 +114,8 @@ test('settings shell writes enable and density, applies density, and cleans up',
   assert.ok(document.querySelector('style[data-dsc-settings-style]'))
   const toggle = section.querySelector<HTMLButtonElement>('[role="switch"]')
   assert.ok(toggle)
+  assert.ok(toggle.classList.contains('dsc-toggle'))
+  assert.ok(toggle.querySelector('.dsc-toggle-knob'))
   assert.equal(toggle.getAttribute('aria-checked'), 'true')
 
   await act(async () => toggle.click())
@@ -230,6 +232,7 @@ test('theme-owned settings copy follows the host language live', async () => {
   assert.ok(section)
   assert.ok(section.querySelector('[aria-label="Enabled"]'))
   assert.ok(section.querySelector('[aria-label="Search"]'))
+  assert.ok(section.querySelector('[aria-label="Usage card"]'))
 
   await act(async () => {
     document.documentElement.lang = 'zh-CN'
@@ -238,8 +241,9 @@ test('theme-owned settings copy follows the host language live', async () => {
 
   assert.ok(section.querySelector('[aria-label="启用"]'))
   assert.ok(section.querySelector('[aria-label="搜索"]'))
+  assert.ok(section.querySelector('[aria-label="用量卡片"]'))
   assert.equal(section.querySelector('[aria-label="Enabled"]'), null)
-  assert.match(section.textContent ?? '', /底部工作台: 未安装/)
+  assert.match(section.textContent ?? '', /底部工作台 未安装/)
 
   act(() => dispose?.())
 })
@@ -266,11 +270,18 @@ test('optional integrations are detected automatically with no manual toggles', 
 
   const chips = Array.from(document.querySelectorAll<HTMLElement>('.dsc-settings-integration'))
     .map(chip => chip.textContent)
-  assert.ok(chips.includes('Bottom workbench: available'))
-  assert.ok(chips.includes('Browser: available'))
-  assert.ok(chips.includes('Search: not installed'))
+  assert.ok(chips.includes('Bottom workbench available'))
+  assert.ok(chips.includes('Browser available'))
+  assert.ok(chips.includes('Search not installed'))
   const switches = document.querySelectorAll('[data-dsc-settings] [role="switch"]')
   assert.equal(switches.length, 1 + FEATURE_TOGGLES.length)
+  for (const toggle of switches) assert.ok(toggle.classList.contains('dsc-toggle'))
+  const titles = Array.from(document.querySelectorAll('.dsc-settings-group-title')).map(title => title.textContent)
+  assert.deepEqual(titles, [...FEATURE_GROUPS.map(group => group.label), 'Appearance'])
+  const counts = Array.from(document.querySelectorAll('.dsc-settings-group-count')).map(count => count.textContent)
+  assert.ok(counts.some(text => /^\d+ \/ \d+ on$/.test(text ?? '')))
+  assert.ok(document.querySelector('[aria-label="Usage card"]'))
+  assert.equal(document.querySelector('[aria-label="Usage heatmap"]'), null)
 
   act(() => dispose?.())
 
@@ -285,8 +296,8 @@ test('optional integrations are detected automatically with no manual toggles', 
 
   const remounted = Array.from(document.querySelectorAll<HTMLElement>('.dsc-settings-integration'))
     .map(chip => chip.textContent)
-  assert.ok(remounted.includes('Bottom workbench: not installed'))
-  assert.ok(remounted.includes('Browser: not installed'))
+  assert.ok(remounted.includes('Bottom workbench not installed'))
+  assert.ok(remounted.includes('Browser not installed'))
 
   act(() => dispose?.())
 })
@@ -315,17 +326,22 @@ test('density control supports arrow keys and every control has an accessible na
 
   const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-dsc-settings] button'))
   assert.ok(buttons.length > 0)
+  const clearDrafts = document.querySelector<HTMLButtonElement>('#dsc-clear-drafts')
+  assert.ok(clearDrafts)
   for (const button of buttons) {
     assert.ok((button.getAttribute('aria-label') ?? button.textContent ?? '').trim().length > 0)
+    if (button === clearDrafts) {
+      assert.equal(button.getAttribute('role'), null)
+      continue
+    }
     assert.ok(['switch', 'radio'].includes(button.getAttribute('role') ?? ''))
   }
-  for (const input of document.querySelectorAll<HTMLInputElement>('[data-dsc-settings] input')) {
-    assert.ok((input.getAttribute('aria-label') ?? '').trim().length > 0)
-  }
+  const inputs = document.querySelectorAll<HTMLInputElement>('[data-dsc-settings] input')
+  assert.equal(inputs.length, 0)
   harness.dispose()
 })
 
-test('accent, radius, and font controls write and apply through tokens', async () => {
+test('appearance controls are gone and no longer override tokens', async () => {
   const document = createDocument()
   const harness = createHarness()
   const settings = createSettingsPort()
@@ -339,24 +355,13 @@ test('accent, radius, and font controls write and apply through tokens', async (
     })
   })
 
-  const accent = document.querySelector<HTMLInputElement>('input[aria-label="Accent"]')
-  const radius = document.querySelector<HTMLInputElement>('input[aria-label="Radius"]')
-  const font = document.querySelector<HTMLInputElement>('input[aria-label="UI font"]')
-  assert.ok(accent)
-  assert.ok(radius)
-  assert.ok(font)
-  await act(async () => {
-    accent.value = '#123456'
-    Simulate.change(accent)
-    radius.value = '12'
-    Simulate.change(radius)
-    font.value = 'Inter'
-    Simulate.change(font)
-  })
-  assert.deepEqual(settings.writes.slice(-3), [{ accent: '#123456' }, { radius: 12 }, { font: 'Inter' }])
-  assert.equal(document.body.style.getPropertyValue('--dsc-accent'), '#123456')
-  assert.equal(document.body.style.getPropertyValue('--dsc-radius'), '12px')
-  assert.match(document.body.style.getPropertyValue('--dsc-font-ui'), /Inter/)
+  assert.equal(document.querySelector('input[aria-label="Accent"]'), null)
+  assert.equal(document.querySelector('input[aria-label="Radius"]'), null)
+  assert.equal(document.querySelector('input[aria-label="UI font"]'), null)
+  assert.equal(document.body.style.getPropertyValue('--dsc-accent'), '')
+  assert.equal(document.body.style.getPropertyValue('--dsc-radius'), '')
+  assert.equal(document.body.style.getPropertyValue('--dsc-font-ui'), '')
+  assert.equal(document.body.getAttribute('data-dsc-density'), 'comfortable')
   harness.dispose()
 })
 

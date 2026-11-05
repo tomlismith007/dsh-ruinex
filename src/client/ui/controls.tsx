@@ -19,25 +19,25 @@ export function Row({ id, label, description, children }: RowProps) {
   )
 }
 
-export interface SwitchProps {
+export interface ToggleProps {
   readonly id: string
   readonly label: string
   readonly checked: boolean
   readonly onChange: (checked: boolean) => void
 }
 
-export function Switch({ id, label, checked, onChange }: SwitchProps) {
+export function Toggle({ id, label, checked, onChange }: ToggleProps) {
   return (
     <button
       id={id}
       type="button"
-      className="dsc-switch"
+      className="dsc-toggle"
       role="switch"
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
     >
-      <span className="dsc-switch-thumb" aria-hidden="true" />
+      <span className="dsc-toggle-knob" aria-hidden="true" />
     </button>
   )
 }

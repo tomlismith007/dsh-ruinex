@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>Right panel fixture</title>
+<style>
+  /* Host shell approximation: the theme owns the card, not this frame. */
+  html, body { margin: 0; height: 100%; }
+  body { font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; background: #fff; color: #0b0b0b; }
+  .frame { display: flex; height: 100vh; }
+  .center { flex: 1; min-width: 0; padding: 24px 32px; }
+  .rightbarCol { width: 620px; flex: none; background: var(--dsc-rp-canvas, #f7f7f7); }
+  .conversation { font-size: 14px; line-height: 20px; max-width: 640px; }
+  .conversation h1 { font-size: 16px; font-weight: 600; margin: 0 0 12px; }
+  .conversation p { margin: 0 0 10px; color: #3f3f3c; }
+  .bubble { background: #f0f0ee; border-radius: 10px; padding: 10px 12px; width: fit-content; margin-left: auto; }
+
+  /* Host layout approximation for the DockKit column, strip and Files body.
+     The theme dresses these nodes; it does not create their layout. */
+  .rightbarCol { display: flex; }
+  [data-sidebar-right-session] { display: flex; width: 100%; }
+  [data-sidebar-right-panel] { display: flex; flex: 1; min-width: 0; }
+  [data-dockkit-surface] { display: flex; flex-direction: column; flex: 1; min-width: 0; position: relative; }
+  /* DockKit turns a floated leaf into a viewport-fixed window; the theme writes
+     the four viewport coordinates on top of that box. */
+  [data-dockkit-content][data-dockkit-float] { position: fixed; }
+  [data-dockkit-strip] { display: flex; align-items: center; flex: none; }
+  [data-dockkit-pane] { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  [data-dockkit-content] { display: flex; flex-direction: column; min-height: 0; }
+  /* DockKit draws a float header as one flex row: title, then controls. */
+  /* The host renders a float grip only on a window it floats. */
+  [data-dockkit-content]:not([data-dockkit-float]) [data-dockkit-float-grip] { display: none; }
+  [data-dockkit-float-grip] { display: flex; align-items: center; gap: 2px; }
+  [data-dockkit-float-title] { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  [data-dockkit-float-grip] button { display: inline-flex; align-items: center; justify-content: center; }
+  [data-files-root] { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  [data-files-body] { flex: 1; overflow: auto; }
+  [data-files-entry] { display: block; }
+  [data-dockkit-surface] button {
+    appearance: none; border: 0; background: none; font: inherit; color: inherit;
+    display: inline-flex; align-items: center; cursor: pointer;
+  }
+  [data-dockkit-surface] svg { flex: none; }
+</style>
+</head>
+<body data-dsh-deepclaude="true">
+<div data-slot="root"><div class="frame">
+  <main class="center">
+    <div class="conversation">
+      <h1>你好</h1>
+      <p class="bubble">你好</p>
+      <p>这是一个用于右栏视觉核对的宿主近似页面：主题只负责右栏的卡片、标签条、文件树与窗格，外框布局由宿主提供。</p>
+      <p>右栏应当是一张 8px 内缩、12px 圆角、1px #d7d7d6 描边、双层阴影的浮动卡片。</p>
+    </div>
+  </main>
+  <div class="rightbarCol">
+    <div data-sidebar-right-session="fixture">
+      <aside data-sidebar-right-panel data-sidebar-right-open>
+        <div data-dockkit-surface>
+          <div data-dockkit-strip>
+            <button type="button" data-dockkit-tab="files" aria-selected="true" data-dsc-files-tab>
+              <span data-dockkit-tab-title><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 2h6l4 4v8H3z"/></svg>文件</span>
+            </button>
+            <button type="button" data-dockkit-tab="terminal" aria-selected="false">
+              <span data-dockkit-tab-title><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M5 7l2 1.5L5 10"/></svg>终端</span>
+            </button>
+            <button type="button" data-dockkit-tab="browser" aria-selected="false">
+              <span data-dockkit-tab-title><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12"/></svg>浏览器</span>
+            </button>
+            <div data-dockkit-strip-chrome>
+              <button type="button" aria-label="搜索文件"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="7" cy="7" r="4.2"/><path d="M10.2 10.2 13 13"/></svg></button>
+              <button type="button" aria-label="放大面板"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M6 2H2v4M10 14h4v-4M14 6V2h-4M2 10v4h4"/></svg></button>
+            </div>
+          </div>
+          <div data-dockkit-divider></div>
+          <div data-dockkit-content="files">
+            <div data-dockkit-float-grip>
+              <span data-dockkit-float-title>文件</span>
+              <button type="button" data-dockkit-float-resize aria-label="放大"></button>
+              <button type="button" data-dockkit-float-close aria-label="关闭"></button>
+            </div>
+            <div data-files-root>
+              <div>
+                <span data-files-path title="D:/dsh-deepclaude">dsh-deepclaude</span>
+                <button type="button" aria-label="刷新文件"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2v3h-3"/></svg></button>
+              </div>
+              <div data-files-body>
+                <div data-files-entry="directory"><button type="button" aria-expanded="true"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M6 4l4 4-4 4"/></svg><span>src</span></button></div>
+                <div data-files-entry="directory"><button type="button" aria-expanded="false"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M6 4l4 4-4 4"/></svg><span>docs</span></button></div>
+                <div data-files-entry="directory"><button type="button" aria-expanded="false"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M6 4l4 4-4 4"/></svg><span>lib</span></button></div>
+                <div data-files-entry="file"><button type="button"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M4 2h5l3 3v9H4z"/></svg><span>.gitignore</span></button></div>
+                <div data-files-entry="file"><button type="button"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M4 2h5l3 3v9H4z"/></svg><span>package.json</span></button></div>
+                <div data-files-entry="file"><button type="button"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M4 2h5l3 3v9H4z"/></svg><span>README.md</span></button></div>
+                <div data-files-entry="file"><button type="button"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M4 2h5l3 3v9H4z"/></svg><span>tsconfig.json</span></button></div>
+              </div>
+            </div>
+          </div>
+          <div data-dockkit-content="terminal">
+            <div data-dockkit-float-grip>
+              <span data-dockkit-float-title>终端 dsh-deepclaude</span>
+              <button type="button" data-dockkit-float-resize aria-label="放大"></button>
+              <button type="button" data-dockkit-float-close aria-label="关闭"></button>
+            </div>
+            <div data-terminal>
+              <pre>PS D:\dsh-deepclaude&gt; npm run check
+typecheck  ok
+architecture  ok
+86 tests pass</pre>
+            </div>
+          </div>
+          <div data-dockkit-content="browser">
+            <div data-dockkit-float-grip>
+              <span data-dockkit-float-title>新建标签页</span>
+              <button type="button" data-dockkit-float-close aria-label="关闭"></button>
+            </div>
+            <div data-browser>
+              <div data-browser-bar>
+                <button type="button" aria-label="后退">‹</button>
+                <button type="button" aria-label="前进">›</button>
+                <button type="button" aria-label="刷新">⟳</button>
+                <input data-browser-address placeholder="输入 URL" value="https://example.com/" />
+              </div>
+              <div data-browser-page>页面内容</div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+</div></div>
+<script>
+  window.__ModuleLoader__ = { load(entry) { window.__dshThemeEntry = entry } }
+  window.addEventListener('error', event => {
+    document.title = 'ERR ' + String(event.error?.stack ?? event.message).slice(0, 400)
+  })
+  const jsx = (type, props, key) => {
+    const { children, ...rest } = props ?? {}
+    if (key !== undefined) rest.key = key
+    return { type, props: rest, children }
+  }
+  window.__dshRequire = id => {
+    if (id === 'react') return { createElement: jsx, Fragment: 'fragment' }
+    if (id === 'react-dom/client') return { createRoot: () => ({ render() {}, unmount() {} }) }
+    if (id === 'react/jsx-runtime') return { Fragment: 'fragment', jsx, jsxs: jsx }
+    /* The reference bundle reaches for the fiber's original object to unwrap
+       service proxies; the right panel never calls that helper. */
+    if (id === '@deepseek-ai/cordis') return { symbols: { original: Symbol('original') } }
+    throw new Error('unexpected external module: ' + id)
+  }
+</script>
+<script>
+  /* A/B harness: `?theme=ref` loads the reference plugin bundle into the same
+     host shell, so any pixel difference is port drift, not fixture drift. */
+  const boot = () => {
+  const allFeatures = Object.fromEntries(
+    ['sidebar', 'right-panel', 'new-session', 'conversation', 'tool-calls', 'statistics', 'composer-pet',
+     'composer-stats', 'context-panel', 'hero-ripples'].map(id => [id, id !== 'composer-stats']),
+  )
+  const formValue = {
+    enabled: true, density: 'comfortable', features: allFeatures, accent: '#4d6bfe', radius: 8, font: '',
+    appearance: { canvas: '', sidebar: '' },
+    fonts: { uiLatin: '', uiCjk: '', code: '' },
+    view: { showEmptyGroups: true, groupByStatus: true, showHeaderSubagents: true, showHeaderTeam: true,
+      showHeaderJobs: true, showSidebarBrand: true, showModelIcons: true, showApiBalance: true,
+      expandConversationProcess: true },
+    personalization: { petStyle: 'claude', runningStyle: 'claude', replySignatureStyle: 'claude', greetingStyle: 'claude', greetingName: '' },
+  }
+  const form = {
+    getSnapshot: () => ({ value: formValue }),
+    subscribe: () => () => {},
+    set: () => true,
+  }
+  const store = snapshot => ({ getSnapshot: () => snapshot, subscribe: () => () => {} })
+  /* The host promotes a dock tab to a float by marking its content node; the
+     theme then reads the layout off those nodes and writes the pane geometry. */
+  const tabs = {
+    getSnapshot: () => [
+      { sessionId: 'fixture', tabId: 'files', kind: 'files' },
+      { sessionId: 'fixture', tabId: 'terminal', kind: 'terminal' },
+      { sessionId: 'fixture', tabId: 'browser', kind: 'browser' },
+    ],
+    subscribe: () => () => {},
+  }
+  const hostFloat = (tabId, float) => {
+    const node = document.querySelector('[data-dockkit-content="' + tabId + '"]')
+    if (node === null) throw new Error('fixture: no dock content for ' + tabId)
+    if (float) node.setAttribute('data-dockkit-float', 'pane-' + tabId)
+    else node.removeAttribute('data-dockkit-float')
+  }
+  const ctx = {
+    effect(run) { const dispose = run(); if (typeof dispose === 'function') (window.__themeDisposers ??= []).push(dispose) },
+    /* Cordis scopes a fiber to the services it names; every service here is
+       already present, so the scoped context is the same object. */
+    inject(...args) {
+      const callback = args.find(argument => typeof argument === 'function')
+      const dispose = callback?.(ctx)
+      return typeof dispose === 'function' ? dispose : () => {}
+    },
+    logger: { error: (...args) => { (window.__themeErrors ??= []).push(args.map(a => String(a?.message ?? a)).join(' ')); console.error('theme error', ...args) } },
+    configForms: { get: id => (id === 'ui-skin-deepclaude' || id === 'ui-skin-ccd-style' ? form : undefined) },
+    sessions: { list: store({ ids: ['fixture'], byId: { fixture: { displayTitle: 'Fixture', updatedAt: 1 } } }) },
+    workspaces: { list: store({ items: [], pinnedSessionIds: [] }) },
+    uiSession: { currentSessionId: 'fixture', sessionStatus: store(new Map()) },
+    slots: { entriesOfSlot: () => [], subscribe: () => () => {}, inject: () => () => {}, register: () => () => {} },
+    theme: { overrideTokens: () => () => {} },
+    locale: { register: () => {}, bind: () => key => key },
+    layout: { selectPanel: () => {}, beginNavigation: () => {} },
+    uiWorkspace: { startSession: () => {} },
+    sidebarRight: {
+      openTab: () => {},
+      openResource: () => {},
+      openTabs: tabs,
+      focus: () => {},
+      close: () => {},
+      toggleExpanded: () => {},
+      isExpanded: () => true,
+      /* `#nopanes` renders the host a theme cannot tile: the card and strip
+         must still dress themselves, which is the fallback path. */
+      ...(location.hash === '#nopanes' ? {} : {
+        float: tabId => hostFloat(tabId, true),
+        dock: pane => hostFloat(String(pane).replace(/^pane-/u, ''), false),
+      }),
+    },
+    sidebarRightTabs: { get: kind => ({ id: kind }) },
+    betterSidebar: { version: '0.28.2', features: [] },
+  }
+  const module = window.__dshThemeEntry.factory(window.__dshRequire)
+  try {
+    module.apply(ctx, { document })
+    window.__fixtureReady = true
+    const errors = window.__themeErrors ?? []
+    if (errors.length > 0) document.title = 'LOG ' + errors.slice(0, 2).join(' || ').slice(0, 500)
+  } catch (error) {
+    document.title = 'APPLY ERR ' + String(error?.stack ?? error).slice(0, 400)
+  }
+  }
+
+  /* The host nests a docked body in a pane box; a float only wraps the body. */
+  for (const content of document.querySelectorAll('[data-dockkit-content]')) {
+    const pane = document.createElement('div')
+    pane.setAttribute('data-dockkit-pane', '')
+    content.replaceWith(pane)
+    pane.append(content)
+  }
+
+  const useReference = new URLSearchParams(location.search).get('theme') === 'ref'
+  if (useReference) document.documentElement.setAttribute('data-dsh-ccd-style', 'true')
+  const bundle = document.createElement('script')
+  bundle.src = useReference
+    ? 'file:///C:/Users/tom/.dsh/profiles/desktop/node_modules/dsh-claude-desktop-theme/lib/client.js'
+    : '../../lib/client.js'
+  bundle.onload = () => {
+    boot()
+    /* Without floating panes the host shows only the selected tab's body. */
+    if (location.hash === '#nopanes') {
+      for (const id of ['terminal', 'browser']) {
+        const node = document.querySelector('[data-dockkit-content="' + id + '"]')
+        if (node !== null) node.style.display = 'none'
+      }
+    }
+    /* `#debug` reports the geometry the layer asked the host to honour, so a
+       screenshot can be checked against numbers instead of eyeballed. */
+    if (location.hash !== '#debug' && location.hash !== '#debugcard') return
+    setTimeout(() => {
+      const box = node => {
+        const r = node.getBoundingClientRect()
+        return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]
+      }
+      const surface = document.querySelector('[data-dockkit-surface]')
+      const panes = [...document.querySelectorAll('[data-dsc-pane]')].map(node => [
+        node.getAttribute('data-dockkit-content'),
+        node.getAttribute('data-dockkit-float'),
+        box(node),
+        node.getAttribute('style'),
+      ])
+      const panel = document.querySelector('[data-sidebar-right-panel]')
+      document.title = JSON.stringify({ surface: surface === null ? null : box(surface), panes, errors: window.__themeErrors ?? [], html: location.hash === '#debugcard' && panel !== null ? panel.innerHTML.replace(/\s+/g, ' ').slice(0, 1200) : null })
+    }, 900)
+  }
+  bundle.onerror = () => { document.title = 'bundle failed to load' }
+  document.head.append(bundle)
+</script>
+</body>
+</html>
