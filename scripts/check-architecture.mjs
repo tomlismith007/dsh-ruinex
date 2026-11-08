@@ -45,6 +45,7 @@ const OBSERVER_MODULES = new Set([
   'src/client/compat/context-meter.ts',
   'src/client/compat/usage-seat.ts',
   'src/client/compat/mascot-seat.ts',
+  'src/client/compat/aliased-style.ts',
   'src/client/compat/dom-observer.ts',
 ])
 

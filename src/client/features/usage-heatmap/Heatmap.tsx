@@ -4,8 +4,10 @@ import { localDayKey, shiftDayKey, USAGE_WEEKS, usageWindowStart } from '../../.
 import type { UsageSnapshot } from '../../../shared/usage.ts'
 import type { ThemeLanguage } from '../../core/locale.ts'
 import { copyOf } from './copy.ts'
+import type { UsageCopy } from './copy.ts'
 import { UsageDistribution } from './Distribution.tsx'
-import { formatDay, formatMonth, formatTokens, levelOf } from './format.ts'
+import { formatCount, formatDay, formatMonth, formatTokens, levelOf } from './format.ts'
+import { QUICK_REVEAL_MS, REVEAL_MS, RevealText, useRevealText } from './Reveal.tsx'
 import { UsageWeekChart } from './WeekChart.tsx'
 
 /** Days per column; the card reads weeks like the calendar it draws. */
@@ -42,6 +44,34 @@ interface Tooltip {
   readonly left: number
   readonly top: number
   readonly below: boolean
+}
+
+interface UsageHeadProps {
+  readonly copy: UsageCopy
+  readonly total: number
+  readonly waiting: boolean
+  readonly pending: boolean
+}
+
+/**
+ * The title row owns the total's count-up, so the calendar grid below it does
+ * not re-render on every animation frame.
+ */
+function UsageHead({ copy, total, waiting, pending }: UsageHeadProps) {
+  const totalText = useRevealText(total, formatTokens, !waiting, 0, REVEAL_MS, '—')
+  return (
+    <header className="dsc-usage-head">
+      <div className="dsc-usage-heading">
+        <span className="dsc-usage-title">{copy.distributionTitle}</span>
+        <span className="dsc-usage-subtitle">{copy.distributionSubtitle(totalText)}</span>
+      </div>
+      <div className="dsc-usage-total">
+        <span className="dsc-usage-total-value">{totalText}</span>
+        <span className="dsc-usage-total-unit">{copy.cumulativeUnit}</span>
+        {pending ? <span className="dsc-usage-pending">{copy.pending}</span> : null}
+      </div>
+    </header>
+  )
 }
 
 /**
@@ -93,11 +123,11 @@ export function UsageHeatmap({ snapshot, language, now }: UsageHeatmapProps) {
   const waiting = snapshot === null
   const totals = snapshot?.totals
   const activeDays = totals?.activeDays ?? 0
-  const sessionCount = formatTokens(totals?.sessions ?? 0)
+  const sessionCount = totals?.sessions ?? 0
   const streak = totals?.streak ?? 0
+  const total = totals?.tokens ?? 0
   const pending = snapshot !== null && snapshot.pending > 0
   const state = snapshot === null ? 'waiting' : pending ? 'counting' : 'ready'
-  const totalLabel = waiting ? '—' : formatTokens(totals?.tokens ?? 0)
 
   const showTooltip = (event: ReactPointerEvent<HTMLSpanElement>, cell: HeatCell) => {
     const box = plot.current
@@ -124,17 +154,7 @@ export function UsageHeatmap({ snapshot, language, now }: UsageHeatmapProps) {
     >
       <div className="dsc-usage-board">
         <div className="dsc-usage-main">
-          <header className="dsc-usage-head">
-            <div className="dsc-usage-heading">
-              <span className="dsc-usage-title">{copy.distributionTitle}</span>
-              <span className="dsc-usage-subtitle">{copy.distributionSubtitle(totalLabel)}</span>
-            </div>
-            <div className="dsc-usage-total">
-              <span className="dsc-usage-total-value">{totalLabel}</span>
-              <span className="dsc-usage-total-unit">{copy.cumulativeUnit}</span>
-              {pending ? <span className="dsc-usage-pending">{copy.pending}</span> : null}
-            </div>
-          </header>
+          <UsageHead copy={copy} total={total} waiting={waiting} pending={pending} />
           <UsageDistribution snapshot={snapshot} copy={copy} waiting={waiting} />
           <section className="dsc-usage-heat" aria-label={copy.heatTitle}>
             <div className="dsc-usage-section-head">
@@ -167,7 +187,11 @@ export function UsageHeatmap({ snapshot, language, now }: UsageHeatmapProps) {
                     className="dsc-usage-cell"
                     data-level={cell.level}
                     data-future={cell.future ? '' : undefined}
-                    style={{ gridRow: day + FIRST_DAY_ROW, gridColumn: week + FIRST_WEEK_COLUMN }}
+                    style={{
+                      gridRow: day + FIRST_DAY_ROW,
+                      gridColumn: week + FIRST_WEEK_COLUMN,
+                      animationDelay: waiting ? undefined : `${120 + week * 8}ms`,
+                    }}
                     onPointerEnter={cell.future ? undefined : (event: ReactPointerEvent<HTMLSpanElement>) => showTooltip(event, cell)}
                   />
                 )))}
@@ -193,15 +217,43 @@ export function UsageHeatmap({ snapshot, language, now }: UsageHeatmapProps) {
               <dl className="dsc-usage-stats">
                 <div className="dsc-usage-stat">
                   <dt>{copy.activeDays}</dt>
-                  <dd>{activeDays}<span className="dsc-usage-stat-unit">{copy.dayUnit}</span></dd>
+                  <dd>
+                    <RevealText
+                      value={activeDays}
+                      format={formatCount}
+                      active={!waiting}
+                      placeholder="0"
+                      delay={120}
+                      duration={QUICK_REVEAL_MS}
+                    />
+                    <span className="dsc-usage-stat-unit">{copy.dayUnit}</span>
+                  </dd>
                 </div>
                 <div className="dsc-usage-stat">
                   <dt>{copy.streak}</dt>
-                  <dd>{streak}<span className="dsc-usage-stat-unit">{copy.dayUnit}</span></dd>
+                  <dd>
+                    <RevealText
+                      value={streak}
+                      format={formatCount}
+                      active={!waiting}
+                      placeholder="0"
+                      delay={120}
+                      duration={QUICK_REVEAL_MS}
+                    />
+                    <span className="dsc-usage-stat-unit">{copy.dayUnit}</span>
+                  </dd>
                 </div>
                 <div className="dsc-usage-stat">
                   <dt>{copy.sessions}</dt>
-                  <dd>{sessionCount}</dd>
+                  <dd>
+                    <RevealText
+                      value={sessionCount}
+                      active={!waiting}
+                      placeholder="0"
+                      delay={120}
+                      duration={QUICK_REVEAL_MS}
+                    />
+                  </dd>
                 </div>
               </dl>
               <div className="dsc-usage-legend" aria-hidden="true">

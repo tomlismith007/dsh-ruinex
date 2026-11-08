@@ -4,11 +4,15 @@
  * This repo's own extension: the reference styles the right panel's chrome and
  * leaves the rendered document at the host's defaults, so a readme in the pane
  * reads nothing like the same Markdown in the transcript. These rules are the
- * transcript's reply typography, re-scoped to `[data-document-markdown]`, so one
- * document reads the same wherever it is open. Derived from
+ * transcript's reply typography, re-scoped to the two surfaces where a reader
+ * scrolls a document: the document pane (`[data-document-markdown]`) and the
+ * plan tab (`[data-plan-preview]`), so one document reads the same wherever it
+ * is open. Both host nodes hold a MarkdownText whose fenced blocks keep the
+ * host's sticky banner wrapper; carrying this scope to both is what unpins that
+ * language row — see the wrapper rule below. Derived from
  * src/client/features/conversation/conversation.css — keep the two in step.
  */
-body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] {
+body[data-dsh-deepclaude] :is([data-document-markdown], [data-plan-preview]) [class*="_markdown"] {
   font-size: var(--dsc-tx-font-size-body);
   line-height: var(--dsc-tx-transcript-line-height);
   color: var(--dsc-tx-text);
@@ -16,7 +20,7 @@ body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] {
 
 /* The host's MarkdownText inside the pane. The compact variant the transcript
    can show never appears here, so this scope does not filter on it. */
-body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] {
+body[data-dsh-deepclaude] :is([data-document-markdown], [data-plan-preview]) [class*="_markdown"] {
   font-family: var(--dsc-tx-font-ui);
   font-size: inherit;
   /* The host runs the transcript body at 14px/24px with 16px paragraph gaps;
@@ -26,7 +30,7 @@ body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] {
   color: var(--dsc-tx-text);
 }
 
-body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] :is(a, ._fileMention_1ypvv_85) {
+body[data-dsh-deepclaude] :is([data-document-markdown], [data-plan-preview]) [class*="_markdown"] :is(a, [class*="_fileMention"]) {
   max-width: 100%;
   color: var(--dsc-tx-link);
   font-weight: 500;
@@ -37,7 +41,7 @@ body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] :is(a, .
   text-underline-offset: 3px;
 }
 
-body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] :is(a, ._fileMention_1ypvv_85):is(:hover, :focus) {
+body[data-dsh-deepclaude] :is([data-document-markdown], [data-plan-preview]) [class*="_markdown"] :is(a, [class*="_fileMention"]):is(:hover, :focus) {
   text-decoration-color: var(--dsc-tx-link);
 }
 
@@ -46,14 +50,14 @@ body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] :is(a, .
  * category glyphs inside anchors and file mentions; hiding it also removes
  * its margin while preserving the link text, underline and click behavior.
  */
-body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] :is(a, ._fileMention_1ypvv_85) ._linkIcon_1ypvv_94 {
+body[data-dsh-deepclaude] :is([data-document-markdown], [data-plan-preview]) [class*="_markdown"] :is(a, [class*="_fileMention"]) [class*="_linkIcon"] {
   display: none;
 }
 
 /* Limit chips to the text column so long identifiers can wrap inside them.
    The host uses !important for its code-size ratio, so this override must too.
    The fenced block is not a chip: it takes its own rule below. */
-body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] :not(pre) > code {
+body[data-dsh-deepclaude] :is([data-document-markdown], [data-plan-preview]) [class*="_markdown"] :not(pre) > code {
   display: inline-block;
   max-width: 100%;
   vertical-align: baseline;
@@ -69,7 +73,7 @@ body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] :not(pre
   overflow-wrap: anywhere;
 }
 
-body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] strong {
+body[data-dsh-deepclaude] :is([data-document-markdown], [data-plan-preview]) [class*="_markdown"] strong {
   font-weight: var(--dsc-tx-font-weight-strong);
 }
 
@@ -83,26 +87,26 @@ body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] strong {
  * lands within a couple of device px of the reference at @2x. h4-h6 keep the
  * host's size (body size, weight 600) and take the same rhythm.
  */
-body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] :is(h1, h2, h3) {
+body[data-dsh-deepclaude] :is([data-document-markdown], [data-plan-preview]) [class*="_markdown"] :is(h1, h2, h3) {
   margin: 8px 0 6px;
 }
 
-body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] h1 {
+body[data-dsh-deepclaude] :is([data-document-markdown], [data-plan-preview]) [class*="_markdown"] h1 {
   font-size: var(--dsc-tx-font-size-h1);
   line-height: 26px;
 }
 
-body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] h2 {
+body[data-dsh-deepclaude] :is([data-document-markdown], [data-plan-preview]) [class*="_markdown"] h2 {
   font-size: var(--dsc-tx-font-size-h2);
   line-height: 22px;
 }
 
-body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] h3 {
+body[data-dsh-deepclaude] :is([data-document-markdown], [data-plan-preview]) [class*="_markdown"] h3 {
   font-size: var(--dsc-tx-font-size-h3);
   line-height: 20px;
 }
 
-body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] :is(h4, h5, h6) {
+body[data-dsh-deepclaude] :is([data-document-markdown], [data-plan-preview]) [class*="_markdown"] :is(h4, h5, h6) {
   margin: 10px 0 6px;
 }
 
@@ -120,7 +124,7 @@ body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] :is(h4, 
  * so it matched nothing but the paragraphs nested one level deeper (a quote's)
  * and every top-level paragraph kept the host's 16px.
  */
-body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] p:not(li p) {
+body[data-dsh-deepclaude] :is([data-document-markdown], [data-plan-preview]) [class*="_markdown"] p:not(li p) {
   margin: 10px 0;
 }
 
@@ -133,14 +137,14 @@ body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] p:not(li
  * rule-to-text distance matches in both (27 and 29 device px), so only the
  * rule's weight, its colour and the text's ink move.
  */
-body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] blockquote {
+body[data-dsh-deepclaude] :is([data-document-markdown], [data-plan-preview]) [class*="_markdown"] blockquote {
   margin: 10px 0;
   border-left: 4px solid var(--dsc-tx-border);
   padding-left: 15px;
   color: var(--dsc-tx-text-secondary);
 }
 
-body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] hr {
+body[data-dsh-deepclaude] :is([data-document-markdown], [data-plan-preview]) [class*="_markdown"] hr {
   /* The host spaces the rule at 32px on each side; the reference's crop puts
      its card-rule-copy run at 71 device px of ink, which is ~20px a side. */
   margin: 20px 0;
@@ -154,7 +158,7 @@ body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] hr {
  * marker rides the item's line instead, which is what a browser that sets no
  * marker line at all would do.
  */
-body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] li::marker {
+body[data-dsh-deepclaude] :is([data-document-markdown], [data-plan-preview]) [class*="_markdown"] li::marker {
   line-height: inherit;
 }
 
@@ -169,12 +173,12 @@ body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] li::mark
  * The checkbox sits directly in the item in a tight list and inside the item's
  * paragraph in a loose one, so both shapes are named.
  */
-body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] :is(li:has(> input[type="checkbox"]), li:has(> p:first-child > input[type="checkbox"])) {
+body[data-dsh-deepclaude] :is([data-document-markdown], [data-plan-preview]) [class*="_markdown"] :is(li:has(> input[type="checkbox"]), li:has(> p:first-child > input[type="checkbox"])) {
   list-style: none;
   margin-top: 0;
 }
 
-body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] input[type="checkbox"] {
+body[data-dsh-deepclaude] :is([data-document-markdown], [data-plan-preview]) [class*="_markdown"] input[type="checkbox"] {
   /* The host's 8px trailing margin leaves 20 device px before the label where
      the reference leaves 10. */
   margin-right: 6px;
@@ -205,7 +209,7 @@ body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] input[ty
  * floored card does) and the column stays the ceiling. `min(320px, 100%)` keeps
  * a narrow transcript from being pushed out by the floor.
  */
-body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] [data-code-wrap] {
+body[data-dsh-deepclaude] :is([data-document-markdown], [data-plan-preview]) [class*="_markdown"] [data-code-wrap] {
   box-sizing: border-box;
   border: 1px solid var(--dsc-tx-border);
   border-radius: var(--dsc-tx-code-radius);
@@ -219,9 +223,9 @@ body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] [data-co
   max-width: 100%;
 }
 
-body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] [data-code-wrap] > *,
-body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] [data-code-wrap] [data-code-block-banner],
-body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] [data-code-wrap] pre {
+body[data-dsh-deepclaude] :is([data-document-markdown], [data-plan-preview]) [class*="_markdown"] [data-code-wrap] > *,
+body[data-dsh-deepclaude] :is([data-document-markdown], [data-plan-preview]) [class*="_markdown"] [data-code-wrap] [data-code-block-banner],
+body[data-dsh-deepclaude] :is([data-document-markdown], [data-plan-preview]) [class*="_markdown"] [data-code-wrap] pre {
   /* The card owns the surface now; the layers inside it only carry text. */
   background: transparent;
   border-radius: 0;
@@ -235,7 +239,7 @@ body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] [data-co
  * whole card when the fence is one line. The host's own compact variant
  * neutralises the same wrapper the same way.
  */
-body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] [data-code-wrap] > :has(> [data-code-block-banner]) {
+body[data-dsh-deepclaude] :is([data-document-markdown], [data-plan-preview]) [class*="_markdown"] [data-code-wrap] > :has(> [data-code-block-banner]) {
   position: static;
   z-index: auto;
   display: flex;
@@ -243,7 +247,7 @@ body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] [data-co
   height: 31px;
 }
 
-body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] [data-code-wrap] [data-code-block-banner] {
+body[data-dsh-deepclaude] :is([data-document-markdown], [data-plan-preview]) [class*="_markdown"] [data-code-wrap] [data-code-block-banner] {
   width: 100%;
   /* 11px, not 12: the card's own 1px outline sits outside this padding and the
      reference measures its 18 device px from the card's outer edge. */
@@ -259,7 +263,7 @@ body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] [data-co
  * rather than by its hashed class; the copy and wrap controls, their labels and
  * the run control on a shell fence all stay.
  */
-body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] [data-code-wrap] [data-code-block-banner] > :first-child {
+body[data-dsh-deepclaude] :is([data-document-markdown], [data-plan-preview]) [class*="_markdown"] [data-code-wrap] [data-code-block-banner] > :first-child {
   display: none;
 }
 
@@ -270,7 +274,7 @@ body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] [data-co
  * (26 device px at @2x), against the host's `6px 22px 20px`. `min-width: 0`
  * lets the code shrink below its own content when the wrap toggle is off.
  */
-body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] [data-code-wrap] pre {
+body[data-dsh-deepclaude] :is([data-document-markdown], [data-plan-preview]) [class*="_markdown"] [data-code-wrap] pre {
   flex: 1 1 auto;
   min-width: 0;
   padding: 6px 16px;
@@ -286,7 +290,7 @@ body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] [data-co
  * are separated by hairlines, and the card's own edge closes the last one.
  * Column alignment markers stay the host's business.
  */
-body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] table {
+body[data-dsh-deepclaude] :is([data-document-markdown], [data-plan-preview]) [class*="_markdown"] table {
   box-sizing: border-box;
   width: 100%;
   max-width: 100%;
@@ -301,7 +305,7 @@ body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] table {
   line-height: inherit;
 }
 
-body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] :is(th, td) {
+body[data-dsh-deepclaude] :is([data-document-markdown], [data-plan-preview]) [class*="_markdown"] :is(th, td) {
   /* The host sizes table text one step below the transcript; the reference
      keeps a table at body size. Its row is 33px — the transcript's 20px line
      with 6px above and below, which is the 51 device px both shots measure —
@@ -314,14 +318,14 @@ body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] :is(th, 
   vertical-align: middle;
 }
 
-body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] thead th {
+body[data-dsh-deepclaude] :is([data-document-markdown], [data-plan-preview]) [class*="_markdown"] thead th {
   background: var(--dsc-tx-raised);
   border-bottom-color: var(--dsc-tx-table-head-line);
   color: var(--dsc-tx-text);
   font-weight: var(--dsc-tx-font-weight-strong);
 }
 
-body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] tbody tr:last-child :is(th, td) {
+body[data-dsh-deepclaude] :is([data-document-markdown], [data-plan-preview]) [class*="_markdown"] tbody tr:last-child :is(th, td) {
   border-bottom: 0;
 }
 
@@ -334,7 +338,7 @@ body[data-dsh-deepclaude] [data-document-markdown] [class*="_markdown"] tbody tr
  * under the pane's own padding, so it is cancelled here and a table that cannot
  * wrap far enough scrolls inside the column instead.
  */
-body[data-dsh-deepclaude] [data-document-markdown] .md-table-wide {
+body[data-dsh-deepclaude] :is([data-document-markdown], [data-plan-preview]) .md-table-wide {
   box-sizing: border-box;
   width: 100%;
   max-width: 100%;

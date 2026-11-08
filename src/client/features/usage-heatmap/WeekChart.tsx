@@ -7,7 +7,8 @@ import { localDayKey, shiftDayKey, weekdayOf } from '../../../shared/usage.ts'
 import type { UsageDay, UsageSnapshot } from '../../../shared/usage.ts'
 import type { ThemeLanguage } from '../../core/locale.ts'
 import type { UsageCopy } from './copy.ts'
-import { formatDay, formatTokens } from './format.ts'
+import { formatCount, formatDay, formatTokens } from './format.ts'
+import { QUICK_REVEAL_MS, RevealText } from './Reveal.tsx'
 
 /** One bar; dates and weekdays are already labels, not keys. */
 export interface WeekBar {
@@ -135,7 +136,9 @@ export function UsageWeekChart({ snapshot, copy, language, now, waiting }: Usage
           <span className="dsc-usage-subtitle">{copy.weekSubtitle(range)}</span>
         </div>
         <div className="dsc-usage-total">
-          <span className="dsc-usage-total-value">{waiting ? '—' : formatTokens(view.total)}</span>
+          <span className="dsc-usage-total-value">
+            {waiting ? '—' : <RevealText value={view.total} active delay={80} duration={QUICK_REVEAL_MS} />}
+          </span>
           <span className="dsc-usage-total-unit">{copy.weekTotalUnit}</span>
         </div>
       </header>
@@ -154,7 +157,7 @@ export function UsageWeekChart({ snapshot, copy, language, now, waiting }: Usage
               })}
             </div>
             <div className="dsc-usage-bar-columns">
-              {view.bars.map(bar => {
+              {view.bars.map((bar, index) => {
                 const reading = bar.tokens <= 0
                   ? copy.empty
                   : `${formatTokens(bar.tokens)} ${copy.tokenUnit}`
@@ -171,7 +174,10 @@ export function UsageWeekChart({ snapshot, copy, language, now, waiting }: Usage
                       className="dsc-usage-bar"
                       data-zero={bar.tokens <= 0 ? '' : undefined}
                       data-today={bar.today ? '' : undefined}
-                      style={{ height: bar.tokens <= 0 ? '2px' : `${bar.percent}%` }}
+                      style={{
+                        height: bar.tokens <= 0 ? '2px' : `${bar.percent}%`,
+                        animationDelay: waiting ? undefined : `${80 + index * 45}ms`,
+                      }}
                     />
                     {waiting ? null : (
                       <span
@@ -201,15 +207,29 @@ export function UsageWeekChart({ snapshot, copy, language, now, waiting }: Usage
       <footer className="dsc-usage-side-foot">
         <span className="dsc-usage-side-stat">
           <span>{copy.average}</span>
-          <b>{waiting ? '—' : formatTokens(view.average)}</b>
+          <b>{waiting ? '—' : <RevealText value={view.average} active delay={80} duration={QUICK_REVEAL_MS} />}</b>
         </span>
         <span className="dsc-usage-side-stat">
           <span>{copy.peak}</span>
-          <b>{waiting || view.peakTokens <= 0 ? '—' : `${peakBar?.dateLabel ?? ''} · ${formatTokens(view.peakTokens)}`}</b>
+          <b>
+            {waiting || view.peakTokens <= 0 ? '—' : (
+              <>
+                {peakBar?.dateLabel ?? ''} ·{' '}
+                <RevealText value={view.peakTokens} active delay={80} duration={QUICK_REVEAL_MS} />
+              </>
+            )}
+          </b>
         </span>
         <span className="dsc-usage-side-stat">
           <span>{copy.usefulDays}</span>
-          <b>{waiting ? '—' : `${view.activeDays} / 7`}</b>
+          <b>
+            {waiting ? '—' : (
+              <>
+                <RevealText value={view.activeDays} format={formatCount} active delay={80} duration={QUICK_REVEAL_MS} />
+                {' / 7'}
+              </>
+            )}
+          </b>
           <span>{copy.dayUnit}</span>
         </span>
       </footer>

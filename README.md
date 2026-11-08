@@ -10,7 +10,7 @@ Status: **v1 implemented**, plus the post-v1 **composer mascot** and **new-sessi
 - **Conversation** — single-row session header, Claude-style reply typography and transcript width, user-message surface, code/table/quote styling, header utility/popover, process-summary chrome, tool/notice annotations, and a passive scroll-progress pill. The host still renders Markdown, code, tables, streaming, and actions.
 - **Composer** — model picker with search/provider collapse/icon fallback, Effort slider, permission card, context ring, and attachment/question-card annotations. Missing host services leave the native seat visible.
 - **Composer mascot** (post-v1) — a small whale standing on the top-right edge of the Composer card that follows the session level (idle, thinking, working), sleeps after a quiet minute, and shows a 4.8 s error reaction when a turn or tool call fails. The five source GIFs in [docs/gifs](docs/gifs/README.md) are converted at build time into content-addressed animated WebP clips plus still PNG fallbacks; the client asks the DSH package asset route for them with `require.asset`. The 96×104 seat is right-aligned above the card with a 4 px overlap, follows the composer while the shell's sidebar/right-panel tracks move it, stays visible when the window narrows or the right panel opens, and shows a still frame under reduced motion. It reads host signals only and never writes to the composer or transcript.
-- **Usage card** — a blank-session token card under the greeting: whole-history workspace and input/output donuts, a 26-week daily heatmap, and a seven-day bar chart. The host half folds stored sessions, caches per-session folds for a warm restart, and serves one v2 snapshot on `GET /api/dsc-usage`.
+- **Usage card** — a blank-session token card under the greeting: whole-history workspace and input/output donuts, a 26-week daily heatmap, and a seven-day bar chart. The host half folds stored sessions, caches per-session folds for a warm restart, and serves one v2 snapshot on `GET /api/dsc-usage`. The first snapshot draws the card in: the donuts sweep from 12 o'clock, the seven bars grow from the baseline, the heatmap weeks fade in, and every visible reading counts up from zero; later polls land on new values without replaying, and reduced motion shows the settled card.
 - **Composer draft memory** (post-v1) — on the New Session page, text and pasted files are snapshotted under the host's own session id; coming back to a different blank session offers the newest snapshot through one chip instead of an empty composer. Restoring replays through the composer's own input surfaces (synthetic `paste` for text, the hidden file input's `change` for files) and never writes host state; snapshots live in the theme's own IndexedDB with a 7-day TTL and size caps, are removed when the first prompt is accepted or discarded, and can be cleared from Settings → Remembered drafts ([ADR 0018](docs/adr/0018-composer-draft-memory.md)).
 - **Right workbench** — CSS/token styling for the host DockKit right sidebar, a file-workbench treatment for the real Better Sidebar editor (panel card, tab strip, path header, tree, Markdown/code reading surface, and a narrow-panel tree overlay), native Files/document-preview fallback styling, an availability marker, optional bottom-workbench styling when `dsh-better-sidebar` is present, and a browser entry only when the host publishes a browser kind.
 - **Settings** — enable/disable, density, 22 feature toggles with grouped capsule switches, zh/en theme-owned copy following `<html lang>`, persistence through the host config form, and read-only integration detection.
@@ -19,14 +19,42 @@ The theme publishes `data-dsh-deepclaude` and `data-dsc-theme` while active and 
 
 ## Install and activate
 
-The package is a DSH client plugin. It exposes `lib/client.js` through the DSH module loader and declares its bundle patch in `cordis.patch.yml`; `package.json` declares `engines.dsh` as `>=0.2.1-rc.5 <0.3.0-0`, so a patch release in the 0.2 line loads while a build whose frame the probe does not recognise still degrades to token-only. The mascot's WebP and PNG files are package assets under `lib/assets/mascot/`; the DSH client asset route serves them, so a host whose loader has no `require.asset` keeps the composer without the mascot.
+The package is published to npm as `dsh-deepclaude`. Fully quit DSH Desktop,
+including the Windows tray process, and install it with the app's own CLI:
+
+```sh
+dsh plugin --profile desktop add dsh-deepclaude
+```
+
+If the `dsh` command is not registered, run the same command through the
+installed application's `resources/runtime/cli/bin/dsh` launcher
+(`dsh.cmd` on Windows). Reopen DSH Desktop after installation. Update and
+remove with the same profile:
+
+```sh
+dsh plugin --profile desktop add dsh-deepclaude@latest
+dsh plugin --profile desktop remove dsh-deepclaude
+```
+
+The package exposes `lib/client.js` through the DSH module loader and declares
+its bundle patch in `cordis.patch.yml`; `package.json` declares `engines.dsh`
+as `>=0.2.1-rc.5 <0.3.0-0`, so a patch release in the 0.2 line loads while a
+build whose frame the probe does not recognise still degrades to token-only.
+The mascot's WebP and PNG files are package assets under
+`lib/assets/mascot/`; the DSH client asset route serves them, so a host whose
+loader has no `require.asset` keeps the composer without the mascot.
+
+For local development, build from this checkout and link it into the profile:
 
 ```sh
 npm ci
 npm run build
+dsh plugin --profile desktop add "D:/dsh-deepclaude"
 ```
 
-Install the built package into the DSH Desktop plugin profile you use, then enable `dsh-deepclaude` in the host. The client fiber injects only `slots`, `theme`, and `locale` so it activates after the host UI services exist; optional host services are probed per feature, and a missing optional service degrades to the stock host surface.
+The client fiber injects only `slots`, `theme`, and `locale` so it activates
+after the host UI services exist; optional host services are probed per
+feature, and a missing optional service degrades to the stock host surface.
 
 ## Supported platforms
 
@@ -61,7 +89,7 @@ npm run check   # typecheck → architecture → build → tests → bundle
 - Architecture-boundary and bundle checks are also covered from the built `lib/client.js`.
 - Visual verification uses a real Chromium render of the host-faithful fixture ([visual-fixture.html](docs/evidence/fixtures/visual-fixture.html)); the repository has no Playwright dependency.
 
-Current evidence (2026-11-06): 221 tests pass; client bundle 725,481 bytes; mascot assets 815,900 bytes across five states; one observer per host-surface scope. The mascot seat now follows the composer's column and the shell frame's panel-track attributes, so a sidebar toggle re-measures it instead of leaving it behind; a host-shaped headless-Chrome page that toggles the frame's `grid-template-columns` reads 0 px of drift on open and on close, against 141 px each way from the previous bundle. The mascot was read in the live `0.2.2-rc.1` Desktop window: at 2576×1544 the 96×104 working clip sat right-aligned on the Composer card's top edge with the right panel open, and at 1024×911 it stayed there while the sidebar collapsed to a drawer. The fixture exposed and verified a fix for a sidebar observer loop (headings no longer rewrite unchanged labels). A real DSH Desktop rc.5 window verified the conversation header, 770px transcript, 14/20 prose, user bubble, fenced code banner, tables, message actions, and collapsed-right-panel guard from the built client bundle. The usage card's host half was timed against the real store at 6.5 s cold and 1 ms warm from a 10.4 KB fold cache, and a Desktop-shaped host (no `DSH_HOME` in its environment) answers in 18 ms from that cache. The real Better Sidebar file editor was also verified in light and dark appearance at 1280×820, including the narrow-panel tree overlay. On 2026-11-05 the `0.2.2-rc.1` Windows `app.asar` was re-checked against the same table: the frame class and all 24 prefix values are unchanged.
+Current evidence (2026-11-06): 231 tests pass; client bundle 734,889 bytes; mascot assets 815,900 bytes across five states; one observer per host-surface scope. The mascot seat now follows the composer's column and the shell frame's panel-track attributes, so a sidebar toggle re-measures it instead of leaving it behind; a host-shaped headless-Chrome page that toggles the frame's `grid-template-columns` reads 0 px of drift on open and on close, against 141 px each way from the previous bundle. The mascot was read in the live `0.2.2-rc.1` Desktop window: at 2576×1544 the 96×104 working clip sat right-aligned on the Composer card's top edge with the right panel open, and at 1024×911 it stayed there while the sidebar collapsed to a drawer. The fixture exposed and verified a fix for a sidebar observer loop (headings no longer rewrite unchanged labels). A real DSH Desktop rc.5 window verified the conversation header, 770px transcript, 14/20 prose, user bubble, fenced code banner, tables, message actions, and collapsed-right-panel guard from the built client bundle. The usage card's host half was timed against the real store at 6.5 s cold and 1 ms warm from a 10.4 KB fold cache, and a Desktop-shaped host (no `DSH_HOME` in its environment) answers in 18 ms from that cache. The real Better Sidebar file editor was also verified in light and dark appearance at 1280×820, including the narrow-panel tree overlay. On 2026-11-05 the `0.2.2-rc.1` Windows `app.asar` was re-checked against the same table: the frame class and all 24 prefix values are unchanged. The usage card's readings now count up with its first-snapshot reveal; `tests/usage-reveal.test.ts` covers the frame clock, the shared loop, reduced motion and the no-replay path.
 
 ## Known limits
 

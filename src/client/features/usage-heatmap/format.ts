@@ -28,6 +28,28 @@ export function formatTokens(tokens: number): string {
 }
 
 /**
+ * Format a share of a total as a whole percentage.
+ *
+ * @param value - a non-negative percentage.
+ * @returns `41%`, or `0%` when there is nothing to show.
+ */
+export function formatPercent(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return '0%'
+  return `${Math.round(value)}%`
+}
+
+/**
+ * Format a whole count, for the calendar's day and session tallies.
+ *
+ * @param value - a non-negative count.
+ * @returns the rounded count, or `0` when there is nothing to show.
+ */
+export function formatCount(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return '0'
+  return String(Math.round(value))
+}
+
+/**
  * Which of the {@link USAGE_LEVELS} shades a day earns.
  *
  * @param tokens - that day's tokens.

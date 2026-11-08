@@ -11,9 +11,9 @@ Current behavior is defined by [requirements.md](../requirements.md) and [owners
 | `fixtures/visual-fixture.html` | `README.md` | Theme tokens, type scale, and surfaces at host scale. |
 | `fixtures/transcript-fixture.html` | release notes | Transcript, code card, table, blockquote, running line. |
 | `fixtures/hero-fixture.html` | release notes | Blank-session hero, seat, workspace row, workbench fill. |
-| `fixtures/right-panel-fixture.html` | archived right-panel analysis | Dock/float geometry and pane/card modes. |
+| `fixtures/right-panel-fixture.html` | archived right-panel analysis; release notes | Dock/float geometry, pane/card modes and, under `#debugplan`, the plan tab's code banner. |
 
-The fixtures load the built bundle from `lib/` and the real host `data-*` hooks. They do not mock the theme internals.
+The fixtures load the built bundle from `lib/` and the real host `data-*` hooks. They do not mock the theme internals. A fixture is rendered from a copy in `docs/evidence/` (one level above `fixtures/`) so its `../../lib/client.js` reaches the repo's built bundle.
 
 ## Screenshots
 
@@ -26,8 +26,10 @@ The fixtures load the built bundle from `lib/` and the real host `data-*` hooks.
 - `screenshots/usage-light.png`, `usage-dark.png`
 - `screenshots/usage-w720.png`, `usage-w600.png`, `usage-w320.png`
 - `screenshots/usage-w770-hover.png`
+- `screenshots/usage-reveal.png`
+- `screenshots/plan-tab.png`
 
-Screenshots were captured from Chromium against the local fixtures. They record appearance at the stated width; they do not prove behavior.
+Screenshots were captured from Chromium against the local fixtures. They record appearance at the stated width; they do not prove behavior. `usage-reveal.png` is a paused fixture render at the 240 ms point of the card's first-snapshot reveal (`animation-play-state: paused` with negative delays), so it records the appearance at that point rather than live timing. That fixture is static markup, so its readings are settled; the reading count-up is covered by `tests/usage-reveal.test.ts` and is not proven by this image.
 
 ## Scripts
 

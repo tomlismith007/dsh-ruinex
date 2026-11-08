@@ -1,8 +1,16 @@
 {
   "name": "dsh-deepclaude",
   "version": "0.1.0",
-  "private": true,
   "description": "DeepSeek-branded Claude-Code-style workbench theme for DSH Desktop",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tomlismith007/dsh-deepclaude.git"
+  },
+  "homepage": "https://github.com/tomlismith007/dsh-deepclaude#readme",
+  "bugs": {
+    "url": "https://github.com/tomlismith007/dsh-deepclaude/issues"
+  },
   "type": "module",
   "main": "./lib/index.js",
   "exports": {
@@ -31,6 +39,10 @@
       "inject": []
     }
   },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "scripts": {
     "build": "node scripts/build.mjs",
     "dev": "node scripts/build.mjs --watch",
@@ -42,6 +54,7 @@
     "check": "npm run typecheck && npm run check:architecture && npm run check:mascot && npm run check:port && npm run build && npm test && npm run check:bundle",
     "mascot:assets": "python scripts/mascot-assets.py",
     "prepack": "npm run build",
+    "prepublishOnly": "npm run check",
     "check:bundle": "node scripts/check-bundle.mjs"
   },
   "peerDependencies": {

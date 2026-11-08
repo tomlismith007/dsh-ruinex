@@ -40,7 +40,7 @@
       <div class="V4vHZW_column" data-chat-flow-kind="assistant-step">
         <div class="msg">
           <div class="xMeOpW_root">
-          <div class="prose _markdown_1ypvv_5">
+          <div class="prose _markdown_rve47_5">
             <h1>Loader order</h1>
             <p>The CJS entry is loaded before the ESM one, so the second <code>require</code> resolves to the
               already-cached namespace. Swap the order in <code>register.ts</code> and the warning goes away.</p>
@@ -71,7 +71,7 @@ const cjs = require('./entry.cjs')</code></pre>
               <li><input type="checkbox"> Bundle size</li>
             </ul>
             <hr>
-            <p>See the <a href="#">reference notes<span class="_linkIcon_1ypvv_94">↗</span></a> for the original report.</p>
+            <p>See the <a href="#">reference notes<span class="_linkIcon_rve47_101">↗</span></a> for the original report.</p>
           </div>
           </div>
         </div>
@@ -94,7 +94,7 @@ const cjs = require('./entry.cjs')</code></pre>
   <div class="pane">
     <div class="pane-head">README.md</div>
     <div data-document-markdown>
-      <div class="doc _markdown_1ypvv_5">
+      <div class="doc _markdown_rve47_5">
         <h1>dsh-deepclaude</h1>
         <p>A DeepSeek-branded workbench layer. This document is rendered in the right pane and should read with
           the same rhythm as a reply: <code>--dsc-tx-*</code> tokens, the inline-code chip, and the card surfaces.</p>
@@ -191,14 +191,14 @@ npm run build</code></pre>
         hasAuthoredRoot: text.includes('.ST7X_W_root'),
         hasAliasedRoot: text.includes('an3WzG_root'),
         hasAssistantRoot: text.includes('xMeOpW_root'),
-        prose: pick('[data-chat-flow-kind="assistant-step"] ._markdown_1ypvv_5'),
+        prose: pick('[data-chat-flow-kind="assistant-step"] ._markdown_rve47_5'),
         h1: pick('.prose h1'),
         h2: pick('.prose h2'),
         p: pick('.prose p'),
         code: pick('.prose code'),
         card: pick('[data-code-wrap]'),
         cardChild: pick('[data-code-wrap] > div'),
-        pane: pick('[data-document-markdown] ._markdown_1ypvv_5'),
+        pane: pick('[data-document-markdown] ._markdown_rve47_5'),
         signature: document.querySelector('.dsc-reply-signature') === null ? null : 'present',
         running: document.querySelector('.dsc-running-content') === null ? null : 'present',
         errors: window.__themeErrors ?? [],

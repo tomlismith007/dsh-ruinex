@@ -24,11 +24,11 @@
  * through `aliasHostClasses` before it is mounted (see `compat/host-prefixes.ts`).
  */
 import type { ThemeFeature } from '../../activation.ts'
+import { mountAliasedStyle } from '../../compat/aliased-style.ts'
 import { mountChangedFiles } from '../../compat/changed-files.ts'
 import { mountConversationFade } from '../../compat/conversation-fade.ts'
 import { mountConversationStream } from '../../compat/conversation-stream.ts'
 import { observerAvailable } from '../../compat/dom-observer.ts'
-import { aliasHostClasses, hostPrefixBuild } from '../../compat/host-prefixes.ts'
 import { mountRunningStatus } from '../../compat/running-status.ts'
 import { DEFAULT_RUNNING_STYLE } from '../../contracts/conversation-style.ts'
 import conversationCss from './conversation.css'
@@ -39,11 +39,7 @@ export const conversationFeature: ThemeFeature = {
   install(env) {
     const { document, logger, cleanup } = env
 
-    const style = document.createElement('style')
-    style.setAttribute('data-dsc-conversation-style', 'true')
-    style.textContent = aliasHostClasses(conversationCss, hostPrefixBuild(document))
-    document.head.append(style)
-    cleanup.add(() => style.remove())
+    mountAliasedStyle(document, 'data-dsc-conversation-style', conversationCss, cleanup)
 
     /* This sheet is the repo's own, not a port: it keeps the transcript's
        off-screen rows out of the layout pass a column drag pays for. It names no

@@ -41,6 +41,12 @@
     display: inline-flex; align-items: center; cursor: pointer;
   }
   [data-dockkit-surface] svg { flex: none; }
+  /* The host pins a fenced block's banner wrapper to the top of whatever
+     scrolls it (`._bannerWrap_7gxqk_24` in the frontend sheet); the theme's
+     document sheet is what turns that wrapper back into a static strip. */
+  ._bannerWrap_7gxqk_24 { position: sticky; top: 0; z-index: 6; background: #fff; }
+  /* The host plan pane: the plan body is its own scrollport, padded like one. */
+  [data-plan-preview] { position: relative; overflow: auto; box-sizing: border-box; flex: 1; min-height: 0; padding: 20px 24px 40px; }
 </style>
 </head>
 <body data-dsh-deepclaude="true">
@@ -128,11 +134,52 @@ architecture  ok
     </div>
   </div>
 </div></div>
+<template id="plan-pane-template">
+  <div data-dockkit-content="plan">
+    <div data-dockkit-float-grip>
+      <span data-dockkit-float-title>修复：右栏计划页里吸顶的代码块语言条</span>
+      <button type="button" data-dockkit-float-resize aria-label="放大"></button>
+      <button type="button" data-dockkit-float-close aria-label="关闭"></button>
+    </div>
+    <section data-plan-preview="plan-fixture" aria-label="修复：右栏计划页里吸顶的代码块语言条">
+      <div class="doc">
+        <div class="_markdown_rve47_5">
+          <h1>修复：右栏计划页里吸顶的代码块语言条</h1>
+          <p>计划页和文档页渲染的是同一个 MarkdownText：宿主给代码块横幅外壳写了 position: sticky，计划页并没有把它关掉。</p>
+          <div data-code-wrap>
+            <div class="_bannerWrap_7gxqk_24">
+              <div data-code-block-banner><span>css</span><span>复制</span></div>
+            </div>
+            <pre><code>body[data-dsh-deepclaude] :is([data-document-markdown], [data-plan-preview]) [class*="_markdown"] [data-code-wrap] > :has(> [data-code-block-banner]) {
+  position: static;
+}</code></pre>
+          </div>
+          <p>下面几段只是把计划页撑到可以滚动，好让探针把计划页滚到 180px 再量横幅相对视口顶的位置。</p>
+          <p>作用域覆盖到计划页时，横幅随代码块一起滚走；覆盖不到时，它停在滚动视口顶端，代码从它下面穿过去。</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</template>
 <script>
   window.__ModuleLoader__ = { load(entry) { window.__dshThemeEntry = entry } }
   window.addEventListener('error', event => {
     document.title = 'ERR ' + String(event.error?.stack ?? event.message).slice(0, 400)
   })
+  /* `#debugplan` opens the plan tab: the host document surface whose fenced
+     blocks arrive with their own sticky banner wrapper. The plan pane takes the
+     surface alone, so a screenshot reads like the tab the user reported and the
+     probe has room to scroll the body. Without that hash the archived geometry
+     views render exactly as before. */
+  if (location.hash === '#debugplan' || location.hash === '#plan') {
+    const template = document.getElementById('plan-pane-template')
+    const surface = document.querySelector('[data-dockkit-surface]')
+    if (template !== null && surface !== null) surface.append(template.content.firstElementChild.cloneNode(true))
+    for (const id of ['files', 'terminal', 'browser']) {
+      const node = document.querySelector('[data-dockkit-content="' + id + '"]')
+      if (node !== null) node.style.display = 'none'
+    }
+  }
   const jsx = (type, props, key) => {
     const { children, ...rest } = props ?? {}
     if (key !== undefined) rest.key = key
@@ -174,11 +221,13 @@ architecture  ok
   /* The host promotes a dock tab to a float by marking its content node; the
      theme then reads the layout off those nodes and writes the pane geometry. */
   const tabs = {
-    getSnapshot: () => [
-      { sessionId: 'fixture', tabId: 'files', kind: 'files' },
-      { sessionId: 'fixture', tabId: 'terminal', kind: 'terminal' },
-      { sessionId: 'fixture', tabId: 'browser', kind: 'browser' },
-    ],
+    getSnapshot: () => (location.hash === '#debugplan' || location.hash === '#plan'
+      ? [{ sessionId: 'fixture', tabId: 'plan', kind: 'plan' }]
+      : [
+        { sessionId: 'fixture', tabId: 'files', kind: 'files' },
+        { sessionId: 'fixture', tabId: 'terminal', kind: 'terminal' },
+        { sessionId: 'fixture', tabId: 'browser', kind: 'browser' },
+      ]),
     subscribe: () => () => {},
   }
   const hostFloat = (tabId, float) => {
@@ -259,8 +308,9 @@ architecture  ok
       }
     }
     /* `#debug` reports the geometry the layer asked the host to honour, so a
-       screenshot can be checked against numbers instead of eyeballed. */
-    if (location.hash !== '#debug' && location.hash !== '#debugcard') return
+       screenshot can be checked against numbers instead of eyeballed.
+       `#debugplan` adds the plan tab and the banner probe below. */
+    if (location.hash !== '#debug' && location.hash !== '#debugcard' && location.hash !== '#debugplan') return
     setTimeout(() => {
       const box = node => {
         const r = node.getBoundingClientRect()
@@ -273,8 +323,37 @@ architecture  ok
         box(node),
         node.getAttribute('style'),
       ])
+      /* The plan pane: the same MarkdownText under a host scrollport. With the
+         sheet scoped to it, the banner wrapper computes static and travels with
+         its block; without that scope it stays pinned at the scrollport's top,
+         one padding-top below the pane's edge, and the code runs underneath. */
+      const plan = document.querySelector('[data-plan-preview]')
+      let planProbe = null
+      if (plan !== null) {
+        /* Filler until the body really overflows the pane: a plan shorter than
+           its scrollport has no sticky banner to test. */
+        const doc = plan.querySelector('._markdown_rve47_5')
+        for (let index = 1; doc !== null && plan.scrollHeight < plan.clientHeight + 320 && index <= 24; index += 1) {
+          const filler = document.createElement('p')
+          filler.textContent = '填充段落 ' + index + '：计划正文通常比一个窗格高，只有滚动之后才看得见语言条停在哪里。'
+          doc.append(filler)
+        }
+        const block = plan.querySelector('[data-code-wrap]')
+        const banner = plan.querySelector('[data-code-block-banner]')
+        const wrapper = banner === null ? null : banner.parentElement
+        plan.scrollTop = 180
+        const top = plan.getBoundingClientRect().top
+        planProbe = {
+          position: wrapper === null ? null : getComputedStyle(wrapper).position,
+          zIndex: wrapper === null ? null : getComputedStyle(wrapper).zIndex,
+          label: banner === null || banner.firstElementChild === null ? null : getComputedStyle(banner.firstElementChild).display,
+          bannerTop: banner === null ? null : Math.round(banner.getBoundingClientRect().top - top),
+          blockTop: block === null ? null : Math.round(block.getBoundingClientRect().top - top),
+          scrollTop: plan.scrollTop,
+        }
+      }
       const panel = document.querySelector('[data-sidebar-right-panel]')
-      document.title = JSON.stringify({ surface: surface === null ? null : box(surface), panes, errors: window.__themeErrors ?? [], html: location.hash === '#debugcard' && panel !== null ? panel.innerHTML.replace(/\s+/g, ' ').slice(0, 1200) : null })
+      document.title = JSON.stringify({ surface: surface === null ? null : box(surface), panes, plan: planProbe, errors: window.__themeErrors ?? [], html: location.hash === '#debugcard' && panel !== null ? panel.innerHTML.replace(/\s+/g, ' ').slice(0, 1200) : null })
     }, 900)
   }
   bundle.onerror = () => { document.title = 'bundle failed to load' }

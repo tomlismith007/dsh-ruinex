@@ -538,6 +538,27 @@ test('the card draws 26 weeks, two rings and seven bars from the host snapshot',
   assert.equal(waitingLines.match(/<span/g)?.length, 1)
 })
 
+test('the card arms one reveal on the first snapshot and none while waiting', () => {
+  const snapshot: UsageSnapshot = buildSnapshot(
+    [session([[dayAt(0), 1_000, 1], [dayAt(1), 250, 1]], { workspace: 'dsh-deepclaude' })],
+    { now: NOON, pending: 2 },
+  )
+  const markup = renderToStaticMarkup(createElement(UsageHeatmap, { snapshot, language: 'zh', now: NOON }))
+
+  assert.equal(markup.match(/--dsc-ring-fill:conic-gradient\(from -90deg/g)?.length, 2)
+  assert.doesNotMatch(markup, /class="dsc-usage-ring"[^>]*style="[^"]*background:/)
+  assert.equal(markup.match(/animation-delay:80ms/g)?.length, 1)
+  assert.equal(markup.match(/animation-delay:350ms/g)?.length, 1)
+  assert.equal(markup.match(/animation-delay:120ms/g)?.length, 7)
+  assert.equal(markup.match(/animation-delay:320ms/g)?.length, 7)
+
+  const waiting = renderToStaticMarkup(
+    createElement(UsageHeatmap, { snapshot: null, language: 'zh', now: NOON }),
+  )
+  assert.doesNotMatch(waiting, /--dsc-ring-fill/)
+  assert.doesNotMatch(waiting, /animation-delay/)
+})
+
 test('the rings fold long workspaces into other and keep cache out of input and output', () => {
   const snapshot: UsageSnapshot = buildSnapshot(
     [
@@ -664,6 +685,25 @@ test('the theme mounts the card stylesheet and leaves the hero alone without a h
     /\.dsc-usage-gridlines span:last-child \{[^}]*border-top-color: var\(--dsc-border-strong\);/,
   )
   assert.doesNotMatch(style.textContent ?? '', /\.dsc-usage-gridlines span:first-child/)
+  assert.match(
+    style.textContent ?? '',
+    /@property --dsc-ring-sweep \{[^}]*syntax: '<percentage>';[^}]*initial-value: 100%;/,
+  )
+  assert.match(
+    style.textContent ?? '',
+    /\.dsc-usage:not\(\[data-state="waiting"\]\) \.dsc-usage-ring::before \{[^}]*background: var\(--dsc-ring-fill\);[^}]*mask-image: conic-gradient\(from -90deg, black 0 var\(--dsc-ring-sweep\), transparent var\(--dsc-ring-sweep\) 100%\);/,
+  )
+  assert.match(style.textContent ?? '', /@keyframes dsc-usage-ring-sweep/)
+  assert.match(style.textContent ?? '', /@keyframes dsc-usage-bar-rise/)
+  assert.match(style.textContent ?? '', /@keyframes dsc-usage-cell-in/)
+  assert.match(style.textContent ?? '', /\.dsc-usage-bar \{[^}]*transform-origin: bottom;/)
+  const motion = (style.textContent ?? '').slice(
+    (style.textContent ?? '').indexOf('@media (prefers-reduced-motion: no-preference)'),
+  )
+  assert.match(motion, /dsc-usage-ring-sweep 720ms cubic-bezier\(0\.22, 1, 0\.36, 1\) both/)
+  assert.match(motion, /dsc-usage-bar-rise 520ms cubic-bezier\(0\.22, 1, 0\.36, 1\) both/)
+  assert.match(motion, /dsc-usage-cell-in 180ms ease-out both/)
+  assert.match(motion, /animation-delay: 70ms/)
   assert.doesNotMatch(style.textContent ?? '', /\.dsc-usage-values/)
   assert.equal(document.querySelector(`[${USAGE_SEAT_ATTR}]`), null)
 

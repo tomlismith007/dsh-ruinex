@@ -8,8 +8,10 @@
  * tables read from this repo's supported builds.
  *
  * Only the prefix differs. The local name after it (`_frame`, `_body`) and the
- * static web frontend's markdown classes (`_markdown_1ypvv_5`) are identical in
- * every build, so neither needs an entry here.
+ * static web frontend's markdown classes are identical in every build, but the
+ * frontend hashes those classes per web build, so `compat/host-dom.ts` and the
+ * transcript stylesheet match their semantic name (`[class*="_markdown_"]`)
+ * rather than freezing one build's hash here.
  *
  * Sources (each read from that build's `app.asar`):
  * - `dsh-0.2.1-rc.3-win32` / `dsh-0.2.1-rc.5-win32` / `dsh-0.2.2-rc.1-win32`: the

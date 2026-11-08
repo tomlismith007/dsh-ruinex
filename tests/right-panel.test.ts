@@ -64,11 +64,40 @@ test('a rendered document reads with the reply typography, not the host defaults
   const markdown = document.querySelector('style[data-dsc-right-panel-markdown]')
   assert.notEqual(markdown, null)
   const css = markdown?.textContent ?? ''
-  assert.match(css, /\[data-document-markdown\] \[class\*="_markdown"\]/)
+  assert.match(css, /:is\(\[data-document-markdown\], \[data-plan-preview\]\) \[class\*="_markdown"\]/u)
+  assert.match(css, /\[class\*="_fileMention"\]/)
+  assert.match(css, /\[class\*="_linkIcon"\]/)
+  assert.doesNotMatch(css, /_fileMention_1ypvv_85|_linkIcon_1ypvv_94/)
   assert.match(css, /line-height: var\(--dsc-tx-transcript-line-height\)/)
   assert.match(css, /border-left: 4px solid var\(--dsc-tx-border\)/)
   assert.match(css, /flex-direction: row-reverse/)
   assert.doesNotMatch(css, /\.gKv1-q_root/)
+
+  dispose()
+  assert.equal(document.querySelector('style[data-dsc-right-panel-markdown]'), null)
+})
+
+test('the plan tab reads as the same document and its code banner never pins to the pane', () => {
+  const dom = panelDocument()
+  const document = dom.window.document
+  const dispose = activateTheme({ effect() {} }, { document, logger, features: [rightPanelFeature], host: {} })
+
+  const css = document.querySelector('style[data-dsc-right-panel-markdown]')?.textContent ?? ''
+  // The plan tab renders the host's MarkdownText under `[data-plan-preview]`.
+  // Without this scope the host's sticky banner wrapper survives there and the
+  // language row parks on the scrollport's top edge while the code scrolls under it.
+  assert.match(css, /:is\(\[data-document-markdown\], \[data-plan-preview\]\) \[class\*="_markdown"\]/u)
+
+  const wrapper = css.match(/\[data-code-wrap\] > :has\(> \[data-code-block-banner\]\) \{[^}]*\}/u)?.[0] ?? ''
+  assert.match(wrapper, /position: static/u)
+  assert.doesNotMatch(wrapper, /sticky/u)
+
+  const label = css.match(/\[data-code-block-banner\] > :first-child \{[^}]*\}/u)?.[0] ?? ''
+  assert.match(label, /display: none/u)
+
+  // Every sticky banner in the app is the host's; this sheet is where they are
+  // neutralised, so it must never introduce one of its own.
+  assert.doesNotMatch(css, /position:\s*sticky/u)
 
   dispose()
   assert.equal(document.querySelector('style[data-dsc-right-panel-markdown]'), null)

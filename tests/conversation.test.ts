@@ -70,7 +70,7 @@ function createHarness() {
 
 const WIN32_FRAME = '<div data-slot="root"><div class="mP3x-q_frame"></div></div>'
 
-test('the transcript stylesheet is rewritten for the host build before it mounts', () => {
+test('the transcript stylesheet is rewritten for the host build before it mounts', async () => {
   const windowsDom = new JSDOM(
     `<!doctype html><html data-platform="win32"><head></head><body>${WIN32_FRAME}</body></html>`,
   )
@@ -109,6 +109,14 @@ test('the transcript stylesheet is rewritten for the host build before it mounts
     })
     const style = pending.querySelector<HTMLStyleElement>('style[data-dsc-conversation-style]')
     assert.ok(style?.textContent?.includes('.ST7X_W_body'))
+
+    // The host-build feature identifies the frame later; the mounted sheet must
+    // re-alias then instead of staying on the authored prefixes forever.
+    pending.body.innerHTML = WIN32_FRAME
+    pending.body.setAttribute('data-dsc-host-build', 'identified')
+    await new Promise(resolve => setTimeout(resolve, 25))
+    assert.ok(style?.textContent?.includes('an3WzG_body'))
+    assert.equal(style?.textContent?.includes('.ST7X_W_body'), false)
     assert.deepEqual(harness.failures, [])
     dispose()
   } finally {
@@ -135,6 +143,12 @@ test('the stylesheet keeps the reference values that differ from the host', () =
     // turns the block into a row-reversed card so the code reads first.
     assert.match(css, /\[data-code-wrap\]\s*\{[^}]*flex-direction:\s*row-reverse/u)
     assert.match(css, /\[data-code-block-banner\] > :first-child\s*\{[^}]*display:\s*none/u)
+    // The host hashes its frontend classes per build; the port must not pin one
+    // build's hash or the whole transcript sheet goes dead again.
+    assert.match(css, /\[class\*="_markdown_"\]/u)
+    assert.match(css, /\[class\*="_fileMention"\]/u)
+    assert.match(css, /\[class\*="_linkIcon"\]/u)
+    assert.doesNotMatch(css, /_markdown_1ypvv_5|_fileMention_1ypvv_85|_linkIcon_1ypvv_94/u)
     // Inline code: the host's relaxed padding, but with a hairline border back.
     assert.match(css, /var\(--dsc-tx-inline-code-border\)/u)
     // Prose rhythm: headings 8/6, paragraphs 10, a 4px quote rule.

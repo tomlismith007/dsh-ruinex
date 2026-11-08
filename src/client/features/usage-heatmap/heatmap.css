@@ -9,6 +9,14 @@
  * palette follows the theme instead of the card.
  */
 
+/* The ring is a masked paint, not a moving gradient: the registered property
+   lets the mask's end angle animate smoothly from one percentage to the next. */
+@property --dsc-ring-sweep {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 100%;
+}
+
 [data-dsc-usage-seat] {
   box-sizing: border-box;
   /* The seat stands in the hero shell, whose stack is inset by the shell's own
@@ -182,6 +190,19 @@
   border-radius: 50%;
   clip-path: circle(50%);
   background: var(--dsc-surface);
+}
+
+/* The ring's paint sits on its own layer so the settled gradient is the same
+   paint as before; only the mask's end angle moves. The ring's own background
+   stays the empty token, so the card is complete before any animation runs. */
+.dsc-usage:not([data-state="waiting"]) .dsc-usage-ring::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  --dsc-ring-sweep: 100%;
+  background: var(--dsc-ring-fill);
+  mask-image: conic-gradient(from -90deg, black 0 var(--dsc-ring-sweep), transparent var(--dsc-ring-sweep) 100%);
 }
 
 .dsc-usage-ring-center {
@@ -574,6 +595,7 @@
   width: min(36px, 70%);
   min-height: 2px;
   flex: none;
+  transform-origin: bottom;
   border-radius: 4px 4px 2px 2px;
   background: var(--dsc-chart-1);
 }
@@ -756,5 +778,59 @@
 @media (max-width: 560px) {
   .dsc-usage {
     padding: 12px 12px 10px;
+  }
+}
+
+/* The card draws itself once, the first time it has readings. Every animation
+   declaration lives behind `no-preference`, so a reader who asked for reduced
+   motion gets the settled card immediately: the base rules above already
+   describe the final state. */
+@keyframes dsc-usage-ring-sweep {
+  from {
+    --dsc-ring-sweep: 0%;
+  }
+
+  to {
+    --dsc-ring-sweep: 100%;
+  }
+}
+
+@keyframes dsc-usage-bar-rise {
+  from {
+    transform: scaleY(0);
+  }
+
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes dsc-usage-cell-in {
+  from {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dsc-usage:not([data-state="waiting"]) .dsc-usage-ring::before {
+    animation: dsc-usage-ring-sweep 720ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .dsc-usage:not([data-state="waiting"]) .dsc-usage-ring-group:nth-child(2) .dsc-usage-ring::before {
+    animation-delay: 70ms;
+  }
+
+  .dsc-usage:not([data-state="waiting"]) .dsc-usage-bar {
+    animation: dsc-usage-bar-rise 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .dsc-usage:not([data-state="waiting"]) .dsc-usage-cell {
+    animation: dsc-usage-cell-in 180ms ease-out both;
   }
 }

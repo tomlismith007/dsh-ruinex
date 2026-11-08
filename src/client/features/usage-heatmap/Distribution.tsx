@@ -3,8 +3,10 @@
  * what they were spent on (new input versus generated output). The rings are
  * plain conic gradients; the card carries no chart dependency.
  */
+import type { CSSProperties } from 'react'
 import type { UsageSnapshot } from '../../../shared/usage.ts'
-import { formatTokens } from './format.ts'
+import { formatPercent, formatTokens } from './format.ts'
+import { REVEAL_MS, RevealText } from './Reveal.tsx'
 import type { UsageCopy } from './copy.ts'
 
 /** One arc of a ring, already carrying the percentage the label shows. */
@@ -127,7 +129,7 @@ interface RingProps {
 
 function Ring({ title, note, slices, centerLabel, waiting, skeletonRows, kind }: RingProps) {
   const top = dominant(slices)
-  const center = waiting || top === null ? '—' : `${top.percent}%`
+  const delay = kind === 'io' ? 70 : 0
   const summary = slices.map(slice => `${slice.label} ${slice.percent}%`).join(', ')
   return (
     <div className="dsc-usage-ring-group">
@@ -140,10 +142,18 @@ function Ring({ title, note, slices, centerLabel, waiting, skeletonRows, kind }:
           className="dsc-usage-ring"
           role="img"
           aria-label={`${title}: ${waiting ? '—' : summary}`}
-          style={waiting ? undefined : { background: ringGradient(slices) }}
+          style={waiting ? undefined : ({ '--dsc-ring-fill': ringGradient(slices) } as CSSProperties)}
         >
           <span className="dsc-usage-ring-center">
-            <span className="dsc-usage-ring-value">{center}</span>
+            <RevealText
+              className="dsc-usage-ring-value"
+              value={top?.percent ?? 0}
+              format={formatPercent}
+              active={!waiting && top !== null}
+              delay={delay}
+              duration={REVEAL_MS}
+              placeholder="—"
+            />
             <span className="dsc-usage-ring-label">{centerLabel}</span>
           </span>
         </div>
@@ -165,7 +175,32 @@ function Ring({ title, note, slices, centerLabel, waiting, skeletonRows, kind }:
                   <span className="dsc-usage-key-dot" data-series={slice.series} />
                   <span className="dsc-usage-key-name">{slice.label}</span>
                   <span className="dsc-usage-key-value">
-                    {kind === 'io' ? `${slice.percent}% · ${formatTokens(slice.tokens)}` : `${slice.percent}%`}
+                    {kind === 'io' ? (
+                      <>
+                        <RevealText
+                          value={slice.percent}
+                          format={formatPercent}
+                          active={!waiting}
+                          delay={delay}
+                          duration={REVEAL_MS}
+                        />
+                        {' · '}
+                        <RevealText
+                          value={slice.tokens}
+                          active={!waiting}
+                          delay={delay}
+                          duration={REVEAL_MS}
+                        />
+                      </>
+                    ) : (
+                      <RevealText
+                        value={slice.percent}
+                        format={formatPercent}
+                        active={!waiting}
+                        delay={delay}
+                        duration={REVEAL_MS}
+                      />
+                    )}
                   </span>
                 </li>
               ))}
@@ -208,7 +243,7 @@ export function UsageDistribution({ snapshot, copy, waiting }: UsageDistribution
       />
       {waiting || cacheTokens <= 0 ? null : (
         <span className="dsc-usage-cache-note">
-          {copy.cache} · {formatTokens(cacheTokens)}
+          {copy.cache} · <RevealText value={cacheTokens} active={!waiting} delay={70} duration={REVEAL_MS} />
         </span>
       )}
     </div>
