@@ -146,6 +146,7 @@ test('each host surface owns at most one observer and disconnects it', () => {
   assert.ok(services.conversationHeader)
   assert.ok(services.conversationNotices)
   assert.ok(services.conversationScroll)
+  assert.ok(services.composerHostSurfaces)
   assert.equal(TrackingObserver.constructed, 0, 'observers must be lazy')
 
   const disposeGroupA = services.sidebarGroupsSurface.subscribe(() => {})
@@ -154,18 +155,20 @@ test('each host surface owns at most one observer and disconnects it', () => {
   const disposeHeader = services.conversationHeader.subscribe(() => {})
   const disposeNotices = services.conversationNotices.subscribe(() => {})
   const disposeScroll = services.conversationScroll.subscribe(() => {})
-  assert.equal(TrackingObserver.constructed, 4)
-  assert.equal(TrackingObserver.live, 4)
+  const disposeComposerHost = services.composerHostSurfaces.subscribe(() => {})
+  assert.equal(TrackingObserver.constructed, 5)
+  assert.equal(TrackingObserver.live, 5)
 
   disposeGroupA()
-  assert.equal(TrackingObserver.live, 4)
+  assert.equal(TrackingObserver.live, 5)
   disposeGroupB()
-  assert.equal(TrackingObserver.live, 3)
+  assert.equal(TrackingObserver.live, 4)
   disposeHeader()
   disposeNotices()
   disposeScroll()
+  disposeComposerHost()
   assert.equal(TrackingObserver.live, 0)
-  assert.equal(TrackingObserver.constructed, 4)
+  assert.equal(TrackingObserver.constructed, 5)
 })
 
 test('model menu opens within the 50 ms interaction target', async t => {

@@ -10,6 +10,8 @@ import { JSDOM } from 'jsdom'
 import { apply } from '../src/client/index.ts'
 import type { ThemeHostContext, ThemeLogger } from '../src/client/activation.ts'
 import { mountUsageSeat, USAGE_SEAT_ATTR } from '../src/client/compat/usage-seat.ts'
+import { CleanupScope } from '../src/client/core/cleanup.ts'
+import { usageHeatmapFeature } from '../src/client/features/usage-heatmap/mount.ts'
 import { createUsageSource } from '../src/client/features/usage-heatmap/source.ts'
 import { copyOf } from '../src/client/features/usage-heatmap/copy.ts'
 import { ioSlices, ringGradient, wholePercents, workspaceSlices } from '../src/client/features/usage-heatmap/Distribution.tsx'
@@ -195,6 +197,20 @@ interface Route {
   readonly fetch: (request: Request) => Promise<Response>
 }
 
+/** Poll like the card does until the first pass has published. */
+async function settled(route: Route): Promise<UsageSnapshot> {
+  const request = () => route.fetch(new Request(`http://localhost${USAGE_PATH}`))
+  let body = readUsageSnapshot(await (await request()).json())
+  assert.ok(body)
+  for (let attempt = 0; attempt < 200 && body.pending !== 0; attempt += 1) {
+    await new Promise(resolve => setTimeout(resolve, 5))
+    const next = readUsageSnapshot(await (await request()).json())
+    if (next !== null) body = next
+  }
+  assert.equal(body.pending, 0)
+  return body
+}
+
 /** The slice of the Cordis host context `mountUsage` touches. */
 interface HostFixture {
   get(name: string): unknown
@@ -272,8 +288,12 @@ test('the route folds a stored log into the snapshot the card draws', async () =
 
   const response = await route.fetch(new Request(`http://localhost${USAGE_PATH}`))
   assert.equal(response.headers.get('cache-control'), 'no-store')
-  const body = readUsageSnapshot(await response.json())
-  assert.ok(body)
+  const first = readUsageSnapshot(await response.json())
+  assert.ok(first)
+  /* The cold start is marked busy until the first pass publishes. */
+  assert.equal(first.pending, 1)
+  assert.equal(first.totals.tokens, 0)
+  const body = await settled(route)
   assert.equal(body.totals.tokens, 15)
   assert.equal(body.totals.cacheTokens, 0)
   assert.equal(body.totals.outputTokens, 5)
@@ -324,14 +344,23 @@ test('a cold pass folds each changed session once and settles pending at zero', 
 
   const route = harness.registered[0]
   assert.ok(route)
-  const body = readUsageSnapshot(await (await route.fetch(new Request(`http://localhost${USAGE_PATH}`))).json())
-  assert.ok(body)
+  const first = readUsageSnapshot(await (await route.fetch(new Request(`http://localhost${USAGE_PATH}`))).json())
+  assert.ok(first)
+  /* A cold start has no snapshot yet: the first answer is busy, not empty. */
+  assert.equal(first.pending, 1)
+  assert.equal(first.totals.sessions, 0)
+
+  let body = first
+  for (let attempt = 0; attempt < 200 && body.pending !== 0; attempt += 1) {
+    await new Promise(resolve => setTimeout(resolve, 5))
+    const next = readUsageSnapshot(await (await route.fetch(new Request(`http://localhost${USAGE_PATH}`))).json())
+    if (next !== null) body = next
+  }
+  assert.equal(body.pending, 0)
   assert.equal(body.totals.sessions, 4)
   assert.equal(body.totals.tokens, 60)
   /* Each lane folds a stride of the queue, so a session is never folded twice. */
   assert.deepEqual([...opened.entries()].sort(), ids.map(id => [id, 1]))
-  /* `pending` counts the sessions still queued, never the folds in flight. */
-  assert.equal(body.pending, 0)
 
   harness.dispose()
 })
@@ -354,10 +383,8 @@ test('a warm start answers from the fold cache before it refolds', async () => {
     mountUsage(first.context, { cachePath })
     const firstRoute = first.registered[0]
     assert.ok(firstRoute)
-    const firstBody = readUsageSnapshot(
-      await (await firstRoute.fetch(new Request(`http://localhost${USAGE_PATH}`))).json(),
-    )
-    assert.equal(firstBody?.totals.tokens, 15)
+    const firstBody = await settled(firstRoute)
+    assert.equal(firstBody.totals.tokens, 15)
     assert.ok(existsSync(cachePath))
     first.dispose()
 
@@ -381,7 +408,8 @@ test('a warm start answers from the fold cache before it refolds', async () => {
     assert.ok(route)
     const body = readUsageSnapshot(await (await route.fetch(new Request(`http://localhost${USAGE_PATH}`))).json())
     assert.equal(body?.totals.tokens, 15)
-    assert.equal(body?.pending, 1)
+    /* A hydrated snapshot is complete as of the cache; refolding is background. */
+    assert.equal(body?.pending, 0)
     assert.equal(opened, 0)
     second.dispose()
   } finally {
@@ -468,6 +496,51 @@ test('the seat lands in the hero shell body and leaves with its teardown', async
   assert.equal(document.querySelector(`[${USAGE_SEAT_ATTR}]`), null)
 })
 
+test('the card mounts only after an accepted snapshot and leaves on failure', async () => {
+  const document = heroDocument()
+  const cleanup = new CleanupScope(() => {})
+  const original = globalThis.fetch
+  const scope = globalThis as { window?: Window | undefined }
+  const previousWindow = scope.window
+  const hadWindow = 'window' in scope
+  scope.window = document.defaultView as Window
+  const snapshot = buildSnapshot([session([[dayAt(0), 42, 1]])], { now: NOON, pending: 1 })
+  let mode: 'missing' | 'ok' | 'fail' = 'missing'
+  const errors: string[] = []
+  globalThis.fetch = async () => {
+    if (mode === 'ok') return new Response(JSON.stringify(snapshot), { status: 200 })
+    return new Response('', { status: 404 })
+  }
+  try {
+    usageHeatmapFeature.install({
+      document,
+      logger: { error(message: string, error?: unknown) { errors.push(`${message}: ${error instanceof Error ? error.message : String(error)}`) } },
+      cleanup,
+      host: {} as never,
+    })
+
+    /* A host without the route shows no card and no waiting shell. */
+    await settle()
+    assert.equal(document.querySelector('[data-dsc-usage-card]'), null)
+    assert.equal(document.querySelector('[data-state="waiting"]'), null)
+
+    mode = 'ok'
+    await new Promise(resolve => setTimeout(resolve, 1600))
+    assert.ok(document.querySelector(`[${USAGE_SEAT_ATTR}]`), `seat missing; errors=${errors.join(' | ')}`)
+    assert.ok(document.querySelector('[data-dsc-usage-card]'), `card missing; errors=${errors.join(' | ')}`)
+
+    /* The route disappearing after a successful read takes the card with it. */
+    mode = 'fail'
+    await new Promise(resolve => setTimeout(resolve, 1600))
+    assert.equal(document.querySelector('[data-dsc-usage-card]'), null)
+  } finally {
+    globalThis.fetch = original
+    if (hadWindow) scope.window = previousWindow
+    else delete scope.window
+    cleanup.dispose()
+  }
+})
+
 test('the poller publishes an accepted snapshot and reports a stopped host once', async () => {
   const snapshot = buildSnapshot([session([[dayAt(0), 42, 1]])], { now: NOON, pending: 0 })
   const failures: string[] = []
@@ -494,7 +567,43 @@ test('the poller publishes an accepted snapshot and reports a stopped host once'
     await settle()
   }
   assert.deepEqual(failures, ['usage: snapshot request failed'])
-  /* The last accepted snapshot stays on the card while the retries run. */
+  /* A failed source is invalid: the card unmounts until a retry succeeds. */
+  assert.equal(source.current(), null)
+
+  ok = true
+  source.setActive(false)
+  source.setActive(true)
+  await settle()
+  assert.equal(source.current()?.totals.tokens, 42)
+
+  source.dispose()
+})
+
+test('a hidden document makes no request and a visible one polls again', async () => {
+  const snapshot = buildSnapshot([session([[dayAt(0), 42, 1]])], { now: NOON, pending: 0 })
+  const document = new JSDOM('<!doctype html><html><body></body></html>', {
+    url: 'http://localhost/',
+  }).window.document
+  let hidden = true
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
+  let requests = 0
+  const source = createUsageSource({
+    document,
+    fetch: async () => {
+      requests += 1
+      return new Response(JSON.stringify(snapshot), { status: 200 })
+    },
+  })
+
+  source.setActive(true)
+  await settle()
+  assert.equal(requests, 0)
+
+  hidden = false
+  const ViewEvent = document.defaultView?.Event ?? Event
+  document.dispatchEvent(new ViewEvent('visibilitychange'))
+  await settle()
+  assert.equal(requests, 1)
   assert.equal(source.current()?.totals.tokens, 42)
 
   source.dispose()

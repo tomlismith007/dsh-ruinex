@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { apply } from '../src/client/index.ts'
 import { activateTheme } from '../src/client/activation.ts'
+import { BASE_FEATURES, FEATURES } from '../src/client/features/index.ts'
 import type { ThemeFeature, ThemeHostContext, ThemeLogger } from '../src/client/activation.ts'
 
 function createDocument() {
@@ -133,6 +134,61 @@ test('overlapping activations keep the root markers until the last teardown', ()
   assert.equal(document.body.getAttribute('data-dsh-deepclaude'), 'true')
   second()
   assert.equal(document.body.hasAttribute('data-dsh-deepclaude'), false)
+})
+
+test('apply treats registry base features as the lifetime layer', () => {
+  const document = createDocument()
+  const harness = createHarness()
+  const events: string[] = []
+  const features: ThemeFeature[] = ['base-tokens', 'host-build', 'settings', 'visual'].map(id => ({
+    id,
+    install() {
+      events.push(id)
+    },
+  }))
+
+  apply(harness.ctx, { document, logger: harness.logger, features })
+
+  assert.deepEqual(events, ['base-tokens', 'host-build', 'settings', 'visual'])
+  assert.deepEqual(FEATURES.slice(0, BASE_FEATURES.length), BASE_FEATURES)
+  harness.dispose()
+})
+
+test('optional services resolve lazily without being injected', () => {
+  const document = createDocument()
+  const harness = createHarness()
+  const calls: string[] = []
+  const form = {
+    getSnapshot: () => ({ value: {} }),
+    subscribe: () => () => {},
+    set: () => true,
+  }
+  const ctx: ThemeHostContext = {
+    effect: harness.ctx.effect,
+    logger: harness.logger,
+    get(name) {
+      calls.push(name)
+      return name === 'configForms' ? { get: () => form } : undefined
+    },
+  }
+  const seen: boolean[] = []
+
+  apply(ctx, {
+    document,
+    logger: harness.logger,
+    features: [{
+      id: 'probe',
+      install(env) {
+        seen.push(env.host.settings !== undefined, env.host.sidebarGroups !== undefined)
+      },
+    }],
+  })
+
+  assert.deepEqual(seen, [true, false])
+  assert.ok(calls.includes('configForms'))
+  assert.ok(calls.includes('sessions'))
+  assert.equal(document.body.getAttribute('data-dsh-deepclaude'), 'true')
+  harness.dispose()
 })
 
 test('teardown is idempotent', () => {

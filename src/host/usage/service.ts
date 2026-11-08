@@ -110,6 +110,7 @@ class UsageAggregator {
   private pass: Promise<UsageSnapshot> | null = null
   private disposed = false
   private hydrated = false
+  private published = false
   private lastCacheBody: string | null = null
   private cacheWarned = false
 
@@ -140,22 +141,18 @@ class UsageAggregator {
    */
   refresh(): Promise<UsageSnapshot> {
     if (this.disposed) return Promise.resolve(this.snapshot)
-    const running = this.pass
-    if (running !== null) {
-      return this.hydrated ? Promise.resolve(this.pendingSnapshot()) : running
-    }
+    if (this.pass !== null) return Promise.resolve(this.snapshot)
     const run = this.collect().finally(() => {
       if (this.pass === run) this.pass = null
     })
     this.pass = run
-    /* A warm start answers from the last run while this pass refolds only the
-       sessions whose revision moved. */
-    return this.hydrated ? Promise.resolve(this.pendingSnapshot()) : run
-  }
-
-  private pendingSnapshot(): UsageSnapshot {
-    if (this.snapshot.pending === 0) this.snapshot = { ...this.snapshot, pending: 1 }
-    return this.snapshot
+    /* A hydrated snapshot is complete as of the cache, so it is not pending.
+       A cold start has nothing to publish yet: mark it busy until the first
+       pass publishes. Only this start writes the marker; later polls read the
+       current snapshot. */
+    if (this.hydrated || this.published) return Promise.resolve(this.snapshot)
+    this.snapshot = { ...this.snapshot, pending: 1 }
+    return Promise.resolve(this.snapshot)
   }
 
   private sessions(): SnapshotSession[] {
@@ -271,6 +268,7 @@ class UsageAggregator {
     if (this.disposed) return this.snapshot
     const now = Date.now()
     this.snapshot = buildSnapshot(this.sessions(), { now, pending })
+    this.published = true
     this.saveCache()
     return this.snapshot
   }

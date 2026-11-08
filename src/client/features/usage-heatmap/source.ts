@@ -92,7 +92,7 @@ export function createUsageSource(options: UsageSourceOptions = {}): UsageSource
   }
 
   const schedule = () => {
-    if (stopped || !active) return
+    if (stopped || !active || document?.hidden === true) return
     clear()
     timer = setTimeout(() => {
       timer = null
@@ -102,11 +102,13 @@ export function createUsageSource(options: UsageSourceOptions = {}): UsageSource
 
   async function poll(): Promise<void> {
     if (stopped || !active) return
-    if (document?.hidden === true) {
+    /* A hidden page keeps its last answer and makes no request; becoming
+       visible polls again. */
+    if (document?.hidden === true) return
+    if (request === null) {
       schedule()
       return
     }
-    if (request === null) return
     controller?.abort()
     const abort = new AbortController()
     controller = abort
@@ -137,6 +139,12 @@ export function createUsageSource(options: UsageSourceOptions = {}): UsageSource
         reported = message
         report('usage: snapshot request failed', error)
       }
+      /* A mounted card does not outlive its source: the seat adapter sees the
+         null snapshot and unmounts it. A retry may mount a fresh card. */
+      if (snapshot !== null) {
+        snapshot = null
+        notify()
+      }
     } finally {
       if (controller === abort) controller = null
       schedule()
@@ -145,12 +153,8 @@ export function createUsageSource(options: UsageSourceOptions = {}): UsageSource
 
   const onVisibility = () => {
     if (document?.hidden !== false) return
-    if (snapshot === null) {
-      void poll()
-      return
-    }
     clear()
-    schedule()
+    void poll()
   }
 
   document?.addEventListener('visibilitychange', onVisibility)

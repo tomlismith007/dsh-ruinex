@@ -1,4 +1,5 @@
 import type { Disposer } from '../core/cleanup.ts'
+import { frameScheduler } from './frame.ts'
 
 const CARD = '[data-composer-card]'
 const ROW = '[class*="_row"]'
@@ -58,26 +59,9 @@ export function mountComposerLayout(document: Document): Disposer {
   if (view === null) return () => {}
 
   let stopped = false
-  let frame: number | null = null
   let resize: ResizeObserver | null = null
   const watched = new Set<Element>()
   let nodes: LayoutNodes = findNodes(document)
-
-  const schedule = () => {
-    if (stopped || frame !== null) return
-    if (typeof view.requestAnimationFrame === 'function') {
-      frame = view.requestAnimationFrame(run)
-    } else {
-      frame = view.setTimeout(run, 0) as unknown as number
-    }
-  }
-
-  const cancel = () => {
-    if (frame === null) return
-    if (typeof view.cancelAnimationFrame === 'function') view.cancelAnimationFrame(frame)
-    else view.clearTimeout(frame)
-    frame = null
-  }
 
   const syncResizeObservers = (next: LayoutNodes) => {
     if (resize === null) return
@@ -127,9 +111,10 @@ export function mountComposerLayout(document: Document): Disposer {
     }
   }
 
-  function run() {
-    frame = null
-    measure()
+  const frames = frameScheduler(measure, view, 0)
+  const schedule = () => {
+    if (stopped) return
+    frames.schedule()
   }
 
   const Observer = view.MutationObserver
@@ -154,7 +139,7 @@ export function mountComposerLayout(document: Document): Disposer {
   return () => {
     if (stopped) return
     stopped = true
-    cancel()
+    frames.cancel()
     observer?.disconnect()
     resize?.disconnect()
     resize = null

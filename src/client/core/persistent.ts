@@ -55,7 +55,6 @@ function disconnect(document: Document, registry: MountRegistry) {
  * for one document share a single observer; it disconnects after the last mount.
  */
 export function persistMount(
-  _region: HTMLElement | null,
   resolveHost: () => HTMLElement | null,
   element: HTMLElement,
   options: PersistentMountOptions = {},

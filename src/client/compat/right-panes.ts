@@ -1,4 +1,5 @@
 import { supportsPanes, type Disposer, type SidebarRightPort, type SidebarTabRecord } from '../contracts/right-panel.ts';
+import { themeLanguageOf } from '../core/locale.ts';
 import { frameScheduler } from './frame.ts';
 import { mountPaneChrome, type PaneChrome } from './pane-chrome.ts';
 import { relativeFilePath } from './relative-file-path.ts';
@@ -123,7 +124,7 @@ function createRightPanes(document: Document, sidebar: SidebarRightPort, report:
   let disposed = false;
   let syncing = false;
   let queued = false;
-  const zh = () => (document.documentElement.lang || globalThis.navigator?.language || '').toLowerCase().startsWith('zh');
+  const zh = () => themeLanguageOf(document) === 'zh';
 
   const stateOf = (session: string): SessionState => {
     let state = sessions.get(session);

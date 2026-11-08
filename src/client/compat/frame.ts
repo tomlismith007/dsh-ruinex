@@ -13,7 +13,16 @@
  * published values are never left stale.
  */
 
-/** One coalescing scheduler; `schedule` runs `task` once before the next paint. */
+/**
+ * One coalescing scheduler; `schedule` runs `task` once before the next paint.
+ *
+ * One-shot layout passes use this (`conversation-fade`, `right-panes`,
+ * `composer-layout`, `usage-seat`, `mascot-seat`). Continuous animations
+ * (`conversation-stream`, the Effort pixel field, `Reveal`) own their frame
+ * loops and are not routed through a one-shot scheduler. The post-commit
+ * callbacks in `pane-chrome` are single deferred actions, not coalescing
+ * schedulers, so they keep their own `requestAnimationFrame`.
+ */
 export interface FrameScheduler {
   /** Queue the task; repeated calls before it runs collapse into one. */
   schedule(): void;
@@ -26,9 +35,14 @@ export interface FrameScheduler {
  *
  * @param task - the read/write pass to run at most once per frame.
  * @param win - the window supplying animation frames; defaults to the global.
+ * @param fallbackDelayMs - timeout used when the window has no animation frames.
  * @returns the scheduler; its task never runs after `cancel`.
  */
-export function frameScheduler(task: () => void, win: Window | null = globalThis.window ?? null): FrameScheduler {
+export function frameScheduler(
+  task: () => void,
+  win: Window | null = globalThis.window ?? null,
+  fallbackDelayMs = 16,
+): FrameScheduler {
   let frame = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const clear = () => {
@@ -54,7 +68,7 @@ export function frameScheduler(task: () => void, win: Window | null = globalThis
         frame = request.call(win ?? undefined, run);
         return;
       }
-      timer = setTimeout(run, 16);
+      timer = setTimeout(run, fallbackDelayMs);
     },
     cancel: clear,
   };

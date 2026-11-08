@@ -1,6 +1,7 @@
 import type { ThemeFeature } from '../../activation.ts'
 import type { BrowserEntryPort } from '../../contracts/browser-entry.ts'
 import { persistMount } from '../../core/persistent.ts'
+import { themeLanguageOf } from '../../core/locale.ts'
 
 const STYLE = `
 .dsc-browser-entry {
@@ -47,7 +48,6 @@ export const browserEntryFeature: ThemeFeature = {
   install(env) {
     const port: BrowserEntryPort | undefined = env.host.browserEntry
     if (port === undefined || !port.available) return
-    const region = env.document.querySelector<HTMLElement>('[data-slot="main.conversation"]')
 
     const style = env.document.createElement('style')
     style.setAttribute('data-dsc-browser-style', 'true')
@@ -58,10 +58,11 @@ export const browserEntryFeature: ThemeFeature = {
     button.type = 'button'
     button.className = 'dsc-browser-entry'
     button.setAttribute('data-dsc-browser-entry', 'true')
-    button.setAttribute('aria-label', 'Open browser')
-    button.textContent = 'Browser'
+    const zh = themeLanguageOf(env.document) === 'zh'
+    button.setAttribute('aria-label', zh ? '打开浏览器' : 'Open browser')
+    button.textContent = zh ? '浏览器' : 'Browser'
     button.addEventListener('click', () => port.open())
-    const unmount = persistMount(region, () => env.document.querySelector<HTMLElement>('[data-slot="conversation.session.header.corner"]')
+    const unmount = persistMount(() => env.document.querySelector<HTMLElement>('[data-slot="conversation.session.header.corner"]')
       ?? env.document.querySelector<HTMLElement>('[data-slot="conversation.session.header.utilities"]')
       ?? env.document.querySelector<HTMLElement>('[data-slot="conversation.header"]'), button)
 

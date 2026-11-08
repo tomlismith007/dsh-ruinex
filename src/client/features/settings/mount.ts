@@ -296,6 +296,11 @@ export const settingsFeature: ThemeFeature = {
     let unmountSurface: (() => void) | null = null
     try {
       unmountSurface = surface.mount(container)
+      if (!container.isConnected) {
+        unmountSurface()
+        style.remove()
+        return
+      }
       const root = createRoot(container)
       root.render(createElement(ThemeSettings, { port: settings, document: env.document, host: env.host }))
       env.cleanup.add(() => {

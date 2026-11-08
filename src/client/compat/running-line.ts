@@ -14,6 +14,7 @@
  * so a screen reader hears the activity change without a second region.
  */
 import type { Disposer } from '../core/cleanup.ts'
+import { themeLanguageOf } from '../core/locale.ts'
 import { hostSelectors } from './host-dom.ts'
 import { runningClock, runningPhrase, type RunningActivity } from './running-phrase.ts'
 import { runningDuration } from './running-status.ts'
@@ -34,8 +35,7 @@ export function mountRunningLine(document: Document, report: (error: unknown) =>
   let pending = false
   let released = false
 
-  const language = (): 'zh' | 'en' =>
-    document.documentElement.lang.toLowerCase().startsWith('zh') ? 'zh' : 'en'
+  const language = (): 'zh' | 'en' => themeLanguageOf(document)
   const hostRow = (): Element | null => document.querySelector(host.chatViewRunning)
 
   const decorate = (line: Element) => {

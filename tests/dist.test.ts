@@ -7,12 +7,18 @@ import { JSDOM } from 'jsdom'
 import * as React from 'react'
 import * as ReactDOMClient from 'react-dom/client'
 import * as JSXRuntime from 'react/jsx-runtime'
-import type { ThemeHostContext } from '../src/client/activation.ts'
+import type { ThemeHostContext, ThemeLogger } from '../src/client/activation.ts'
 
 const bundlePath = resolve('lib/client.js')
+const manifest = JSON.parse(readFileSync(resolve('package.json'), 'utf8')) as {
+  dsh?: { client?: { inject?: string[] } }
+}
 
 interface LoadedModule {
-  apply(ctx: ThemeHostContext, options?: { document?: Document }): void
+  apply(
+    ctx: ThemeHostContext,
+    options?: { document?: Document; host?: Record<string, unknown>; logger?: ThemeLogger },
+  ): void
   inject: string[]
 }
 
@@ -21,19 +27,68 @@ interface LoaderEntry {
   factory?: (require: (id: string) => unknown) => unknown
 }
 
+class ResizeObserverStub {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+}
+
 test('built client bundle registers the public activation entry', { skip: !existsSync(bundlePath) }, () => {
   const code = readFileSync(bundlePath, 'utf8')
-  const dom = new JSDOM('<!doctype html><html><body></body></html>')
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', {
+    pretendToBeVisual: true,
+    url: 'https://example.test/',
+  })
+  const { window } = dom
+  const { document } = window
   let loaded: LoaderEntry | undefined
-  const window = {
-    __ModuleLoader__: {
-      load(entry: LoaderEntry) {
-        loaded = entry
-      },
+  ;(window as unknown as { __ModuleLoader__: { load(entry: LoaderEntry): void } }).__ModuleLoader__ = {
+    load(entry: LoaderEntry) {
+      loaded = entry
     },
   }
 
-  vm.runInNewContext(code, { window, console })
+  const requestFrame = window.requestAnimationFrame?.bind(window)
+    ?? ((callback: FrameRequestCallback) => window.setTimeout(() => callback(Date.now()), 16))
+  const cancelFrame = window.cancelAnimationFrame?.bind(window)
+    ?? ((handle: number) => window.clearTimeout(handle))
+  const matchMedia = window.matchMedia?.bind(window)
+    ?? ((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener() {},
+      removeListener() {},
+      addEventListener() {},
+      removeEventListener() {},
+      dispatchEvent: () => false,
+    }))
+
+  vm.runInNewContext(code, {
+    window,
+    document,
+    navigator: window.navigator,
+    location: window.location,
+    console,
+    queueMicrotask,
+    setTimeout: window.setTimeout.bind(window),
+    clearTimeout: window.clearTimeout.bind(window),
+    setInterval: window.setInterval.bind(window),
+    clearInterval: window.clearInterval.bind(window),
+    requestAnimationFrame: requestFrame,
+    cancelAnimationFrame: cancelFrame,
+    MutationObserver: window.MutationObserver,
+    ResizeObserver: ResizeObserverStub,
+    Element: window.Element,
+    HTMLElement: window.HTMLElement,
+    Node: window.Node,
+    Event: window.Event,
+    MouseEvent: window.MouseEvent,
+    KeyboardEvent: window.KeyboardEvent,
+    getComputedStyle: window.getComputedStyle.bind(window),
+    matchMedia,
+    performance: window.performance,
+  })
 
   assert.ok(loaded)
   assert.equal(loaded.id, 'dsh-deepclaude')
@@ -47,6 +102,12 @@ test('built client bundle registers the public activation entry', { skip: !exist
     throw new Error(`unexpected external module request: ${id}`)
   }) as LoadedModule
   const disposers: (() => void)[] = []
+  const errors: { message: string; error: unknown }[] = []
+  const logger: ThemeLogger = {
+    error(message, error) {
+      errors.push({ message, error })
+    },
+  }
   const ctx: ThemeHostContext = {
     effect(run) {
       const disposer = run()
@@ -54,17 +115,19 @@ test('built client bundle registers the public activation entry', { skip: !exist
     },
   }
 
-  module.apply(ctx, { document: dom.window.document })
+  module.apply(ctx, { document, host: {}, logger })
 
-  assert.equal(dom.window.document.body.getAttribute('data-dsh-deepclaude'), 'true')
-  assert.deepEqual([...module.inject], [
-    'slots', 'theme', 'locale',
-    'uiWorkspace', 'configForms', 'sessions', 'workspaces', 'uiSession',
-    'uiConversation', 'conversation',
-    'remote', 'remote.commands', 'remote.schedule', 'remote.pluginManager',
-    'layout', 'modelDirectories', 'sidebarRight', 'sidebarRightTabs',
-  ])
+  assert.equal(document.body.getAttribute('data-dsh-deepclaude'), 'true')
+  assert.ok(document.querySelector('style[data-dsc-base-tokens]'))
+  assert.deepEqual([...module.inject], ['slots', 'theme', 'locale'])
+  assert.deepEqual(manifest.dsh?.client?.inject, [...module.inject])
+  const windowErrors = errors.filter(({ message, error }) =>
+    `${message} ${error instanceof Error ? error.message : String(error)}`.includes('window is not defined'),
+  )
+  assert.deepEqual(windowErrors, [], 'features must not fail because the bundle window is missing')
+  assert.deepEqual(errors, [], 'features must install without runtime errors')
 
   for (const disposer of disposers.splice(0).reverse()) disposer()
-  assert.equal(dom.window.document.body.hasAttribute('data-dsc-theme'), false)
+  assert.equal(document.body.hasAttribute('data-dsh-deepclaude'), false)
+  assert.equal(document.body.hasAttribute('data-dsc-theme'), false)
 })

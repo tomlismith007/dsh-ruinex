@@ -1,3 +1,5 @@
+import { themeLanguageOf } from '../core/locale.ts';
+
 /**
  * The words the right panel's panes add (DESIGN.md §6.9).
  *
@@ -157,8 +159,7 @@ const EN: PaneLabels = {
  * @returns `zh` for a Chinese document, `en` for every other language.
  */
 export function paneLanguage(document: Document): PaneLanguage {
-  const language = (document.documentElement.lang || globalThis.navigator?.language || '').toLowerCase();
-  return language.startsWith('zh') ? 'zh' : 'en';
+  return themeLanguageOf(document);
 }
 
 /**

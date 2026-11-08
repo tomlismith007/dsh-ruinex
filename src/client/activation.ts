@@ -10,6 +10,8 @@ export interface ThemeLogger {
 export interface ThemeHostContext {
   effect(run: () => Disposer | void, label?: string): unknown
   logger?: ThemeLogger
+  /** Resolve an optional service on demand instead of declaring it in `inject`. */
+  get?(name: string): unknown
 }
 
 export interface ThemeFeatureEnvironment {

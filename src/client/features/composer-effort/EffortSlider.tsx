@@ -5,6 +5,7 @@ import type {
   PointerEvent as ReactPointerEvent,
 } from 'react'
 import type { ComposerEffortPort } from '../../contracts/composer-effort.ts'
+import { clamp } from '../../core/numbers.ts'
 import type { ThemeLanguage } from '../../core/locale.ts'
 import { sortEffortOptions } from './ladder.ts'
 import { drawEffortPixels } from './pixels.ts'
@@ -27,10 +28,6 @@ interface PendingSelection {
   readonly id: string | undefined
   readonly index: number
   readonly timer: ReturnType<typeof setTimeout>
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value))
 }
 
 export function EffortSlider({ port, language }: EffortSliderProps) {

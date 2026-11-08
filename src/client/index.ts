@@ -3,30 +3,40 @@ import type { ActivationOptions, ThemeHostContext } from './activation.ts'
 import type { HostServices } from './contracts/host.ts'
 import { createHostServices } from './compat/host-services.ts'
 import type { RuntimeHostContext } from './compat/host-services.ts'
-import { FEATURES } from './features/index.ts'
+import { BASE_FEATURES, FEATURES } from './features/index.ts'
 import { PACKAGE_NAME } from '../shared/constants.ts'
 
 export { activateTheme }
 
-/** The client fiber waits for the host UI services it reads before applying. */
-export const inject: string[] = [
-  'slots', 'theme', 'locale',
-  'uiWorkspace', 'configForms', 'sessions', 'workspaces', 'uiSession',
-  'uiConversation', 'conversation',
-  'remote', 'remote.commands', 'remote.schedule', 'remote.pluginManager',
-  'layout', 'modelDirectories', 'sidebarRight', 'sidebarRightTabs',
-]
+/**
+ * Only services the theme cannot activate without. Everything else is resolved
+ * lazily through `context.get`, so one absent optional service degrades a
+ * feature instead of disabling the whole theme.
+ */
+export const inject: string[] = ['slots', 'theme', 'locale']
 
 function resolveHost(ctx: ThemeHostContext, document: Document): HostServices {
   try {
-    return createHostServices(ctx as unknown as RuntimeHostContext, document)
+    const runtime = ctx as unknown as RuntimeHostContext
+    const lazy: RuntimeHostContext = {
+      get(name) {
+        try {
+          const value = runtime.get?.(name)
+          if (value !== undefined) return value
+        } catch {
+          // A missing optional service is a normal degraded host.
+        }
+        return (runtime as unknown as Record<string, unknown>)[name]
+      },
+    }
+    return createHostServices(lazy, document)
   } catch (error) {
     console.error(`${PACKAGE_NAME}: host services unavailable`, error)
     return {}
   }
 }
 
-const BASE_FEATURE_IDS = new Set(['base-tokens', 'host-build', 'settings'])
+const BASE_FEATURE_IDS = new Set(BASE_FEATURES.map(feature => feature.id))
 
 /** The host loader entry: install the assembled feature list. */
 export function apply(ctx: ThemeHostContext, options: ActivationOptions = {}): void {

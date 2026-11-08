@@ -87,6 +87,7 @@ export interface DraftMemory {
   remove(sessionId: string): Promise<void>
   latest(): Promise<DraftStash | undefined>
   clear(): Promise<void>
+  prune(): Promise<void>
 }
 
 function requestResult<T>(request: IDBRequest<T>): Promise<T> {
@@ -139,13 +140,16 @@ function quotaError(error: unknown): boolean {
 }
 
 function createMemory(database: IDBDatabase, now: () => number): DraftMemory {
-  const read = async (sessionId: string, pruneExpired = false): Promise<DraftStash | undefined> => {
+  /* A read may discover an expired row, so it opens readwrite: a delete on a
+     readonly transaction throws and leaves the row occupying the entry cap. */
+  const read = async (sessionId: string): Promise<DraftStash | undefined> => {
     try {
-      const transaction = database.transaction(STORE_NAME, pruneExpired ? 'readwrite' : 'readonly')
-      const value: unknown = await requestResult(transaction.objectStore(STORE_NAME).get(sessionId))
+      const transaction = database.transaction(STORE_NAME, 'readwrite')
+      const store = transaction.objectStore(STORE_NAME)
+      const value: unknown = await requestResult(store.get(sessionId))
       if (!isStash(value)) return undefined
       if (now() - value.updatedAt > DRAFT_TTL_MS) {
-        transaction.objectStore(STORE_NAME).delete(sessionId)
+        store.delete(sessionId)
         await transactionDone(transaction).catch(() => undefined)
         return undefined
       }
@@ -186,7 +190,8 @@ function createMemory(database: IDBDatabase, now: () => number): DraftMemory {
 
   const latest = async (): Promise<DraftStash | undefined> => {
     try {
-      const transaction = database.transaction(STORE_NAME, 'readonly')
+      const transaction = database.transaction(STORE_NAME, 'readwrite')
+      const done = transactionDone(transaction)
       const index = transaction.objectStore(STORE_NAME).index(UPDATED_AT_INDEX)
       const request = index.openCursor(null, 'prev')
       const value = await new Promise<DraftStash | undefined>((resolve, reject) => {
@@ -197,12 +202,21 @@ function createMemory(database: IDBDatabase, now: () => number): DraftMemory {
             return
           }
           const candidate: unknown = cursor.value
-          resolve(isStash(candidate) ? candidate : undefined)
+          if (!isStash(candidate)) {
+            cursor.continue()
+            return
+          }
+          if (now() - candidate.updatedAt > DRAFT_TTL_MS) {
+            cursor.delete()
+            cursor.continue()
+            return
+          }
+          resolve(candidate)
         }
         request.onerror = () => reject(request.error ?? new Error('indexedDB cursor failed'))
       })
-      if (value === undefined) return undefined
-      return now() - value.updatedAt > DRAFT_TTL_MS ? undefined : value
+      await done.catch(() => undefined)
+      return value
     } catch {
       return undefined
     }
@@ -238,7 +252,7 @@ function createMemory(database: IDBDatabase, now: () => number): DraftMemory {
     }
   }
 
-  return { read, write, remove, latest, clear }
+  return { read, write, remove, latest, clear, prune }
 }
 
 function indexedDbFactory(): IDBFactory | undefined {
@@ -256,7 +270,9 @@ export async function openDraftMemory(
   if (factory === undefined) return undefined
   try {
     const database = await openDatabase(factory)
-    return createMemory(database, now)
+    const memory = createMemory(database, now)
+    await memory.prune()
+    return memory
   } catch {
     return undefined
   }

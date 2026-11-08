@@ -1,4 +1,5 @@
 import type { Disposer } from '../core/cleanup.ts';
+import { themeLanguageOf } from '../core/locale.ts';
 import { ANCHOR, hostSelectors } from './host-dom.ts';
 import { runningActivity } from './running-phrase.ts';
 import { fileActionLabel, fileSummaryParts, toolFileSummary, type ToolFileSummary } from './tool-file-summary.ts';
@@ -166,7 +167,7 @@ export function resumeTailAtFloor(document: Document, from: Element): boolean {
  * paint the expanded list without wrapping or moving host nodes.
  */
 export function mountToolCallGroups(document: Document, report: (error: unknown) => void): Disposer {
-  let language: 'zh' | 'en' = document.documentElement.lang.toLowerCase().startsWith('zh') ? 'zh' : 'en';
+  let language: 'zh' | 'en' = themeLanguageOf(document);
   const groups = new Map<HTMLElement, Map<HTMLElement, Group>>();
   // A streaming seat invalidates itself, not every settled call in history.
   let entries = new WeakMap<HTMLElement, ToolGroupEntry<HTMLElement>>();
@@ -514,7 +515,7 @@ export function mountToolCallGroups(document: Document, report: (error: unknown)
   const observer = new MutationObserver(records => {
     for (const record of records) {
       if (record.target === document.documentElement) {
-        const next = document.documentElement.lang.toLowerCase().startsWith('zh') ? 'zh' : 'en';
+        const next = themeLanguageOf(document);
         if (next !== language) {
           language = next;
           entries = new WeakMap();

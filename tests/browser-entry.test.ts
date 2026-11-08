@@ -45,6 +45,24 @@ test('browser entry opens the host browser kind and cleans up', () => {
   assert.ok(document.querySelector('#native'))
 })
 
+test('browser entry speaks Chinese when the document does', () => {
+  const document = createDocument()
+  document.documentElement.lang = 'zh-CN'
+  const harness = createHarness()
+  const port: BrowserEntryPort = { available: true, open() {} }
+  const dispose = activateTheme(harness.ctx, {
+    document,
+    features: [browserEntryFeature],
+    host: { browserEntry: port },
+    logger: harness.logger,
+  })
+  const entry = document.querySelector<HTMLButtonElement>('[data-dsc-browser-entry]')
+  assert.ok(entry)
+  assert.equal(entry.textContent, '浏览器')
+  assert.equal(entry.getAttribute('aria-label'), '打开浏览器')
+  dispose()
+})
+
 test('absent browser kind renders no entry and leaves native actions', () => {
   const document = createDocument()
   const harness = createHarness()

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { mountComposerMemory } from '../src/client/features/composer-memory/runtime.ts'
-import { normalizeStash, prunePlan, stashIsEmpty, DRAFT_MAX_FILES, DRAFT_TTL_MS } from '../src/client/features/composer-memory/store.ts'
+import { normalizeStash, openDraftMemory, prunePlan, stashIsEmpty, DRAFT_MAX_ENTRIES, DRAFT_MAX_FILES, DRAFT_TTL_MS } from '../src/client/features/composer-memory/store.ts'
 import type { DraftFile, DraftMemory, DraftStash } from '../src/client/features/composer-memory/store.ts'
 
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
@@ -27,14 +27,17 @@ function createStore(initial: { stash?: DraftStash; latest?: DraftStash } = {}) 
   if (initial.latest !== undefined) data.set(initial.latest.sessionId, initial.latest)
   const writes: DraftStash[] = []
   const removed: string[] = []
+  const events: string[] = []
   const memory: DraftMemory = {
     read: async (sessionId) => data.get(sessionId),
     write: async (stash) => {
       writes.push(stash)
+      events.push('write')
       data.set(stash.sessionId, stash)
     },
     remove: async (sessionId) => {
       removed.push(sessionId)
+      events.push('remove')
       data.delete(sessionId)
     },
     latest: async () => {
@@ -45,8 +48,9 @@ function createStore(initial: { stash?: DraftStash; latest?: DraftStash } = {}) 
     clear: async () => {
       data.clear()
     },
+    prune: async () => {},
   }
-  return { memory, writes, removed, data }
+  return { memory, writes, removed, events, data }
 }
 
 function heroDocument(sessionId = 'session-test') {
@@ -110,6 +114,77 @@ test('pasted files are snapshotted synchronously', async () => {
   assert.equal(writes[0]?.files.length, 1)
   assert.equal(writes[0]?.files[0]?.name, 'notes.txt')
   dispose()
+})
+
+test('pointerdown does not rewrite an unchanged draft', async () => {
+  const { dom, document, editor } = heroDocument()
+  const { memory, writes } = createStore()
+  const dispose = mountComposerMemory({ document, store: memory })
+  await wait(160)
+
+  editor.textContent = 'stable draft'
+  editor.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+  await wait(360)
+  assert.equal(writes.length, 1)
+
+  document.body.dispatchEvent(new dom.window.Event('pointerdown', { bubbles: true }))
+  await wait(80)
+  assert.equal(writes.length, 1)
+  dispose()
+})
+
+test('a removed attachment is not resurrected by the next snapshot', async () => {
+  const { dom, document, input } = heroDocument()
+  const { memory, writes, data } = createStore()
+  const dispose = mountComposerMemory({ document, store: memory })
+  await wait(160)
+
+  const first = new dom.window.File(['a'], 'first.txt', { type: 'text/plain' })
+  const second = new dom.window.File(['b'], 'second.txt', { type: 'text/plain' })
+  const third = new dom.window.File(['c'], 'third.txt', { type: 'text/plain' })
+
+  Object.defineProperty(input, 'files', { configurable: true, value: [first, second] })
+  input.dispatchEvent(new dom.window.Event('change', { bubbles: true }))
+  await wait(360)
+  assert.deepEqual(writes.at(-1)?.files.map(file => file.name), ['first.txt', 'second.txt'])
+
+  Object.defineProperty(input, 'files', { configurable: true, value: [second] })
+  input.dispatchEvent(new dom.window.Event('change', { bubbles: true }))
+  await wait(360)
+  assert.deepEqual(writes.at(-1)?.files.map(file => file.name), ['second.txt'])
+  assert.deepEqual(data.get('session-test')?.files.map(file => file.name), ['second.txt'])
+
+  Object.defineProperty(input, 'files', { configurable: true, value: [second, third] })
+  input.dispatchEvent(new dom.window.Event('change', { bubbles: true }))
+  await wait(360)
+  assert.deepEqual(writes.at(-1)?.files.map(file => file.name), ['second.txt', 'third.txt'])
+  dispose()
+})
+
+test('teardown flushes pending text before deleting its own snapshot', async () => {
+  const { dom, document, editor } = heroDocument()
+  const { memory, events } = createStore()
+  const dispose = mountComposerMemory({ document, store: memory })
+  await wait(160)
+
+  editor.textContent = 'pending draft'
+  editor.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+  dispose()
+  await wait(80)
+
+  assert.deepEqual(events, ['write', 'remove'])
+})
+
+test('teardown removes the current draft snapshot', async () => {
+  const { document } = heroDocument()
+  const { memory, removed } = createStore({ stash: stashOf('session-test', 'kept draft') })
+  const dispose = mountComposerMemory({ document, store: memory })
+  await wait(180)
+
+  dispose()
+  await wait(80)
+
+  assert.deepEqual(removed, ['session-test'])
 })
 
 test('an empty composer offers the remembered draft and restores its text', async () => {
@@ -279,4 +354,173 @@ test('store helpers clamp and prune snapshots', () => {
   assert.ok(plan.includes('old'))
   assert.equal(plan.length, 1 + (fresh.length - 8))
   assert.equal(new Set(plan).size, plan.length)
+})
+
+interface FakeRequest {
+  result?: unknown
+  error?: Error | null
+  onsuccess?: (() => void) | null
+  onerror?: (() => void) | null
+  onupgradeneeded?: (() => void) | null
+  onblocked?: (() => void) | null
+}
+
+/** Enough IndexedDB for the draft store: one store, one index, async requests. */
+function fakeIndexedDb(rows: Map<string, DraftStash>): IDBFactory {
+  const transaction = () => {
+    let pending = 0
+    let completed = false
+    const tx = {
+      oncomplete: null as (() => void) | null,
+      onerror: null as (() => void) | null,
+      onabort: null as (() => void) | null,
+    } as {
+      oncomplete: (() => void) | null
+      onerror: (() => void) | null
+      onabort: (() => void) | null
+      objectStore: (name: string) => unknown
+    }
+    const complete = () => {
+      if (completed) return
+      setTimeout(() => {
+        if (completed || pending !== 0) return
+        completed = true
+        tx.oncomplete?.()
+      }, 0)
+    }
+    const settle = (request: FakeRequest, value: unknown) => {
+      pending += 1
+      setTimeout(() => {
+        request.result = value
+        request.onsuccess?.()
+        pending -= 1
+        if (pending === 0) complete()
+      }, 0)
+    }
+    const store = {
+      get(key: string) {
+        const request: FakeRequest = {}
+        settle(request, rows.get(key))
+        return request
+      },
+      put(value: DraftStash) {
+        const request: FakeRequest = {}
+        rows.set(value.sessionId, value)
+        settle(request, value.sessionId)
+        return request
+      },
+      delete(key: string) {
+        const request: FakeRequest = {}
+        rows.delete(key)
+        settle(request, undefined)
+        return request
+      },
+      clear() {
+        const request: FakeRequest = {}
+        rows.clear()
+        settle(request, undefined)
+        return request
+      },
+      getAll() {
+        const request: FakeRequest = {}
+        settle(request, [...rows.values()])
+        return request
+      },
+      index() {
+        return {
+          openCursor() {
+            const request: FakeRequest = {}
+            const ordered = [...rows.values()].sort((left, right) => right.updatedAt - left.updatedAt)
+            let position = 0
+            const emit = () => {
+              pending += 1
+              setTimeout(() => {
+                const stash = ordered[position]
+                if (stash === undefined) {
+                  request.result = null
+                  request.onsuccess?.()
+                  pending -= 1
+                  if (pending === 0) complete()
+                  return
+                }
+                position += 1
+                request.result = {
+                  value: stash,
+                  delete: () => rows.delete(stash.sessionId),
+                  continue: () => emit(),
+                }
+                request.onsuccess?.()
+                pending -= 1
+                if (pending === 0) complete()
+              }, 0)
+            }
+            emit()
+            return request
+          },
+        }
+      },
+    }
+    tx.objectStore = () => store
+    return tx
+  }
+  const database = {
+    objectStoreNames: { contains: () => true },
+    createObjectStore: () => { throw new Error('not used') },
+    transaction,
+    close: () => {},
+  }
+  return {
+    open() {
+      const request: FakeRequest = {}
+      setTimeout(() => {
+        request.result = database
+        request.onsuccess?.()
+      }, 0)
+      return request
+    },
+  } as unknown as IDBFactory
+}
+
+test('draft store prunes expired rows on open and read', async () => {
+  const now = 1_000_000
+  const rows = new Map<string, DraftStash>()
+  rows.set('stale', stashOf('stale', 'old', [], now - DRAFT_TTL_MS - 1))
+  rows.set('live', stashOf('live', 'new', [], now - 1000))
+  const memory = await openDraftMemory(fakeIndexedDb(rows), () => now)
+  assert.ok(memory)
+  assert.equal(rows.has('stale'), false)
+  assert.equal((await memory.latest())?.sessionId, 'live')
+
+  rows.set('expired', stashOf('expired', 'old', [], now - DRAFT_TTL_MS - 1))
+  assert.equal(await memory.read('expired'), undefined)
+  assert.equal(rows.has('expired'), false)
+})
+
+test('latest skips every expired row and retires them', async () => {
+  const now = 1_000_000
+  const rows = new Map<string, DraftStash>()
+  const memory = await openDraftMemory(fakeIndexedDb(rows), () => now)
+  assert.ok(memory)
+  rows.set('e1', stashOf('e1', 'old', [], now - DRAFT_TTL_MS - 1))
+  rows.set('e2', stashOf('e2', 'older', [], now - DRAFT_TTL_MS - 2))
+  assert.equal(await memory.latest(), undefined)
+  assert.equal(rows.size, 0)
+})
+
+test('clear removes every draft and write keeps the entry cap', async () => {
+  const now = 1_000_000
+  const rows = new Map<string, DraftStash>()
+  let clock = now
+  const memory = await openDraftMemory(fakeIndexedDb(rows), () => clock)
+  assert.ok(memory)
+
+  for (let index = 0; index < DRAFT_MAX_ENTRIES + 1; index += 1) {
+    await memory.write(stashOf(`s${index}`, 'text', [], now + index))
+    clock += 1
+  }
+  assert.equal(rows.size, DRAFT_MAX_ENTRIES)
+  assert.equal(rows.has('s0'), false)
+
+  await memory.clear()
+  assert.equal(rows.size, 0)
 })

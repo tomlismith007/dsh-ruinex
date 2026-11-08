@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useSyncExternalStore } from 'react'
+import type { ThemeLanguage } from '../../core/locale.ts'
 import type { SidebarPanel, SidebarPanelsPort } from '../../contracts/sidebar-panels.ts'
 
 export interface EditorState {
@@ -10,6 +11,7 @@ export interface SidebarEditorProps {
   readonly state: EditorState
   readonly port: SidebarPanelsPort
   readonly glyph: (panel: SidebarPanel) => Element | null
+  readonly language: ThemeLanguage
   readonly onClose: () => void
 }
 
@@ -25,7 +27,7 @@ function PanelGlyph({ glyph }: { readonly glyph: Element | null }) {
   return <span className="dsc-editor-glyph" ref={seat} aria-hidden="true" />
 }
 
-export function SidebarEditor({ state, port, glyph, onClose }: SidebarEditorProps) {
+export function SidebarEditor({ state, port, glyph, language, onClose }: SidebarEditorProps) {
   const open = useSyncExternalStore(state.subscribe, state.isOpen, state.isOpen)
   const snapshot = useSyncExternalStore(port.subscribe, port.getSnapshot, port.getSnapshot)
   const dialog = useRef<HTMLDivElement>(null)
@@ -74,8 +76,8 @@ export function SidebarEditor({ state, port, glyph, onClose }: SidebarEditorProp
         aria-labelledby={title}
       >
         <div className="dsc-editor-head">
-          <span id={title}>Edit sidebar</span>
-          <button type="button" className="dsc-editor-done" onClick={onClose}>Done</button>
+          <span id={title}>{language === 'zh' ? '编辑侧栏' : 'Edit sidebar'}</span>
+          <button type="button" className="dsc-editor-done" onClick={onClose}>{language === 'zh' ? '完成' : 'Done'}</button>
         </div>
         <ul className="dsc-editor-list">
           {snapshot.panels.map(panel => (

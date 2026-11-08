@@ -18,5 +18,7 @@ export function UsageCard({ source, document }: UsageCardProps) {
   const snapshot = useSyncExternalStore(source.subscribe, source.current, source.current)
   const locale = useMemo(() => observeThemeLanguage(document), [document])
   const language = useSyncExternalStore(locale.subscribe, locale.getSnapshot, locale.getSnapshot)
-  return <UsageHeatmap snapshot={snapshot} language={language} now={snapshot?.computedAt ?? Date.now()} />
+  /* No waiting shell: the mount layer only renders this card for a snapshot. */
+  if (snapshot === null) return null
+  return <UsageHeatmap snapshot={snapshot} language={language} now={snapshot.computedAt} />
 }

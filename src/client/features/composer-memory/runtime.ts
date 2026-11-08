@@ -54,6 +54,9 @@ export function mountComposerMemory(deps: ComposerMemoryDeps): Disposer {
   let generation = 0
   let saveTimer: ReturnType<typeof setTimeout> | undefined
   let reconcileTimer: ReturnType<typeof setTimeout> | undefined
+  let dirty = false
+  let lastSavedSessionId = ''
+  let lastSavedSignature = ''
 
   const language = () => (themeLanguageOf(document) === 'zh' ? 'zh' : 'en')
 
@@ -79,6 +82,7 @@ export function mountComposerMemory(deps: ComposerMemoryDeps): Disposer {
 
   const scheduleSave = (): void => {
     if (disposed) return
+    dirty = true
     if (saveTimer !== undefined) clearTimeout(saveTimer)
     saveTimer = setTimeout(() => {
       saveTimer = undefined
@@ -87,6 +91,8 @@ export function mountComposerMemory(deps: ComposerMemoryDeps): Disposer {
   }
 
   const flushSave = (): void => {
+    const pending = saveTimer !== undefined
+    if (!pending && !dirty) return
     if (saveTimer !== undefined) {
       clearTimeout(saveTimer)
       saveTimer = undefined
@@ -119,31 +125,60 @@ export function mountComposerMemory(deps: ComposerMemoryDeps): Disposer {
     }
   }
 
+  // The host file input is the authoritative list once it changes: rebuild
+  // instead of appending so a removed attachment cannot come back on restore.
+  const rebuildFiles = (incoming: readonly File[]): void => {
+    capturedFiles = []
+    remember(incoming)
+    if (entryStash !== undefined) entryStash = { ...entryStash, files: capturedFiles }
+  }
+
   const baseFiles = (sessionId: string): readonly DraftFile[] => (
     entryStash?.sessionId === sessionId ? entryStash.files : []
   )
 
-  const persist = async (sessionId: string, text: string, files: readonly DraftFile[]): Promise<void> => {
+  const signatureOf = (text: string, files: readonly DraftFile[]): string => JSON.stringify([
+    text,
+    files.map(file => [file.name, file.size, file.lastModified, file.type]),
+  ])
+
+  const persist = async (sessionId: string, text: string, files: readonly DraftFile[]): Promise<boolean> => {
     try {
       if (text.trim() === '' && files.length === 0) {
         await store.remove(sessionId)
         if (!disposed && entryStash?.sessionId === sessionId && hero?.sessionId === sessionId) entryStash = undefined
-        return
+        return true
       }
       const stash: DraftStash = { sessionId, text, files, updatedAt: now() }
       await store.write(stash)
+      return true
     } catch (failure) {
       error('saving the draft failed', failure)
+      return false
     }
   }
 
   const saveNow = async (): Promise<void> => {
-    if (disposed) return
+    if (disposed || !dirty) return
     const current = hero
     if (current === undefined) return
     const live = findHeroComposer(document)
     if (live === undefined || live.sessionId !== current.sessionId) return
-    await persist(current.sessionId, composerText(live.editor), mergeFiles(baseFiles(current.sessionId), capturedFiles))
+    const text = composerText(live.editor)
+    const files = mergeFiles(baseFiles(current.sessionId), capturedFiles)
+    const signature = signatureOf(text, files)
+    if (current.sessionId === lastSavedSessionId && signature === lastSavedSignature) {
+      dirty = false
+      return
+    }
+    dirty = false
+    const saved = await persist(current.sessionId, text, files)
+    if (saved) {
+      lastSavedSessionId = current.sessionId
+      lastSavedSignature = signature
+    } else {
+      dirty = true
+    }
   }
 
   const discard = async (): Promise<void> => {
@@ -364,6 +399,9 @@ export function mountComposerMemory(deps: ComposerMemoryDeps): Disposer {
     entryStash = undefined
     entryLatest = undefined
     capturedFiles = []
+    dirty = false
+    if (saveTimer !== undefined) clearTimeout(saveTimer)
+    saveTimer = undefined
     interacted = false
     restoring = false
     notice = undefined
@@ -473,9 +511,8 @@ export function mountComposerMemory(deps: ComposerMemoryDeps): Disposer {
     const current = hero
     if (current === undefined || current.fileInput !== input) return
     const picked = input.files === null ? [] : Array.from(input.files)
-    if (picked.length === 0) return
     interacted = true
-    remember(picked)
+    rebuildFiles(picked)
     scheduleSave()
     scheduleReconcile()
   }
@@ -505,6 +542,11 @@ export function mountComposerMemory(deps: ComposerMemoryDeps): Disposer {
   scheduleReconcile()
 
   return () => {
+    const closing = hero
+    const closingText = closing === undefined ? '' : composerText(closing.editor)
+    const closingFiles = closing === undefined ? [] : mergeFiles(baseFiles(closing.sessionId), capturedFiles)
+    const closingDirty = dirty
+
     disposed = true
     if (saveTimer !== undefined) clearTimeout(saveTimer)
     if (reconcileTimer !== undefined) clearTimeout(reconcileTimer)
@@ -520,5 +562,16 @@ export function mountComposerMemory(deps: ComposerMemoryDeps): Disposer {
     document.removeEventListener('focusout', onFocusOut, true)
     document.removeEventListener('visibilitychange', onVisibilityChange)
     removeChip()
+
+    if (closing !== undefined) {
+      void (async () => {
+        if (closingDirty) await persist(closing.sessionId, closingText, closingFiles)
+        try {
+          await store.remove(closing.sessionId)
+        } catch (failure) {
+          error('removing the draft on teardown failed', failure)
+        }
+      })()
+    }
   }
 }

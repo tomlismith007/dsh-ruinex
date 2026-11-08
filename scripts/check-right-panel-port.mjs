@@ -54,6 +54,61 @@ const RENAMES = [
  * of these lines fails the check instead of dropping the deviation silently.
  */
 const DEVIATIONS = {
+  'compat/pane-tiles.ts': [
+    {
+      why: 'the shared clamp lives in core/numbers.ts',
+      from: [
+        '/** Stateful two-column tiling. Closing a view keeps its neighbours in place;',
+        ' * each column has its own row sizes, as in the Claude sidebar recording. */',
+      ],
+      to: [
+        "import { clamp } from '../core/numbers.ts'",
+        '',
+        '/** Stateful two-column tiling. Closing a view keeps its neighbours in place;',
+        ' * each column has its own row sizes, as in the Claude sidebar recording. */',
+      ],
+    },
+    {
+      why: 'the local clamp moved to core/numbers.ts',
+      from: [
+        'function clamp(value: number, minimum: number, maximum: number): number {',
+        '  return Math.min(Math.max(value, minimum), Math.max(minimum, maximum));',
+        '}',
+        '',
+        '',
+      ],
+      to: [],
+    },
+  ],
+  'compat/pane-labels.ts': [
+    {
+      why: 'the shared language detector lives in core/locale.ts',
+      from: [
+        '/**',
+        " * The words the right panel's panes add (DESIGN.md §6.9).",
+      ],
+      to: [
+        "import { themeLanguageOf } from '../core/locale.ts';",
+        '',
+        '/**',
+        " * The words the right panel's panes add (DESIGN.md §6.9).",
+      ],
+    },
+    {
+      why: 'the shared language detector lives in core/locale.ts',
+      from: [
+        'export function paneLanguage(document: Document): PaneLanguage {',
+        "  const language = (document.documentElement.lang || globalThis.navigator?.language || '').toLowerCase();",
+        "  return language.startsWith('zh') ? 'zh' : 'en';",
+        '}',
+      ],
+      to: [
+        'export function paneLanguage(document: Document): PaneLanguage {',
+        '  return themeLanguageOf(document);',
+        '}',
+      ],
+    },
+  ],
   'compat/right-panes.ts': [
     {
       why: 'this repo has no cordis fiber: the caller passes the port it already resolved',
@@ -63,7 +118,17 @@ const DEVIATIONS = {
       ],
       to: [
         "import { supportsPanes, type Disposer, type SidebarRightPort, type SidebarTabRecord } from '../contracts/right-panel.ts';",
+        "import { themeLanguageOf } from '../core/locale.ts';",
         "import { frameScheduler } from './frame.ts';",
+      ],
+    },
+    {
+      why: 'the shared language detector lives in core/locale.ts',
+      from: [
+        "  const zh = () => (document.documentElement.lang || globalThis.navigator?.language || '').toLowerCase().startsWith('zh');",
+      ],
+      to: [
+        "  const zh = () => themeLanguageOf(document) === 'zh';",
       ],
     },
     {

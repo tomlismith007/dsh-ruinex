@@ -6,7 +6,8 @@ export interface ThemeLanguageStore {
 }
 
 export function themeLanguageOf(document: Document): ThemeLanguage {
-  return (document.documentElement.lang || '').toLowerCase().startsWith('zh') ? 'zh' : 'en'
+  const declared = document.documentElement.lang || document.defaultView?.navigator?.language || ''
+  return declared.toLowerCase().startsWith('zh') ? 'zh' : 'en'
 }
 
 /** Follows the host's `<html lang>` attribute; one observer per subscriber set. */

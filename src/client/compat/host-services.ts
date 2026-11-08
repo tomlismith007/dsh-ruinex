@@ -5,6 +5,7 @@ import type {
 } from '../contracts/settings.ts'
 import { DEFAULT_APPEARANCE, DEFAULT_FEATURE_FLAGS, FEATURE_TOGGLES } from '../contracts/settings.ts'
 import { persistMount } from '../core/persistent.ts'
+import { themeLanguageOf } from '../core/locale.ts'
 import type {
   SessionGroup, SidebarFooterActionProps, SidebarFooterActionsPort,
   SidebarGroupsPort, SidebarGroupsSnapshot, SidebarGroupsSurfacePort,
@@ -58,6 +59,8 @@ interface SessionRow {
 interface SessionList {
   readonly ids: readonly string[]
   readonly byId: Readonly<Record<string, SessionRow>>
+  /** The host's active session id; changes when the reader switches sessions. */
+  readonly current?: string | null
   readonly projectionsBySession?: Readonly<Record<string, {
     readonly values?: {
       readonly contextPressure?: {
@@ -265,22 +268,40 @@ function normalizeSettings(source: unknown): SettingsSnapshot {
   }
 }
 
+function sameSettings(left: SettingsSnapshot, right: SettingsSnapshot): boolean {
+  return left.enabled === right.enabled
+    && left.density === right.density
+    && left.accent === right.accent
+    && left.radius === right.radius
+    && left.font === right.font
+    && FEATURE_TOGGLES.every(toggle => left.features[toggle.id] === right.features[toggle.id])
+}
+
 function createSettingsPort(form: ConfigFormPort): SettingsPort {
   let current = normalizeSettings(form.getSnapshot().value)
   const listeners = new Set<() => void>()
+  let applying = 0
+  let reported = false
+
   const notify = () => {
     for (const listener of listeners) listener()
   }
-  const persist = (field: string, value: unknown) => {
-    try {
-      const result = form.set(field, value)
-      if (result !== null && typeof result === 'object' && 'catch' in result) {
-        void (result as Promise<unknown>).catch(() => {})
-      }
-    } catch {
-      // The host form may reject fields it has no schema for; local state still applies.
-    }
+  const report = (failure: unknown) => {
+    if (reported) return
+    reported = true
+    console.error('dsh-deepclaude: settings write failed', failure)
   }
+  const commit = (next: SettingsSnapshot) => {
+    if (sameSettings(current, next)) return
+    current = next
+    notify()
+  }
+  const syncFromForm = () => {
+    if (applying > 0) return
+    commit(normalizeSettings(form.getSnapshot().value))
+  }
+  form.subscribe(syncFromForm)
+
   return {
     getSnapshot: () => current,
     subscribe(listener) {
@@ -288,23 +309,72 @@ function createSettingsPort(form: ConfigFormPort): SettingsPort {
       return () => listeners.delete(listener)
     },
     write(patch) {
-      current = {
+      const next: SettingsSnapshot = {
         ...current,
         ...patch,
         features: patch.features === undefined ? current.features : { ...current.features, ...patch.features },
       }
-      notify()
-      if (patch.enabled !== undefined) persist('enabled', patch.enabled)
-      if (patch.density !== undefined) persist('density', patch.density)
-      if (patch.features !== undefined) persist('features', patch.features)
-      if (patch.accent !== undefined) persist('accent', patch.accent)
-      if (patch.radius !== undefined) persist('radius', patch.radius)
-      if (patch.font !== undefined) persist('font', patch.font)
+      const fields: [string, unknown][] = []
+      if (patch.enabled !== undefined) fields.push(['enabled', patch.enabled])
+      if (patch.density !== undefined) fields.push(['density', patch.density])
+      if (patch.features !== undefined) fields.push(['features', patch.features])
+      if (patch.accent !== undefined) fields.push(['accent', patch.accent])
+      if (patch.radius !== undefined) fields.push(['radius', patch.radius])
+      if (patch.font !== undefined) fields.push(['font', patch.font])
+
+      const pending: Promise<unknown>[] = []
+      let failed = false
+      let failure: unknown = new Error('the host settings form rejected a field')
+      applying += 1
+      try {
+        for (const [field, value] of fields) {
+          let result: unknown
+          try {
+            result = form.set(field, value)
+          } catch (error) {
+            failed = true
+            failure = error
+            break
+          }
+          if (result === false) {
+            failed = true
+            break
+          }
+          if (result !== null && typeof result === 'object' && 'then' in result) {
+            pending.push(Promise.resolve(result as PromiseLike<unknown>).then(resolved => {
+              if (resolved === false) throw failure
+              return resolved
+            }))
+          }
+        }
+      } finally {
+        applying -= 1
+      }
+
+      if (failed) {
+        report(failure)
+        return
+      }
+      if (pending.length === 0) {
+        commit(next)
+        return
+      }
+      applying += 1
+      void Promise.all(pending).then(
+        () => {
+          applying -= 1
+          commit(next)
+        },
+        error => {
+          applying -= 1
+          report(error)
+        },
+      )
     },
   }
 }
 
-function createSearchPort(context: RuntimeHostContext): SearchPort {
+function createSearchPort(context: RuntimeHostContext, document: Document): SearchPort {
   const empty: SearchSnapshot = { recent: [], items: [] }
   let cache: { sessions: SessionList; workspaces: WorkspaceList; value: SearchSnapshot } | null = null
   const read = (): SearchSnapshot => {
@@ -320,7 +390,7 @@ function createSearchPort(context: RuntimeHostContext): SearchPort {
       if (row === undefined || row.blank === true || row.origin === 'subagent') continue
       const title = row.displayTitle ?? row.title ?? id
       sessionsItems.push(row.running === true
-        ? { id, kind: 'session', title, subtitle: 'Running' }
+        ? { id, kind: 'session', title, subtitle: themeLanguageOf(document) === 'zh' ? '运行中' : 'Running' }
         : { id, kind: 'session', title })
     }
     const projects: SearchItem[] = workspaceList.items.map(item => ({
@@ -421,27 +491,28 @@ function createSidebarGroupsPort(
   }
 }
 
-function createSidebarGroupsSurface(document: Document): SidebarGroupsSurfacePort {
-  const root = document.querySelector<HTMLElement>('[data-slot="sidebar"]')
-  const view = document.defaultView
+/**
+ * One lazy child-list observer per surface: the first subscriber starts it and
+ * the last one disconnects it. Every surface shares this so the lifecycle
+ * cannot drift between them.
+ */
+function createLazySurfaceObserver(
+  root: HTMLElement | null,
+  document: Document,
+): { subscribe(listener: () => void): () => void } {
+  const view = document.defaultView as (Window & typeof globalThis) | null
   const listeners = new Set<() => void>()
   let observer: MutationObserver | null = null
-  const ensureObserver = () => {
-    if (observer !== null || root === null || view === null) return
-    observer = new view.MutationObserver(() => {
-      for (const listener of listeners) listener()
-    })
-    observer.observe(root, { childList: true, subtree: true })
-  }
   return {
-    list() {
-      if (root === null) return null
-      const row = root.querySelector<HTMLElement>('[data-row-key^="session:"]')
-      return row?.parentElement ?? null
-    },
     subscribe(listener) {
-      ensureObserver()
       listeners.add(listener)
+      if (listeners.size === 1 && root !== null && view !== null) {
+        const next = new view.MutationObserver(() => {
+          for (const item of listeners) item()
+        })
+        next.observe(root, { childList: true, subtree: true })
+        observer = next
+      }
       return () => {
         listeners.delete(listener)
         if (listeners.size === 0) {
@@ -450,6 +521,19 @@ function createSidebarGroupsSurface(document: Document): SidebarGroupsSurfacePor
         }
       }
     },
+  }
+}
+
+function createSidebarGroupsSurface(document: Document): SidebarGroupsSurfacePort {
+  const root = document.querySelector<HTMLElement>('[data-slot="sidebar"]')
+  const surface = createLazySurfaceObserver(root, document)
+  return {
+    list() {
+      if (root === null) return null
+      const row = root.querySelector<HTMLElement>('[data-row-key^="session:"]')
+      return row?.parentElement ?? null
+    },
+    subscribe: surface.subscribe,
   }
 }
 
@@ -537,9 +621,9 @@ function createSidebarPanelsSurface(document: Document): SidebarPanelsSurfacePor
       const button = document.createElement('button')
       button.type = 'button'
       button.setAttribute('data-dsc-edit-sidebar', 'true')
-      button.textContent = 'Edit sidebar'
+      button.textContent = themeLanguageOf(document) === 'zh' ? '编辑侧栏' : 'Edit sidebar'
       button.addEventListener('click', open)
-      return persistMount(sidebar, () => document.querySelector<HTMLElement>('[data-slot="sidebar"]'), button)
+      return persistMount(() => document.querySelector<HTMLElement>('[data-slot="sidebar"]'), button)
     },
     applyHidden(hidden, panels) {
       const rows = panelRows(document)
@@ -607,8 +691,7 @@ function createConversationHeaderPort(document: Document): ConversationHeaderPor
 function createConversationHeaderSurface(document: Document): ConversationHeaderSurfacePort {
   return {
     mount(element) {
-      const region = document.querySelector<HTMLElement>('[data-slot="main.conversation"]')
-      return persistMount(region, () => document.querySelector<HTMLElement>('[data-slot="conversation.session.header.corner"]')
+      return persistMount(() => document.querySelector<HTMLElement>('[data-slot="conversation.session.header.corner"]')
         ?? document.querySelector<HTMLElement>('[data-slot="conversation.session.header.utilities"]')
         ?? document.querySelector<HTMLElement>('[data-slot="conversation.header"]'), element)
     },
@@ -618,9 +701,7 @@ function createConversationHeaderSurface(document: Document): ConversationHeader
 
 function createConversationNoticesSurface(document: Document): ConversationNoticesSurfacePort {
   const root = document.querySelector<HTMLElement>('[data-slot="main.conversation"]') ?? document.body
-  const view = document.defaultView
-  const listeners = new Set<() => void>()
-  let observer: MutationObserver | null = null
+  const surface = createLazySurfaceObserver(root, document)
   return {
     toolCalls() {
       return [...root.querySelectorAll<HTMLElement>('[data-chat-flow-kind="tool-call"], [data-chat-call-id]')]
@@ -628,50 +709,18 @@ function createConversationNoticesSurface(document: Document): ConversationNotic
     notices() {
       return [...root.querySelectorAll<HTMLElement>('[data-plan-notice], [data-plan], [data-task-notice]')]
     },
-    subscribe(listener) {
-      listeners.add(listener)
-      if (listeners.size === 1 && view !== null) {
-        observer = new view.MutationObserver(() => {
-          for (const item of listeners) item()
-        })
-        observer.observe(root, { childList: true, subtree: true })
-      }
-      return () => {
-        listeners.delete(listener)
-        if (listeners.size === 0) {
-          observer?.disconnect()
-          observer = null
-        }
-      }
-    },
+    subscribe: surface.subscribe,
   }
 }
 
 function createConversationScrollSurface(document: Document): ConversationScrollSurfacePort {
   const root = document.querySelector<HTMLElement>('[data-slot="main.conversation"]') ?? document.body
-  const view = document.defaultView
-  const listeners = new Set<() => void>()
-  let observer: MutationObserver | null = null
+  const surface = createLazySurfaceObserver(root, document)
   return {
     scrollers() {
       return [...root.querySelectorAll<HTMLElement>('[data-conversation-scroll]')]
     },
-    subscribe(listener) {
-      listeners.add(listener)
-      if (listeners.size === 1 && view !== null) {
-        observer = new view.MutationObserver(() => {
-          for (const item of listeners) item()
-        })
-        observer.observe(root, { childList: true, subtree: true })
-      }
-      return () => {
-        listeners.delete(listener)
-        if (listeners.size === 0) {
-          observer?.disconnect()
-          observer = null
-        }
-      }
-    },
+    subscribe: surface.subscribe,
   }
 }
 
@@ -694,14 +743,23 @@ function nativeModelLabel(document: Document): string | null {
   return text === undefined || text === '' ? null : text
 }
 
-function createComposerModelPort(context: RuntimeHostContext, document: Document): ComposerModelPort | null {
+type ModelDirectory = ReturnType<NonNullable<RuntimeHostContext['modelDirectories']>['directoryFor']>
+
+interface DirectoryPort {
+  directoryFor(): { sessionId: string; directory: ModelDirectory } | null
+  subscribe(listener: () => void): () => void
+  load(): void
+}
+
+/**
+ * The model and Effort ports read the same per-session directory. Resolving it,
+ * following the active session and loading its catalog lives here once.
+ */
+function createDirectoryPort(context: RuntimeHostContext, document: Document): DirectoryPort | null {
   const directories = service(context, 'modelDirectories')
   if (directories === undefined) return null
   const sessions = service(context, 'sessions')?.list
-  const empty: ModelSnapshot = { providers: [], selected: null }
-  const selectedBySession = new Map<string, ModelEntry>()
-  let cache: { sessionId: string; source: unknown; value: ModelSnapshot } | null = null
-  const directoryFor = () => {
+  const directoryFor = (): { sessionId: string; directory: ModelDirectory } | null => {
     const sessionId = activeSessionId(context, document)
     if (sessionId === null) return null
     try {
@@ -710,6 +768,42 @@ function createComposerModelPort(context: RuntimeHostContext, document: Document
       return null
     }
   }
+  return {
+    directoryFor,
+    subscribe(listener) {
+      let offDirectory: (() => void) | undefined
+      let store: { getSnapshot(): unknown; subscribe(listener: () => void): () => void } | null = null
+      const bind = () => {
+        const next = directoryFor()?.directory.store ?? null
+        if (next === store) return
+        offDirectory?.()
+        store = next
+        offDirectory = next?.subscribe(listener)
+      }
+      bind()
+      const offSessions = sessions?.subscribe(() => {
+        bind()
+        listener()
+      })
+      return () => {
+        offSessions?.()
+        offDirectory?.()
+      }
+    },
+    load() {
+      const directory = directoryFor()?.directory
+      if (directory?.load !== undefined) void directory.load()
+    },
+  }
+}
+
+function createComposerModelPort(context: RuntimeHostContext, document: Document): ComposerModelPort | null {
+  const port = createDirectoryPort(context, document)
+  if (port === null) return null
+  const { directoryFor } = port
+  const empty: ModelSnapshot = { providers: [], selected: null }
+  const selectedBySession = new Map<string, ModelEntry>()
+  let cache: { sessionId: string; source: unknown; value: ModelSnapshot } | null = null
   const read = (): ModelSnapshot => {
     const active = directoryFor()
     if (active === null) return empty
@@ -745,65 +839,33 @@ function createComposerModelPort(context: RuntimeHostContext, document: Document
   }
   return {
     getSnapshot: read,
-    subscribe(listener) {
-      let offDirectory: (() => void) | undefined
-      let store: { getSnapshot(): unknown; subscribe(listener: () => void): () => void } | null = null
-      const bind = () => {
-        const directory = directoryFor()?.directory
-        const next = directory?.store ?? null
-        if (next === store) return
-        offDirectory?.()
-        store = next
-        offDirectory = next?.subscribe(listener)
-      }
-      bind()
-      const offSessions = sessions?.subscribe(() => {
-        bind()
-        listener()
-      })
-      return () => {
-        offSessions?.()
-        offDirectory?.()
-      }
-    },
+    subscribe: port.subscribe,
     select(model) {
       void directoryFor()?.directory.select({ provider: model.provider, model: model.id })
     },
-    load() {
-      const directory = directoryFor()?.directory
-      if (directory?.load !== undefined) void directory.load()
-    },
+    load: port.load,
   }
 }
 
 function createComposerModelSurface(document: Document): ComposerModelSurfacePort {
   return {
     mount(element) {
-      const region = document.querySelector<HTMLElement>('[data-slot="main.conversation"]')
-      return persistMount(region, () => document.querySelector<HTMLElement>('[data-slot="conversation.input.model"]'), element, { hideNative: true })
+      return persistMount(() => document.querySelector<HTMLElement>('[data-slot="conversation.input.model"]'), element, { hideNative: true })
     },
   }
 }
 
 
 function createComposerEffortPort(context: RuntimeHostContext, document: Document): ComposerEffortPort | null {
-  const directories = service(context, 'modelDirectories')
-  if (directories === undefined) return null
-  const sessions = service(context, 'sessions')?.list
+  const port = createDirectoryPort(context, document)
+  if (port === null) return null
+  const { directoryFor } = port
   const empty: EffortSnapshot = { options: [], selected: undefined }
   let cache: { source: unknown; value: EffortSnapshot } | null = null
-  const directoryFor = () => {
-    const sessionId = activeSessionId(context, document)
-    if (sessionId === null) return null
-    try {
-      return directories.directoryFor(sessionId)
-    } catch {
-      return null
-    }
-  }
   const read = (): EffortSnapshot => {
-    const directory = directoryFor()
-    if (directory === null) return empty
+    const active = directoryFor()
+    if (active === null) return empty
+    const directory = active.directory
     const source = directory.store.getSnapshot()
     if (cache !== null && cache.source === source) return cache.value
     const current = source.current
@@ -824,30 +886,10 @@ function createComposerEffortPort(context: RuntimeHostContext, document: Documen
   }
   return {
     getSnapshot: read,
-    subscribe(listener) {
-      let offDirectory: (() => void) | undefined
-      let store: { getSnapshot(): unknown; subscribe(listener: () => void): () => void } | null = null
-      const bind = () => {
-        const directory = directoryFor()
-        const next = directory?.store ?? null
-        if (next === store) return
-        offDirectory?.()
-        store = next
-        offDirectory = next?.subscribe(listener)
-      }
-      bind()
-      const offSessions = sessions?.subscribe(() => {
-        bind()
-        listener()
-      })
-      return () => {
-        offSessions?.()
-        offDirectory?.()
-      }
-    },
+    subscribe: port.subscribe,
     select(effort) {
-      const directory = directoryFor()
-      if (directory === null) return
+      const directory = directoryFor()?.directory
+      if (directory === undefined) return
       const state = directory.store.getSnapshot()
       const current = state.current
       if (current === null || current === undefined) return
@@ -857,18 +899,14 @@ function createComposerEffortPort(context: RuntimeHostContext, document: Documen
         ...(effort === undefined ? {} : { reasoningEffort: effort }),
       })
     },
-    load() {
-      const directory = directoryFor()
-      if (directory?.load !== undefined) void directory.load()
-    },
+    load: port.load,
   }
 }
 
 function createComposerEffortSurface(document: Document): ComposerEffortSurfacePort {
   return {
     mount(element) {
-      const region = document.querySelector<HTMLElement>('[data-slot="main.conversation"]')
-      return persistMount(region, () => document.querySelector<HTMLElement>('[data-slot="conversation.input.effort"]'), element, { hideNative: true })
+      return persistMount(() => document.querySelector<HTMLElement>('[data-slot="conversation.input.effort"]'), element, { hideNative: true })
     },
   }
 }
@@ -904,8 +942,7 @@ function createComposerPermissionPort(context: RuntimeHostContext): ComposerPerm
 function createComposerPermissionSurface(document: Document): ComposerPermissionSurfacePort {
   return {
     mount(element) {
-      const region = document.querySelector<HTMLElement>('[data-slot="main.conversation"]')
-      return persistMount(region, () => document.querySelector<HTMLElement>('[data-slot="conversation.input.permission"]'), element, { hideNative: true })
+      return persistMount(() => document.querySelector<HTMLElement>('[data-slot="conversation.input.permission"]'), element, { hideNative: true })
     },
   }
 }
@@ -914,31 +951,43 @@ function createComposerPermissionSurface(document: Document): ComposerPermission
 function createComposerContextPort(context: RuntimeHostContext, document: Document): ComposerContextPort | null {
   const sessions = service(context, 'sessions')?.list
   if (sessions === undefined) return null
-  let cache: { source: unknown; value: ContextRingSnapshot | null } | null = null
+  const uiSession = service(context, 'uiSession') as
+    | { currentSessionId?: string | null; subscribe?: (listener: () => void) => () => void }
+    | undefined
+  let cache: { sessionId: string; source: unknown; value: ContextRingSnapshot | null } | null = null
   const read = (): ContextRingSnapshot | null => {
-    const sessionId = activeSessionId(context, document)
-    if (sessionId === null) return null
     const source = sessions.getSnapshot()
-    if (cache !== null && cache.source === source) return cache.value
+    /* The DOM attribute wins, then uiSession, then the list's own current id.
+       The list snapshot is also the subscription, so a switch that changes
+       either id invalidates the cache. */
+    const sessionId = activeSessionId(context, document) ?? source.current ?? null
+    if (sessionId === null) return null
+    if (cache !== null && cache.sessionId === sessionId && cache.source === source) return cache.value
     const pressure = source.projectionsBySession?.[sessionId]?.values?.contextPressure
     const window = pressure?.contextWindow
     const value = window === undefined || window <= 0
       ? null
       : { used: Math.max(0, pressure?.pressureTokens ?? 0), window }
-    cache = { source, value }
+    cache = { sessionId, source, value }
     return value
   }
   return {
     getSnapshot: read,
-    subscribe: listener => sessions.subscribe(listener),
+    subscribe(listener) {
+      const offSessions = sessions.subscribe(listener)
+      const offSession = uiSession?.subscribe?.(listener)
+      return () => {
+        offSession?.()
+        offSessions()
+      }
+    },
   }
 }
 
 function createComposerContextSurface(document: Document): ComposerContextSurfacePort {
   return {
     mount(element) {
-      const region = document.querySelector<HTMLElement>('[data-slot="main.conversation"]')
-      return persistMount(region, () => document.querySelector<HTMLElement>('[data-slot="conversation.input.context"]'), element, { hideNative: true })
+      return persistMount(() => document.querySelector<HTMLElement>('[data-slot="conversation.input.context"]'), element, { hideNative: true })
     },
   }
 }
@@ -946,9 +995,7 @@ function createComposerContextSurface(document: Document): ComposerContextSurfac
 
 function createComposerHostSurfaces(document: Document): ComposerHostSurfacesPort {
   const root = document.querySelector<HTMLElement>('[data-slot="main.conversation"]') ?? document.body
-  const view = document.defaultView
-  const listeners = new Set<() => void>()
-  let observer: MutationObserver | null = null
+  const surface = createLazySurfaceObserver(root, document)
   return {
     attachments() {
       return [...root.querySelectorAll<HTMLElement>('[data-slot="conversation.input.attachments"], [data-composer-attachment]')]
@@ -956,22 +1003,7 @@ function createComposerHostSurfaces(document: Document): ComposerHostSurfacesPor
     questionCards() {
       return [...root.querySelectorAll<HTMLElement>('[data-question-key]')]
     },
-    subscribe(listener) {
-      listeners.add(listener)
-      if (listeners.size === 1 && view !== null) {
-        observer = new view.MutationObserver(() => {
-          for (const item of listeners) item()
-        })
-        observer.observe(root, { childList: true, subtree: true })
-      }
-      return () => {
-        listeners.delete(listener)
-        if (listeners.size === 0) {
-          observer?.disconnect()
-          observer = null
-        }
-      }
-    },
+    subscribe: surface.subscribe,
   }
 }
 
@@ -1155,7 +1187,7 @@ function createSearchSurface(document: Document): SearchSurfacePort {
         return [...root.querySelectorAll<HTMLElement>('button')]
           .find(candidate => /新会话|New session/i.test(candidate.textContent ?? '')) ?? null
       }
-      return persistMount(null, () => document.querySelector<HTMLElement>('[data-slot="sidebar"]'), button, { after: anchor })
+      return persistMount(() => document.querySelector<HTMLElement>('[data-slot="sidebar"]'), button, { after: anchor })
     },
   }
 }
@@ -1239,15 +1271,38 @@ function createSettingsLauncherPort(context: RuntimeHostContext): SettingsLaunch
   }
 }
 
+function visibleSettingsHost(document: Document): HTMLElement | null {
+  const selectors = [
+    '[data-slot="settings.section"]',
+    '[role="dialog"][data-shortcut-modal="settings"] [data-slot="settings.section"]',
+    '[role="dialog"][data-shortcut-modal="settings"] main',
+    '[role="dialog"][data-shortcut-modal="settings"]',
+  ]
+  for (const selector of selectors) {
+    const host = document.querySelector<HTMLElement>(selector)
+    if (host === null || !host.isConnected) continue
+    const view = document.defaultView
+    if (view !== null) {
+      const style = view.getComputedStyle(host)
+      if (style.display === 'none' || style.visibility === 'hidden') continue
+    }
+    return host
+  }
+  return null
+}
+
 function createSettingsSurface(document: Document): SettingsSurfacePort {
+  let reported = false
   return {
     mount(element) {
-      // `settings.section` is shared by every plugin's settings page; only a
-      // theme-owned marker may host the DeepSeek settings panel.
-      const marker = '[data-dsh-deepclaude-settings]'
-      const host = document.querySelector<HTMLElement>(marker)
-      if (host === null) return () => {}
-      return persistMount(host, () => document.querySelector<HTMLElement>(marker), element)
+      if (visibleSettingsHost(document) === null) {
+        if (!reported) {
+          reported = true
+          console.error('dsh-deepclaude: settings fallback has no visible host')
+        }
+        return () => {}
+      }
+      return persistMount(() => visibleSettingsHost(document), element)
     },
   }
 }
@@ -1313,7 +1368,7 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
     // A missing slot ledger is a normal degraded host.
   }
 
-  services.search = createSearchPort(context)
+  services.search = createSearchPort(context, document)
   services.searchSurface = createSearchSurface(document)
   try {
     const sessions = service(context, 'sessions')?.list

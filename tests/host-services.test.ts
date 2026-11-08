@@ -7,7 +7,7 @@ import { DEFAULT_FEATURE_FLAGS } from '../src/client/contracts/settings.ts'
 
 test('host services adapt settings and search catalogs without writing session state', () => {
   const document = new JSDOM(
-    '<!doctype html><html><head></head><body><aside data-slot="sidebar"><button id="new-session">新会话</button></aside><section data-slot="settings.section" data-dsh-deepclaude-settings></section></body></html>',
+    '<!doctype html><html><head></head><body><aside data-slot="sidebar"><button id="new-session">新会话</button></aside><section data-slot="settings.section"></section></body></html>',
   ).window.document
   const writes: [string, unknown][] = []
   const opened: string[] = []
@@ -75,7 +75,7 @@ test('host services adapt settings and search catalogs without writing session s
   assert.deepEqual(opened, ['session:s1', 'project:w1'])
 
   const entryHost = document.querySelector('[data-slot="sidebar"]')
-  const settingsHost = document.querySelector('[data-dsh-deepclaude-settings]')
+  const settingsHost = document.querySelector('[data-slot="settings.section"]')
   assert.ok(entryHost)
   assert.ok(settingsHost)
   const disposeEntry = services.searchSurface.mountEntry(() => {})
@@ -89,6 +89,35 @@ test('host services adapt settings and search catalogs without writing session s
   disposeSettings()
   assert.equal(entryHost.querySelector('[data-dsc-search-entry]'), null)
   assert.equal(settingsElement.parentElement, null)
+})
+
+test('the settings fallback mounts into a visible host and reports once without one', () => {
+  const document = new JSDOM('<!doctype html><html><body></body></html>').window.document
+  const errors: unknown[][] = []
+  const original = console.error
+  console.error = (...args: unknown[]) => { errors.push(args) }
+  try {
+    const services = createHostServices({
+      configForms: { get: () => ({ getSnapshot: () => ({ value: {} }), subscribe: () => () => {}, set: () => true }) },
+    }, document)
+    assert.ok(services.settingsSurface)
+    const detached = document.createElement('div')
+    const disposeDetached = services.settingsSurface.mount(detached)
+    assert.equal(detached.isConnected, false)
+    assert.equal(errors.length, 1)
+
+    const host = document.createElement('section')
+    host.setAttribute('data-slot', 'settings.section')
+    document.body.append(host)
+    const mounted = document.createElement('div')
+    const disposeMounted = services.settingsSurface.mount(mounted)
+    assert.equal(mounted.parentElement, host)
+    disposeMounted()
+    assert.equal(mounted.isConnected, false)
+    disposeDetached()
+  } finally {
+    console.error = original
+  }
 })
 
 test('settings survive a reload through the host config form', () => {
@@ -129,7 +158,7 @@ test('settings survive a reload through the host config form', () => {
   assert.equal(snapshot.features['sidebar-groups'], false)
 })
 
-test('theme settings stay responsive when the host form rejects a write', () => {
+test('a rejected host write keeps the last persisted snapshot and reports once', () => {
   const document = new JSDOM('<!doctype html><html><body></body></html>').window.document
   const form = {
     getSnapshot() {
@@ -142,15 +171,96 @@ test('theme settings stay responsive when the host form rejects a write', () => 
       return false
     },
   }
+  const errors: unknown[][] = []
+  const original = console.error
+  console.error = (...args: unknown[]) => { errors.push(args) }
+  try {
+    const services = createHostServices({
+      configForms: { get: id => id === 'ui-skin-deepclaude' ? form : undefined },
+    }, document)
+    assert.ok(services.settings)
+    services.settings.write({ enabled: false, density: 'compact', accent: '#123456' })
+    services.settings.write({ enabled: false, density: 'compact' })
+    const snapshot = services.settings.getSnapshot()
+    assert.equal(snapshot.enabled, true)
+    assert.equal(snapshot.density, 'comfortable')
+    assert.notEqual(snapshot.accent, '#123456')
+    assert.equal(errors.length, 1)
+  } finally {
+    console.error = original
+  }
+})
+
+test('an external host form change reaches the theme settings', () => {
+  const document = new JSDOM('<!doctype html><html><body></body></html>').window.document
+  let value: Record<string, unknown> = { enabled: true, density: 'comfortable' }
+  let listener: (() => void) | undefined
+  const form = {
+    getSnapshot() {
+      return { value }
+    },
+    subscribe(next: () => void) {
+      listener = next
+      return () => {}
+    },
+    set(field: string, next: unknown) {
+      value = { ...value, [field]: next }
+      return true
+    },
+  }
   const services = createHostServices({
     configForms: { get: id => id === 'ui-skin-deepclaude' ? form : undefined },
   }, document)
   assert.ok(services.settings)
-  services.settings.write({ enabled: false, density: 'compact', accent: '#123456' })
-  const snapshot = services.settings.getSnapshot()
-  assert.equal(snapshot.enabled, false)
-  assert.equal(snapshot.density, 'compact')
-  assert.equal(snapshot.accent, '#123456')
+  assert.equal(services.settings.getSnapshot().density, 'comfortable')
+
+  value = { ...value, density: 'compact', enabled: false }
+  listener?.()
+  assert.equal(services.settings.getSnapshot().density, 'compact')
+  assert.equal(services.settings.getSnapshot().enabled, false)
+})
+
+test('the context ring cache follows the active session, not the previous one', () => {
+  const document = new JSDOM('<!doctype html><html><body></body></html>').window.document
+  let snapshot = {
+    ids: ['s1', 's2'],
+    byId: { s1: {}, s2: {} },
+    current: 's1',
+    projectionsBySession: {
+      s1: { values: { contextPressure: { contextWindow: 100, pressureTokens: 42 } } },
+      s2: { values: { contextPressure: { contextWindow: 200, pressureTokens: 80 } } },
+    },
+  }
+  const listeners = new Set<() => void>()
+  const uiSession = { currentSessionId: 's1' as string | null }
+  const context: RuntimeHostContext = {
+    sessions: {
+      list: {
+        getSnapshot: () => snapshot,
+        subscribe(listener) {
+          listeners.add(listener)
+          return () => listeners.delete(listener)
+        },
+      },
+    },
+    uiSession,
+  }
+  const services = createHostServices(context, document)
+  assert.ok(services.composerContext)
+  assert.deepEqual(services.composerContext.getSnapshot(), { used: 42, window: 100 })
+
+  /* The same list snapshot, a new active session: the cache key must include it. */
+  uiSession.currentSessionId = 's2'
+  assert.deepEqual(services.composerContext.getSnapshot(), { used: 80, window: 200 })
+
+  /* The list version changes too: subscribers see the new reading. */
+  let notified = 0
+  const off = services.composerContext.subscribe(() => { notified += 1 })
+  snapshot = { ...snapshot, current: 's2', ids: ['s2', 's1'] }
+  for (const listener of listeners) listener()
+  assert.deepEqual(services.composerContext.getSnapshot(), { used: 80, window: 200 })
+  assert.equal(notified, 1)
+  off()
 })
 
 test('host services expose the sidebar actions slot', () => {

@@ -1,4 +1,5 @@
 import type { Disposer } from '../core/cleanup.ts';
+import { themeLanguageOf } from '../core/locale.ts';
 
 const LABELS = new Map([
   ['思考', 'Thought'], ['查找文件', 'Find files'], ['搜索内容', 'Search content'], ['搜索文件内容', 'Search content'],
@@ -39,7 +40,7 @@ export function mountToolCallLabels(document: Document, report: (error: unknown)
     pending = false;
     if (released) return;
     try {
-      const chinese = document.documentElement.lang.toLowerCase().startsWith('zh');
+      const chinese = themeLanguageOf(document) === 'zh';
       // Text growth cannot detach historical titles. Sweep ownership only
       // after structural removals or attributes that may change a scope.
       if (cleanup) for (const [source, label] of labels) {

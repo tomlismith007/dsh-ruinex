@@ -119,7 +119,7 @@ Status: v1 implemented. Rows reflect the assembled feature set; see the [release
 | Density | yes | Theme-owned | `--dsc-*` tokens | DeepSeek defaults | host light/dark still follows; accent/radius/font are token defaults only and no longer exposed in settings |
 | Root markers and token contract | yes | Theme-owned | constants | n/a | `data-dsh-deepclaude` + `data-dsc-theme` |
 | Usage snapshot route (host half) | yes | Theme-owned host service | `sessionPersistence` + `connection.fetch` | no route, no card | exact `GET /api/dsc-usage`, `no-store`, wire version 2; a log is folded once per revision ([ADR 0007](adr/0007-token-heatmap-host-fold.md)) |
-| Usage fold cache | yes | Theme-owned host service | harness home (`$DSH_HOME` or `~/.dsh`) `/cache/dsh-deepclaude/usage-v2.json` | fold on demand | per-session revision, consumed offset, usage and workspace; a warm start answers from cache with `pending`, then refolds changed revisions; malformed or stale cache is ignored ([ADR 0007](adr/0007-token-heatmap-host-fold.md)) |
+| Usage fold cache | yes | Theme-owned host service | harness home (`$DSH_HOME` or `~/.dsh`) `/cache/dsh-deepclaude/usage-v2.json` | fold on demand | per-session revision, consumed offset, usage and workspace; a warm start answers from cache with `pending: 0`, then refolds changed revisions; malformed or stale cache is ignored ([ADR 0007](adr/0007-token-heatmap-host-fold.md)) |
 | Icon system | yes | Theme-owned | icon set | host icons | `currentColor`, fixed stroke |
 | Toasts and host overlays | yes | Host-owned | host | stock | no z-index fights |
 

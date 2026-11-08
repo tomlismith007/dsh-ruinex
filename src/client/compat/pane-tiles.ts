@@ -1,3 +1,5 @@
+import { clamp } from '../core/numbers.ts'
+
 /** Stateful two-column tiling. Closing a view keeps its neighbours in place;
  * each column has its own row sizes, as in the Claude sidebar recording. */
 export interface PaneRect {
@@ -32,10 +34,6 @@ export interface PaneTiles {
 
 export const MIN_SHARE = 0.15;
 export const EMPTY_LAYOUT: PaneLayout = { columns: [], column: 0.5 };
-
-function clamp(value: number, minimum: number, maximum: number): number {
-  return Math.min(Math.max(value, minimum), Math.max(minimum, maximum));
-}
 
 /** Remove only the departed leaves, giving their space to the next neighbour. */
 function keepColumn(column: PaneColumn, live: ReadonlySet<string>): PaneColumn {

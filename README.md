@@ -1,50 +1,40 @@
 # dsh-deepclaude
 
-DeepSeek-branded Claude-Code-style workbench layer for DSH Desktop. The theme adds a left-sidebar workbench, conversation chrome, a composer control surface with a small mascot, a themed right workbench, and a compact settings section without replacing host React nodes or taking over the host's plugin contracts.
+面向 DSH Desktop 的 DeepSeek 品牌化 Claude Code 风格工作台主题层。它在不替换宿主 React 节点、也不接管宿主插件契约的前提下，为界面加入左侧栏工作台、对话区外观、带小吉祥物的输入区控制面、主题化右侧工作台和紧凑的设置区。
 
-Status: **v1 implemented**, plus the post-v1 **composer mascot** and **new-session draft memory**, with a real-host conversation/header pass for DSH Desktop on Windows (`0.2.1-rc.5`, and `0.2.2-rc.1`, which keeps the same frame class and prefix table). See the [documentation map](docs/README.md), [release notes](docs/release-notes.md), [requirements](docs/requirements.md), [ownership matrix](docs/ownership-matrix.md), [ADRs](docs/adr/), and the [archived v1 tickets](docs/archive/v1-implementation/issues/).
+状态：**v1 已实现**，并在 v1 之后加入**输入区吉祥物**与**新会话草稿记忆**；已在 Windows 上的 DSH Desktop（`0.2.1-rc.5` 与 `0.2.2-rc.1`，后者保持相同的 frame class 与 prefix 表）完成真实宿主的对话/页头验证。参见[文档地图](docs/README.md)、[发布说明](docs/release-notes.md)、[需求](docs/requirements.md)、[所有权矩阵](docs/ownership-matrix.md)、[ADR](docs/adr/) 和[已归档的 v1 工单](docs/archive/v1-implementation/issues/)。
 
-## What v1 adds
+## v1 新增内容
 
-- **Left sidebar** — search entry/palette, status grouping (pinned/needs input/working/idle, optional empty groups, workspace mode), and an edit-panels dialog. Host rows keep their order, ownership, and session behavior.
-- **Conversation** — single-row session header, Claude-style reply typography and transcript width, user-message surface, code/table/quote styling, header utility/popover, process-summary chrome, tool/notice annotations, and a passive scroll-progress pill. The host still renders Markdown, code, tables, streaming, and actions.
-- **Composer** — model picker with search/provider collapse/icon fallback, Effort slider, permission card, context ring, and attachment/question-card annotations. Missing host services leave the native seat visible.
-- **Composer mascot** (post-v1) — a small whale standing on the top-right edge of the Composer card that follows the session level (idle, thinking, working), sleeps after a quiet minute, and shows a 4.8 s error reaction when a turn or tool call fails. The five source GIFs in [docs/gifs](docs/gifs/README.md) are converted at build time into content-addressed animated WebP clips plus still PNG fallbacks; the client asks the DSH package asset route for them with `require.asset`. The 96×104 seat is right-aligned above the card with a 4 px overlap, follows the composer while the shell's sidebar/right-panel tracks move it, stays visible when the window narrows or the right panel opens, and shows a still frame under reduced motion. It reads host signals only and never writes to the composer or transcript.
-- **Usage card** — a blank-session token card under the greeting: whole-history workspace and input/output donuts, a 26-week daily heatmap, and a seven-day bar chart. The host half folds stored sessions, caches per-session folds for a warm restart, and serves one v2 snapshot on `GET /api/dsc-usage`. The first snapshot draws the card in: the donuts sweep from 12 o'clock, the seven bars grow from the baseline, the heatmap weeks fade in, and every visible reading counts up from zero; later polls land on new values without replaying, and reduced motion shows the settled card.
-- **Composer draft memory** (post-v1) — on the New Session page, text and pasted files are snapshotted under the host's own session id; coming back to a different blank session offers the newest snapshot through one chip instead of an empty composer. Restoring replays through the composer's own input surfaces (synthetic `paste` for text, the hidden file input's `change` for files) and never writes host state; snapshots live in the theme's own IndexedDB with a 7-day TTL and size caps, are removed when the first prompt is accepted or discarded, and can be cleared from Settings → Remembered drafts ([ADR 0018](docs/adr/0018-composer-draft-memory.md)).
-- **Right workbench** — CSS/token styling for the host DockKit right sidebar, a file-workbench treatment for the real Better Sidebar editor (panel card, tab strip, path header, tree, Markdown/code reading surface, and a narrow-panel tree overlay), native Files/document-preview fallback styling, an availability marker, optional bottom-workbench styling when `dsh-better-sidebar` is present, and a browser entry only when the host publishes a browser kind.
-- **Settings** — enable/disable, density, 22 feature toggles with grouped capsule switches, zh/en theme-owned copy following `<html lang>`, persistence through the host config form, and read-only integration detection.
+- **左侧栏**——搜索入口/命令面板、状态分组（置顶/等待输入/进行中/空闲，可选空分组、工作区模式）以及编辑面板对话框。宿主行的顺序、所有权和会话行为保持不变。
+- **对话区**——单行会话页头、Claude 风格回复排版与正文宽度、用户消息表面、代码/表格/引用样式、页头工具/浮层、过程摘要外观、工具/提示注释，以及被动的滚动进度胶囊。Markdown、代码、表格、流式输出和操作仍由宿主渲染。
+- **输入区**——支持搜索/供应商折叠/图标回退的模型选择器、Effort 滑杆、权限卡片、上下文环，以及附件/问题卡片注释。宿主服务缺失时，原生位置保持可见。
+- **输入区吉祥物**（v1 后）——一只站在输入卡片右上边缘的小鲸鱼，跟随会话级别（空闲、思考、工作中），安静一分钟后入睡，回合或工具调用失败时显示 4.8 秒错误反应。[docs/gifs](docs/gifs/README.md) 中的五张源 GIF 由 `npm run mascot:assets` 转换为按内容寻址的动画 WebP 片段与静态 PNG 回退；客户端通过 `require.asset` 向 DSH 包资源路由请求它们。96×104 的座位右对齐在卡片上方、与卡片顶边重叠 4 px，在 shell 的侧栏/右栏轨道移动时跟随输入区，在窗口变窄或右栏打开时保持可见，在 reduced motion 下显示静态帧。它只读取宿主信号，从不写入输入区或对话记录。
+- **使用卡**——问候语下方的空白会话 token 卡片：全历史工作区与输入/输出环形图、26 周每日热力图和七日柱状图。宿主侧折叠已存会话，缓存每个会话的折叠结果以支持热重启，并通过 `GET /api/dsc-usage` 提供一个 v2 快照。首次快照会绘制卡片：环形图从 12 点方向扫开，七根柱子从基线生长，热力图周淡入，所有可见读数从零递增；后续轮询落到新值且不重放，reduced motion 直接显示稳定卡片。
+- **输入区草稿记忆**（v1 后）——在“新会话”页面，文本和粘贴的文件按宿主自己的会话 id 生成快照；回到另一个空白会话时，通过一个胶囊提供最新快照，而不是空的输入区。恢复通过输入区自己的输入表面重放（文本用合成 `paste`，文件用隐藏文件输入的 `change`），绝不写入宿主状态；快照存放在主题自己的 IndexedDB 中，带 7 天 TTL 和大小上限，在首个提示被接受或丢弃时移除，并可在“设置 → 已记住的草稿”中清除（[ADR 0018](docs/adr/0018-composer-draft-memory.md)）。
+- **右侧工作台**——为宿主 DockKit 右侧栏提供 CSS/token 样式；为真实的 Better Sidebar 编辑器提供文件工作台外观（面板卡片、标签条、路径页头、树、Markdown/代码阅读表面、窄面板树浮层）；原生 Files/文档预览回退样式；可用性标记；存在 `dsh-better-sidebar` 时可选底部工作台样式；以及仅在宿主发布 browser kind 时出现的浏览器入口。
+- **设置**——启用/禁用、密度、21 个功能开关（分组胶囊开关）、跟随 `<html lang>` 的中英双语主题自有文案、通过宿主配置表单持久化，以及只读的集成探测。
 
-The theme publishes `data-dsh-deepclaude` and `data-dsc-theme` while active and removes all owned nodes/listeners/styles on teardown. It preserves `data-ds-dark-theme` and `color-scheme`.
+主题在激活时发布 `data-dsh-deepclaude` 与 `data-dsc-theme`，并在卸载时移除所有自有节点/监听器/样式。它保留宿主的 `data-ds-dark-theme`，且不写入 `color-scheme`。
 
-## Install and activate
+## 安装与启用
 
-The package is published to npm as `dsh-deepclaude`. Fully quit DSH Desktop,
-including the Windows tray process, and install it with the app's own CLI:
+包已发布到 npm，名称为 `dsh-deepclaude`。请完全退出 DSH Desktop（包括 Windows 托盘进程），再用应用自带的 CLI 安装：
 
 ```sh
 dsh plugin --profile desktop add dsh-deepclaude
 ```
 
-If the `dsh` command is not registered, run the same command through the
-installed application's `resources/runtime/cli/bin/dsh` launcher
-(`dsh.cmd` on Windows). Reopen DSH Desktop after installation. Update and
-remove with the same profile:
+如果 `dsh` 命令未注册，请通过已安装应用的 `resources/runtime/cli/bin/dsh` 启动器（Windows 上为 `dsh.cmd`）运行同一命令。安装后重新打开 DSH Desktop。使用同一 profile 更新与移除：
 
 ```sh
 dsh plugin --profile desktop add dsh-deepclaude@latest
 dsh plugin --profile desktop remove dsh-deepclaude
 ```
 
-The package exposes `lib/client.js` through the DSH module loader and declares
-its bundle patch in `cordis.patch.yml`; `package.json` declares `engines.dsh`
-as `>=0.2.1-rc.5 <0.3.0-0`, so a patch release in the 0.2 line loads while a
-build whose frame the probe does not recognise still degrades to token-only.
-The mascot's WebP and PNG files are package assets under
-`lib/assets/mascot/`; the DSH client asset route serves them, so a host whose
-loader has no `require.asset` keeps the composer without the mascot.
+包通过 DSH 模块加载器暴露 `lib/client.js`，并在 `cordis.patch.yml` 中声明 bundle patch；`package.json` 将 `engines.dsh` 声明为 `>=0.2.1-rc.5 <0.3.0-0`，因此 0.2 系列中的补丁版本可以加载，而 probe 无法识别的构建仍会降级为仅 token。吉祥物的 WebP 和 PNG 文件是 `lib/assets/mascot/` 下的包资源，由 DSH 客户端资源路由提供；加载器没有 `require.asset` 的宿主会保留输入区，但不显示吉祥物。
 
-For local development, build from this checkout and link it into the profile:
+本地开发时，从本检出构建并链接到 profile：
 
 ```sh
 npm ci
@@ -52,60 +42,58 @@ npm run build
 dsh plugin --profile desktop add "D:/dsh-deepclaude"
 ```
 
-The client fiber injects only `slots`, `theme`, and `locale` so it activates
-after the host UI services exist; optional host services are probed per
-feature, and a missing optional service degrades to the stock host surface.
+客户端 fiber 只静态声明主题无法激活的 3 个宿主服务（`slots`、`theme`、`locale`）；其余服务在功能挂载时通过 `context.get` 惰性解析，缺失时按 FR5 降级为宿主原生表面，而不是让整个主题失效。
 
-## Supported platforms
+## 支持的平台
 
-| Host | Tier | Notes |
+| 宿主 | 级别 | 说明 |
 | --- | --- | --- |
-| DSH Desktop `0.2.2-rc.1` Windows | **Supported** | Verified frame class `mP3x-q_frame`; all 24 Windows prefix values are unchanged from rc.5. |
-| DSH Desktop `0.2.1-rc.5` Windows | **Supported** | Verified frame class `mP3x-q_frame`; Windows rc.5 reuses the rc.3 prefix table 24/24. |
-| DSH Desktop `0.2.1-rc.5` / `0.2.2-rc.1` macOS | **Best-effort / unverified** | No macOS `app.asar` check in this environment; hash-dependent layout styling may miss. |
-| DSH Web | **Out of scope** | An explicit `web` platform never claims desktop support, even on a frame-class collision. |
-| Unknown desktop build | **Degraded** | Token-only styling plus the diagnostic `data-dsc-host-diagnostic`; host slots remain untouched. |
+| DSH Desktop `0.2.2-rc.1` Windows | **支持** | 已验证 frame class `mP3x-q_frame`；24 个 Windows prefix 值与 rc.5 一致。 |
+| DSH Desktop `0.2.1-rc.5` Windows | **支持** | 已验证 frame class `mP3x-q_frame`；Windows rc.5 复用 rc.3 的 24/24 prefix 表。 |
+| DSH Desktop `0.2.1-rc.5` / `0.2.2-rc.1` macOS | **尽力支持/未验证** | 当前环境没有检查 macOS 的 `app.asar`；依赖哈希的布局样式可能失效。 |
+| DSH Web | **不在范围内** | 显式声明 `web` 平台时，即使 frame class 碰撞，也不会声明桌面支持。 |
+| 未知桌面构建 | **降级** | 仅应用 token 样式，并写入诊断标记 `data-dsc-host-diagnostic`；宿主插槽保持不动。 |
 
-## Plugin compatibility
+## 插件兼容性
 
-**Supported** (verified installed matrix): `dsh-better-sidebar` 0.28.2, `dsh-context` 0.79.0, `dshmarket` 1.66.44, `billion-context` 0.1.202, `@linxin666/dsh-client-ui-git-graph` 0.4.14, `@linxin666/dsh-client-ui-skill-explorer` 0.4.14, `@linxin666/dsh-client-ui-task-board` 0.4.8, `@michengai/dsh-skills-manager` 1.2.26, `@local/dsh-coding-preset`.
+**支持**（已验证的已安装组合）：`dsh-better-sidebar` 0.28.2、`dsh-context` 0.79.0、`dshmarket` 1.66.44、`billion-context` 0.1.202、`@linxin666/dsh-client-ui-git-graph` 0.4.14、`@linxin666/dsh-client-ui-skill-explorer` 0.4.14、`@linxin666/dsh-client-ui-task-board` 0.4.8、`@michengai/dsh-skills-manager` 1.2.26、`@local/dsh-coding-preset`。
 
-**Best-effort**: other public-slot/port plugins. **Unsupported**: custom renderers, other themes, DOM replacers, and plugins claiming the same single-occupancy slots. Compatibility means coexistence without hidden behavior changes, not pixel identity.
+**尽力支持**：其他使用公开插槽/端口的插件。**不支持**：自定义渲染器、其他主题、DOM 替换器，以及抢占同一单占插槽的插件。兼容意味着共存且不隐藏行为变化，而不是像素级一致。
 
-**Removed**: `dsh-cost-meter` is uninstalled and is not a dependency. v1 provides no cost, balance, or peak UI and no fallback for it.
+**已移除**：`dsh-cost-meter` 已卸载，不是依赖。v1 不提供成本、余额或峰谷 UI，也没有相应回退。
 
-The theme never registers tabs, file viewers, or external-link `urlTarget`s, and never moves host nodes. `dsh-better-sidebar` owns only the bottom workbench; when it is absent no bottom shell is rendered. The host DockKit owns the right sidebar; when `sidebarRight`/`sidebarRightTabs` are absent the theme marks the fallback and adds no entries. The browser entry appears only when the host publishes a browser kind.
+主题从不注册标签页、文件查看器或外链 `urlTarget`，也从不移动宿主节点。`dsh-better-sidebar` 只负责底部工作台；它不存在时不渲染底部外壳。右侧栏由宿主 DockKit 负责；`sidebarRight`/`sidebarRightTabs` 缺失时，主题只写入回退标记，不添加条目。浏览器入口仅在宿主发布 browser kind 时出现。
 
-## Development and quality gates
+## 开发与质量门禁
 
 ```sh
 npm ci
-npm run check   # typecheck → architecture → build → tests → bundle
+npm run check   # typecheck → architecture → mascot → port → docs → build → tests → bundle
 ```
 
-- `npm test` — `node:test` suites at the activation seam with a host-faithful harness.
-- `npm run check:architecture` — layer boundaries, no literal colors outside the token source, forbidden tab/file-viewer/`urlTarget` registration, and `MutationObserver` restricted to scoped compat/core modules.
-- `npm run check:bundle` — client bundle budget of 1.5 MB.
-- Architecture-boundary and bundle checks are also covered from the built `lib/client.js`.
-- Visual verification uses a real Chromium render of the host-faithful fixture ([visual-fixture.html](docs/evidence/fixtures/visual-fixture.html)); the repository has no Playwright dependency.
+- `npm test`——`node:test` 测试套件，覆盖激活接缝与各功能模块，使用贴近宿主的测试夹具。
+- `npm run check:architecture`——层级边界、token 源之外禁止字面颜色、禁止注册 tab/文件查看器/`urlTarget`，并把 `MutationObserver` 限制在带作用域的 compat/core 模块。
+- `npm run check:bundle`——客户端 bundle 预算 1.5 MB。
+- 架构边界和 bundle 检查也会针对构建产物 `lib/client.js` 运行。
+- 视觉验证使用真实 Chromium 渲染宿主夹具（[visual-fixture.html](docs/evidence/fixtures/visual-fixture.html)）；仓库不依赖 Playwright。
 
-Current evidence (2026-11-06): 231 tests pass; client bundle 734,889 bytes; mascot assets 815,900 bytes across five states; one observer per host-surface scope. The mascot seat now follows the composer's column and the shell frame's panel-track attributes, so a sidebar toggle re-measures it instead of leaving it behind; a host-shaped headless-Chrome page that toggles the frame's `grid-template-columns` reads 0 px of drift on open and on close, against 141 px each way from the previous bundle. The mascot was read in the live `0.2.2-rc.1` Desktop window: at 2576×1544 the 96×104 working clip sat right-aligned on the Composer card's top edge with the right panel open, and at 1024×911 it stayed there while the sidebar collapsed to a drawer. The fixture exposed and verified a fix for a sidebar observer loop (headings no longer rewrite unchanged labels). A real DSH Desktop rc.5 window verified the conversation header, 770px transcript, 14/20 prose, user bubble, fenced code banner, tables, message actions, and collapsed-right-panel guard from the built client bundle. The usage card's host half was timed against the real store at 6.5 s cold and 1 ms warm from a 10.4 KB fold cache, and a Desktop-shaped host (no `DSH_HOME` in its environment) answers in 18 ms from that cache. The real Better Sidebar file editor was also verified in light and dark appearance at 1280×820, including the narrow-panel tree overlay. On 2026-11-05 the `0.2.2-rc.1` Windows `app.asar` was re-checked against the same table: the frame class and all 24 prefix values are unchanged. The usage card's readings now count up with its first-snapshot reveal; `tests/usage-reveal.test.ts` covers the frame clock, the shared loop, reduced motion and the no-replay path.
+当前证据（2026-11-08 复跑）：250 项测试通过；客户端 bundle 737,724 字节；吉祥物资源在五个状态下共 815,900 字节；每个宿主表面作用域一个 observer。吉祥物座位现在跟随输入区所在列和 shell frame 的面板轨道属性，因此侧栏开关会重新测量它，而不是把它留在原地；一个模拟宿主形状的无头 Chrome 页面切换 frame 的 `grid-template-columns` 时，打开和关闭各读到 0 px 漂移，而上一版 bundle 两个方向各漂移 141 px。吉祥物已在真实 `0.2.2-rc.1` Desktop 窗口中检查：在 2576×1544 下，96×104 的工作片段右对齐在输入卡片顶边，右栏打开时仍在；在 1024×911 下，侧栏收成抽屉时它仍在那里。夹具暴露并验证了一个侧栏 observer 循环修复（标题不再重写未变化的标签）。一个真实的 DSH Desktop rc.5 窗口验证了对话页头、770px 正文、14/20 正文（字号/行高）、用户气泡、围栏代码横幅、表格、消息操作，以及从构建产物加载时的右栏折叠保护。使用卡宿主侧针对真实存储计时：冷启动 6.5 秒，从 10.4 KB 折叠缓存热启动 1 毫秒；一个模拟 Desktop 的宿主（环境无 `DSH_HOME`）从该缓存返回耗时 18 毫秒。真实的 Better Sidebar 文件编辑器也在 1280×820 的浅色和深色外观下验证，包括窄面板树浮层。2026-11-05 又用同一张表复查了 `0.2.2-rc.1` Windows 的 `app.asar`：frame class 和全部 24 个 prefix 值均未变化。使用卡读数现在会随首次快照递增显示；`tests/usage-reveal.test.ts` 覆盖帧时钟、共享循环、reduced motion 和不重放路径。
 
-## Known limits
+## 已知限制
 
-- The conversation/header real-host pass was performed in DSH Desktop rc.5 at 1280×820 in light mode. The composer and settings surfaces are still verified against the host-faithful fixture; other right-workbench tabs (Git/Tasks/Terminal/Browser) remain fixture-verified. The Better Sidebar file workbench is verified in the real host in light and dark appearance.
-- macOS is unverified for `0.2.1-rc.5` and `0.2.2-rc.1` until its `app.asar` frame class and shell geometry are checked.
-- Runtime DockKit attributes and composer-chain behavior are verified by the host-faithful harness, not by a live rc.5 session.
-- The host renders conversation content; the theme does not provide a Markdown/message renderer.
-- The Better Sidebar file-workbench treatment selects its editor by the plugin's stable semantic class suffixes (`editorHeader`, `explorerRow`, …) and the host's `data-dsh-native-tab-host`/`data-dsh-md-surface` hooks. A future rename degrades to the panel card and the stock editor; it does not break the editor.
-- Feature toggles reinstall the selected feature set live; host-owned strings are never translated.
-- The mascot was verified in the live `0.2.2-rc.1` Desktop window at 2576×1544 and 1024×911. Its 96×104 seat uses the live `[data-composer-card]` geometry, right-aligned above the card with a 4 px overlap; it follows the composer when a side panel opens or closes, stays visible when the window narrows or the right panel opens, and hides only when there is no vertical room above the card. It is off when the loader has no `require.asset` or the host publishes none of `uiSession`/`sessions`/`uiConversation`.
-- Accessibility coverage is behavioral (roles, names, keyboard paths) rather than a full WCAG audit.
+- 对话/页头的真实宿主验证在 DSH Desktop rc.5、1280×820、浅色模式下完成。输入区和设置区仍通过宿主夹具验证；右侧工作台的其他标签页（Git/Tasks/Terminal/Browser）也仍由夹具验证。Better Sidebar 文件工作台已在真实宿主中验证浅色和深色外观。
+- 在检查 `app.asar` 的 frame class 和 shell 几何之前，`0.2.1-rc.5` 与 `0.2.2-rc.1` 的 macOS 均未验证。
+- 运行时 DockKit 属性和输入区链路行为由宿主夹具验证，而不是真实 rc.5 会话。
+- 对话内容由宿主渲染；主题不提供 Markdown/消息渲染器。
+- Better Sidebar 文件工作台通过插件稳定的语义 class 后缀（`editorHeader`、`explorerRow` 等）以及宿主的 `data-dsh-native-tab-host`/`data-dsh-md-surface` 钩子选择编辑器。未来重命名会降级为面板卡片和原生编辑器，不会破坏编辑器。
+- 功能开关会实时重装所选功能集；宿主自有字符串永不翻译。
+- 吉祥物已在真实 `0.2.2-rc.1` Desktop 窗口的 2576×1544 和 1024×911 下验证。其 96×104 座位使用实时 `[data-composer-card]` 几何，右对齐在卡片上方、重叠 4 px；侧面板打开或关闭时跟随输入区，窗口变窄或右栏打开时保持可见，只在卡片上方没有垂直空间时隐藏。加载器没有 `require.asset`，或宿主未发布 `uiSession`/`sessions`/`uiConversation` 中的任何一个时，它不显示。
+- 可访问性覆盖是行为性的（角色、名称、键盘路径），不是完整的 WCAG 审计。
 
-## Non-goals
+## 非目标
 
-No home layout, statistics panels beyond the blank session's usage card (books, model or hour breakdowns), greetings, brand-skin switch, full settings center, custom Markdown renderer, custom file/terminal/browser engine, deep third-party DOM theming beyond the right file workbench, DSH Web support, or cost/balance/peak UI. No Anthropic fonts, Clawd art, or Sodium engine.
+不做首页布局；除空白会话使用卡外，不做统计面板（书籍、模型或小时拆分）；不做问候语、品牌皮肤切换、完整设置中心、自定义 Markdown 渲染器、自定义文件/终端/浏览器引擎、右侧文件工作台之外的第三方深度 DOM 主题化、DSH Web 支持，或成本/余额/峰谷 UI。不使用 Anthropic 字体、Clawd 美术或 Sodium 引擎。
 
-## License
+## 许可证
 
-MIT. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+MIT。参见 [LICENSE](LICENSE) 与 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

@@ -9,11 +9,9 @@
  * appearances keep the same blue family.
  */
 
-type Color = readonly [number, number, number]
+import { clamp } from '../../core/numbers.ts'
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value))
-}
+type Color = readonly [number, number, number]
 
 function smoothstep(edge0: number, edge1: number, value: number): number {
   const x = clamp((value - edge0) / (edge1 - edge0), 0, 1)

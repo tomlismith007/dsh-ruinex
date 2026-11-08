@@ -1,4 +1,5 @@
 import { observerAvailable } from './dom-observer.ts'
+import { frameScheduler } from './frame.ts'
 import { hostSelectors } from './host-dom.ts'
 import { recordsIntroduce } from './mutation-scope.ts'
 
@@ -60,7 +61,6 @@ export function mountMascotSeat(
   seat.style.setProperty('--dsc-mascot-height', `${MASCOT_HEIGHT}px`)
 
   let announced = false
-  let frame: number | null = null
   let stopped = false
   let card: HTMLElement | null = null
   let column: HTMLElement | null = null
@@ -141,12 +141,10 @@ export function mountMascotSeat(
     }
   }
 
-  function schedule(): void {
-    if (stopped || frame !== null || view === null) return
-    frame = view.requestAnimationFrame(() => {
-      frame = null
-      measure()
-    })
+  const frames = frameScheduler(measure, view)
+  const schedule = () => {
+    if (stopped) return
+    frames.schedule()
   }
 
   const observer = observerAvailable(document)
@@ -170,8 +168,7 @@ export function mountMascotSeat(
   return () => {
     if (stopped) return
     stopped = true
-    if (frame !== null && view !== null) view.cancelAnimationFrame(frame)
-    frame = null
+    frames.cancel()
     observer?.disconnect()
     resize?.disconnect()
     view?.removeEventListener('resize', schedule)

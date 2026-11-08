@@ -13,6 +13,7 @@
  * pass. The local name after the prefix is identical in every build.
  */
 import type { Disposer } from '../core/cleanup.ts'
+import { frameScheduler } from './frame.ts'
 import { hostSelectors } from './host-dom.ts'
 import { recordsIntroduce } from './mutation-scope.ts'
 
@@ -41,7 +42,6 @@ export function mountUsageSeat(document: Document, binding: UsageSeatBinding, re
   seat.setAttribute(USAGE_SEAT_ATTR, '')
   let attached = false
   let stopped = false
-  let frame: number | null = null
 
   /** The element the seat belongs in: the hero's own body, else the hero itself. */
   const hostSeat = (): Element | null => {
@@ -72,22 +72,10 @@ export function mountUsageSeat(document: Document, binding: UsageSeatBinding, re
     notify(true)
   }
 
-  const run = () => {
-    frame = null
-    sync()
-  }
-
+  const frames = frameScheduler(sync, view, 0)
   const schedule = () => {
-    if (stopped || frame !== null) return
-    if (typeof view.requestAnimationFrame === 'function') frame = view.requestAnimationFrame(run)
-    else frame = view.setTimeout(run, 0) as unknown as number
-  }
-
-  const cancel = () => {
-    if (frame === null) return
-    if (typeof view.cancelAnimationFrame === 'function') view.cancelAnimationFrame(frame)
-    else view.clearTimeout(frame)
-    frame = null
+    if (stopped) return
+    frames.schedule()
   }
 
   const Observer = view.MutationObserver
@@ -122,7 +110,7 @@ export function mountUsageSeat(document: Document, binding: UsageSeatBinding, re
   return () => {
     if (stopped) return
     stopped = true
-    cancel()
+    frames.cancel()
     observer?.disconnect()
     seat.remove()
     notify(false)

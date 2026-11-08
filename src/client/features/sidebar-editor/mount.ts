@@ -2,6 +2,7 @@ import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { ThemeFeature } from '../../activation.ts'
 import type { SidebarPanelsPort, SidebarPanelsSurfacePort } from '../../contracts/sidebar-panels.ts'
+import { themeLanguageOf } from '../../core/locale.ts'
 import { SidebarEditor } from './SidebarEditor.tsx'
 
 const STYLE = `
@@ -164,6 +165,7 @@ export const sidebarEditorFeature: ThemeFeature = {
       state,
       port,
       glyph: panel => surface.glyph(panel),
+      language: themeLanguageOf(env.document),
       onClose: close,
     }))
 
@@ -178,7 +180,7 @@ export const sidebarEditorFeature: ThemeFeature = {
     let unregisterAction: (() => void) | null = null
     let unmountEntry: (() => void) | null = null
     if (actions !== undefined) {
-      const zh = (env.document.documentElement.lang || '').toLowerCase().startsWith('zh')
+      const zh = themeLanguageOf(env.document) === 'zh'
       unregisterAction = actions.register({
         id: 'dsh-deepclaude-edit-sidebar',
         order: 10,

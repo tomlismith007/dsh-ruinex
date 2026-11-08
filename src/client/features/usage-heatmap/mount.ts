@@ -36,24 +36,42 @@ export const usageHeatmapFeature: ThemeFeature = {
     })
     cleanup.add(() => source.dispose())
 
+    let seat: HTMLElement | null = null
     let root: ReturnType<typeof createRoot> | null = null
     const unmountCard = () => {
-      source.setActive(false)
       root?.unmount()
       root = null
     }
+    /* The card has no waiting state: it appears with the first accepted
+       snapshot and leaves when the source reports that snapshot invalid. */
+    const sync = () => {
+      if (seat === null || source.current() === null) {
+        unmountCard()
+        return
+      }
+      if (root !== null) return
+      root = createRoot(seat)
+      root.render(createElement(UsageCard, { source, document }))
+    }
 
+    cleanup.add(source.subscribe(sync))
     cleanup.add(
       mountUsageSeat(document, {
-        onSeat(seat) {
+        onSeat(next) {
           unmountCard()
-          if (seat === null) return
-          root = createRoot(seat)
-          root.render(createElement(UsageCard, { source, document }))
+          seat = next
+          if (next === null) {
+            source.setActive(false)
+            return
+          }
           source.setActive(true)
+          sync()
         },
       }, error => logger.error('usage heatmap: seat listener failed', error)),
     )
-    cleanup.add(unmountCard)
+    cleanup.add(() => {
+      source.setActive(false)
+      unmountCard()
+    })
   },
 }
