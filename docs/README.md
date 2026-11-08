@@ -37,13 +37,14 @@ When documents disagree, the higher item wins. A release note does not override 
 - [adr/0009-files-tree-takeover-motion.md](adr/0009-files-tree-takeover-motion.md) — the takeover is drawn, not switched.
 - [adr/0010-pane-pass-per-frame.md](adr/0010-pane-pass-per-frame.md) — one pane pass per frame, and a pass is bounded.
 - [adr/0011-panel-edge-hit-area.md](adr/0011-panel-edge-hit-area.md) — the panel's edge is hit where it is drawn, and a column drag costs the transcript once.
-- [adr/0012-work-steps-expand-by-default.md](adr/0012-work-steps-expand-by-default.md) — work steps open by default, through the host's own disclosures.
+- [adr/0012-work-steps-expand-by-default.md](adr/0012-work-steps-expand-by-default.md) — work steps open by default, through the host's own disclosures (superseded by ADR 0019).
 - [adr/0013-tool-call-groups.md](adr/0013-tool-call-groups.md) — one row per run, and the call itself laid out to read.
 - [adr/0014-summary-shape-and-row-preview.md](adr/0014-summary-shape-and-row-preview.md) — a collapsed run counts its edits, and a work-step row keeps its preview.
 - [adr/0015-one-running-line.md](adr/0015-one-running-line.md) — one running line names what the fish is doing.
 - [adr/0016-files-tree-row-affordances.md](adr/0016-files-tree-row-affordances.md) — tree rows say where they point, and act on it.
 - [adr/0017-mascot-clips-from-gifs.md](adr/0017-mascot-clips-from-gifs.md) — the composer mascot plays build-time WebP clips, not the source GIFs.
 - [adr/0018-composer-draft-memory.md](adr/0018-composer-draft-memory.md) — the New Session draft memory replays the composer's own input, not host session state.
+- [adr/0019-work-steps-fold-by-default.md](adr/0019-work-steps-fold-by-default.md) — a settled turn folds its work, and the closed line counts it.
 - [gifs/README.md](gifs/README.md) — the mascot's source GIFs, state map, and asset rebuild.
 - [scratch-cleanup.md](scratch-cleanup.md) — completed cleanup record, keep list, and post-deletion verification.
 

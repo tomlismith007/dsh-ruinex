@@ -4,11 +4,19 @@ import { JSDOM } from 'jsdom'
 import { activateTheme } from '../src/client/activation.ts'
 import type { ThemeHostContext, ThemeLogger } from '../src/client/activation.ts'
 import { conversationProcessFeature } from '../src/client/features/conversation-process/mount.ts'
+import {
+  SUMMARY_ATTRIBUTE,
+  SUMMARY_FIT_ATTRIBUTE,
+  SUMMARY_WORDS_ATTRIBUTE,
+  WORDS_ATTRIBUTE,
+} from '../src/client/features/conversation-process/process-flat.ts'
+import conversationCss from '../src/client/features/conversation/conversation.css'
+import processFlatCss from '../src/client/features/conversation-process/process-flat.css'
 
 /**
- * The ported adapter is verbatim reference code, so it reads `MutationObserver`
- * and `Element` as globals — exactly as it does in the renderer. Node has
- * neither, so a test lends the document's own globals for its duration.
+ * The adapter reads `MutationObserver` and `Element` as globals — exactly as it
+ * does in the renderer. Node has neither, so a test lends the document's own
+ * globals for its duration.
  */
 function useDomGlobals(dom: JSDOM): () => void {
   const scope = globalThis as unknown as Record<string, unknown>
@@ -28,29 +36,68 @@ function useDomGlobals(dom: JSDOM): () => void {
   }
 }
 
-const FIXTURE = `<!doctype html><html><head></head><body>
+interface PageOptions {
+  /** The header still shimmers: the turn is running. */
+  readonly running?: boolean
+  /** The host's own expanded tier. */
+  readonly detailed?: boolean
+  /** Whether the round has an answer row outside the group. */
+  readonly answer?: boolean
+  /** Whether the host left the group open. */
+  readonly expanded?: boolean
+  /** A row the host keeps in the DOM but hides; it is not work. */
+  readonly hiddenRow?: boolean
+  /** Omit the turn key, as a transcript outside a turn slot does. */
+  readonly untagged?: boolean
+}
+
+/** A turn with one process group: a thought, the note, a tool call, and an answer. */
+function page(options: PageOptions = {}): string {
+  const {
+    running = false,
+    detailed = false,
+    answer = true,
+    expanded = true,
+    hiddenRow = false,
+    untagged = false,
+  } = options
+  const turn = untagged ? '' : ' data-chat-turn="t1"'
+  return `<!doctype html><html><head></head><body>
   <main data-slot="main.conversation">
     <section>
-      <button data-turn-process aria-expanded="false">completed, took 24m51s</button>
-      <div data-step-process>
-        <div><button data-process-activity aria-expanded="false">ran a command, read files</button></div>
-        <div data-step-process-body>steps</div>
+      <div${turn}>
+        <div data-step-process${turn}${detailed ? ' data-group-expanded-mode="detailed"' : ''}>
+          <div><button data-process-activity aria-expanded="${expanded}">
+            <span aria-hidden="true"><svg></svg></span>
+            <span data-dsc-test-words${running ? ' data-shimmer' : ''}>ran a command, read files, updated the plan and more</span>
+          </button></div>
+          <div data-step-process-body>
+            <div data-step-process-content>
+              <div data-chat-flow-kind="assistant-step" data-chat-group-part="reasoning"></div>
+              <div data-chat-flow-kind="assistant-step" data-chat-group-part="response"></div>
+              <div data-chat-flow-kind="tool-call"></div>
+              ${hiddenRow ? '<div data-chat-flow-kind="tool-call" hidden></div>' : ''}
+            </div>
+          </div>
+        </div>
       </div>
+      ${answer ? `<div data-chat-flow-kind="assistant-step"${turn}>answer</div>` : ''}
     </section>
   </main>
 </body></html>`
+}
 
-function createDocument(markup = FIXTURE) {
+function createDocument(markup = page()) {
   return new JSDOM(markup, { url: 'http://localhost/' })
 }
 
 /**
  * The host's own disclosure: a click flips `aria-expanded`. Recording the count
- * is how a test tells "the theme opened this" from "the host had it open".
+ * is how a test tells "the theme clicked this" from "the host had it open".
  */
 function simulateHost(document: Document): Map<Element, number> {
   const clicks = new Map<Element, number>()
-  for (const button of document.querySelectorAll('[data-turn-process], [data-process-activity]')) {
+  for (const button of document.querySelectorAll('[data-process-activity]')) {
     button.addEventListener('click', () => {
       clicks.set(button, (clicks.get(button) ?? 0) + 1)
       const open = button.getAttribute('aria-expanded') === 'true'
@@ -99,47 +146,37 @@ function mount(document: Document, harness: ReturnType<typeof createHarness>) {
   })
 }
 
-test('a folded work-step disclosure is opened on mount, with the sheet that hides its header', async () => {
-  const dom = createDocument()
-  const restore = useDomGlobals(dom)
-  const harness = createHarness()
-  const document = dom.window.document
-  const clicks = simulateHost(document)
-  const turn = document.querySelector('[data-turn-process]')
-  const step = document.querySelector('[data-process-activity]')
-  assert.ok(turn && step)
+function header(document: Document): HTMLButtonElement {
+  const button = document.querySelector<HTMLButtonElement>('[data-process-activity]')
+  assert.ok(button)
+  return button
+}
 
-  const dispose = mount(document, harness)
-  await flush()
-
-  assert.equal(turn.getAttribute('aria-expanded'), 'true')
-  assert.equal(step.getAttribute('aria-expanded'), 'true')
-  assert.equal(clicks.get(turn), 1)
-  assert.equal(clicks.get(step), 1)
-  assert.ok(document.querySelector('style[data-dsc-process-expanded]'))
-
-  dispose()
-  harness.dispose()
-  restore()
-  assert.deepEqual(harness.failures, [])
-})
-
-test('a disclosure the host folds after mount is opened again', async () => {
+test('a settled group folds on mount, and its header carries the counted sentence', async () => {
   const dom = createDocument()
   const restore = useDomGlobals(dom)
   const harness = createHarness()
   const document = dom.window.document
   simulateHost(document)
-  const turn = document.querySelector('[data-turn-process]')
-  assert.ok(turn)
+  const button = header(document)
+  const group = document.querySelector('[data-step-process]')
+  assert.ok(group)
 
   const dispose = mount(document, harness)
   await flush()
-  assert.equal(turn.getAttribute('aria-expanded'), 'true')
 
-  turn.setAttribute('aria-expanded', 'false')
-  await flush()
-  assert.equal(turn.getAttribute('aria-expanded'), 'true')
+  assert.equal(button.getAttribute('aria-expanded'), 'false')
+  assert.equal(group.hasAttribute(SUMMARY_ATTRIBUTE), true)
+  assert.equal(
+    group.querySelector(`[${SUMMARY_WORDS_ATTRIBUTE}]`)?.textContent,
+    '执行 1 次思考，输出 1 段文字，调用 1 次工具',
+  )
+  // The host's own wording is marked for the sheet to hide; the icon is not.
+  assert.equal(document.querySelector('[data-dsc-test-words]')?.getAttribute(WORDS_ATTRIBUTE), '')
+  assert.equal(document.querySelector('[aria-hidden="true"]')?.hasAttribute(WORDS_ATTRIBUTE), false)
+  assert.ok(document.querySelector('style[data-dsc-process-flat]'))
+  // The header stays on the page: it is the only control left for the rows.
+  assert.ok(button.isConnected)
 
   dispose()
   harness.dispose()
@@ -147,22 +184,44 @@ test('a disclosure the host folds after mount is opened again', async () => {
   assert.deepEqual(harness.failures, [])
 })
 
-test('a disclosure the reader already opened is left alone', async () => {
-  const dom = createDocument(FIXTURE.replace('data-turn-process aria-expanded="false"', 'data-turn-process aria-expanded="true"'))
+test('a running group stays open and keeps the host wording', async () => {
+  const dom = createDocument(page({ running: true }))
+  const restore = useDomGlobals(dom)
+  const harness = createHarness()
+  const document = dom.window.document
+  simulateHost(document)
+  const button = header(document)
+  const group = document.querySelector('[data-step-process]')
+  assert.ok(group)
+
+  const dispose = mount(document, harness)
+  await flush()
+
+  assert.equal(button.getAttribute('aria-expanded'), 'true')
+  assert.equal(group.hasAttribute(SUMMARY_ATTRIBUTE), false)
+
+  dispose()
+  harness.dispose()
+  restore()
+  assert.deepEqual(harness.failures, [])
+})
+
+test('a detailed group is left entirely alone', async () => {
+  const dom = createDocument(page({ detailed: true }))
   const restore = useDomGlobals(dom)
   const harness = createHarness()
   const document = dom.window.document
   const clicks = simulateHost(document)
-  const turn = document.querySelector('[data-turn-process]')
-  const step = document.querySelector('[data-process-activity]')
-  assert.ok(turn && step)
+  const button = header(document)
+  const group = document.querySelector('[data-step-process]')
+  assert.ok(group)
 
   const dispose = mount(document, harness)
   await flush()
 
-  assert.equal(clicks.get(turn), undefined)
-  assert.equal(turn.getAttribute('aria-expanded'), 'true')
-  assert.equal(step.getAttribute('aria-expanded'), 'true')
+  assert.equal(button.getAttribute('aria-expanded'), 'true')
+  assert.equal(group.hasAttribute(SUMMARY_ATTRIBUTE), false)
+  assert.equal(clicks.get(button), undefined)
 
   dispose()
   harness.dispose()
@@ -170,47 +229,305 @@ test('a disclosure the reader already opened is left alone', async () => {
   assert.deepEqual(harness.failures, [])
 })
 
-test('dispose folds back only what the theme opened, and takes its sheet with it', async () => {
+test('a round without an answer stays open, so the work is not the only thing hidden', async () => {
+  const dom = createDocument(page({ answer: false, expanded: false }))
+  const restore = useDomGlobals(dom)
+  const harness = createHarness()
+  const document = dom.window.document
+  simulateHost(document)
+  const button = header(document)
+  const group = document.querySelector('[data-step-process]')
+  assert.ok(group)
+
+  const dispose = mount(document, harness)
+  await flush()
+
+  assert.equal(button.getAttribute('aria-expanded'), 'true')
+  assert.equal(group.hasAttribute(SUMMARY_ATTRIBUTE), false)
+
+  dispose()
+  harness.dispose()
+  restore()
+  assert.deepEqual(harness.failures, [])
+})
+
+test('a reader who opens the folded group keeps it open for that stretch', async () => {
   const dom = createDocument()
   const restore = useDomGlobals(dom)
   const harness = createHarness()
   const document = dom.window.document
   simulateHost(document)
-  const turn = document.querySelector('[data-turn-process]')
-  const step = document.querySelector('[data-process-activity]')
-  assert.ok(turn && step)
+  const button = header(document)
+  const group = document.querySelector('[data-step-process]')
+  assert.ok(group)
 
   const dispose = mount(document, harness)
   await flush()
-  assert.equal(turn.getAttribute('aria-expanded'), 'true')
+  assert.equal(button.getAttribute('aria-expanded'), 'false')
+
+  button.click()
+  await flush()
+  assert.equal(button.getAttribute('aria-expanded'), 'true')
+  assert.equal(group.hasAttribute(SUMMARY_ATTRIBUTE), false)
+
+  // A later flow row re-reads the transcript, and the reader's choice holds.
+  const row = document.createElement('div')
+  row.setAttribute('data-chat-flow-kind', 'turn-process')
+  document.body.append(row)
+  await flush()
+  assert.equal(button.getAttribute('aria-expanded'), 'true')
+
+  dispose()
+  harness.dispose()
+  restore()
+  assert.deepEqual(harness.failures, [])
+})
+
+test('the running phase is a fresh stretch: the reader choice does not carry into it', async () => {
+  const dom = createDocument()
+  const restore = useDomGlobals(dom)
+  const harness = createHarness()
+  const document = dom.window.document
+  simulateHost(document)
+  const button = header(document)
+  assert.ok(button)
+
+  const dispose = mount(document, harness)
+  await flush()
+  assert.equal(button.getAttribute('aria-expanded'), 'false')
+
+  // The next run reuses the group and marks the header as running again.
+  button.querySelector('[data-dsc-test-words]')?.setAttribute('data-shimmer', '')
+  await flush()
+  assert.equal(button.getAttribute('aria-expanded'), 'true')
+
+  dispose()
+  harness.dispose()
+  restore()
+  assert.deepEqual(harness.failures, [])
+})
+
+test('dispose gives the host its disclosures back and takes the sentence with it', async () => {
+  const dom = createDocument()
+  const restore = useDomGlobals(dom)
+  const harness = createHarness()
+  const document = dom.window.document
+  simulateHost(document)
+  const button = header(document)
+  const group = document.querySelector('[data-step-process]')
+  assert.ok(group)
+
+  const dispose = mount(document, harness)
+  await flush()
+  assert.equal(button.getAttribute('aria-expanded'), 'false')
 
   dispose()
   harness.dispose()
 
-  assert.equal(turn.getAttribute('aria-expanded'), 'false')
-  assert.equal(step.getAttribute('aria-expanded'), 'false')
-  assert.equal(document.querySelector('style[data-dsc-process-expanded]'), null)
+  assert.equal(button.getAttribute('aria-expanded'), 'true')
+  assert.equal(group.hasAttribute(SUMMARY_ATTRIBUTE), false)
+  assert.equal(group.querySelector(`[${SUMMARY_WORDS_ATTRIBUTE}]`), null)
+  assert.equal(document.querySelector('style[data-dsc-process-flat]'), null)
 
   // The adapter released its observer: a later fold stays folded.
-  turn.setAttribute('aria-expanded', 'false')
+  button.setAttribute('aria-expanded', 'false')
   await flush()
-  assert.equal(turn.getAttribute('aria-expanded'), 'false')
+  assert.equal(button.getAttribute('aria-expanded'), 'false')
 
   restore()
   assert.deepEqual(harness.failures, [])
 })
 
-test('a document without a browsing context gets the sheet alone', async () => {
+test('the sheet moves the 8px gap, pins one overflow axis and leaves the cap alone', () => {
   const dom = createDocument()
   const harness = createHarness()
   const document = dom.window.document
-  const turn = document.querySelector('[data-turn-process]')
-  assert.ok(turn)
+
+  const dispose = mount(document, harness)
+  const css = document.querySelector('style[data-dsc-process-flat]')?.textContent ?? ''
+
+  assert.ok(css.includes('[data-step-process]:not([data-group-expanded-mode]) > div > button[data-process-activity][aria-expanded="true"]'))
+  assert.ok(css.includes('padding-bottom: 0'))
+  assert.ok(css.includes('[data-step-process]:not([data-group-expanded-mode]) > [data-step-process-body]:not([hidden])'))
+  assert.ok(css.includes('margin-top: 8px'))
+  assert.ok(css.includes('overflow-x: hidden'))
+  assert.ok(css.includes('[data-dsc-process-words]'))
+  // The host owns the height limit; this sheet must not restate it.
+  assert.equal(css.includes('max-height:'), false)
+  // Every geometry rule steps around the detailed tier the host asked for.
+  const rules = css.split('}').filter(rule => rule.includes('data-step-process-body'))
+  assert.ok(rules.length > 0)
+  for (const rule of rules) assert.ok(rule.includes(':not([data-group-expanded-mode])'))
+
+  dispose()
+  harness.dispose()
+})
+
+test('a hidden row is not counted as work', async () => {
+  const dom = createDocument(page({ hiddenRow: true }))
+  const restore = useDomGlobals(dom)
+  const harness = createHarness()
+  const document = dom.window.document
+  simulateHost(document)
+  const group = document.querySelector('[data-step-process]')
+  assert.ok(group)
+
+  const dispose = mount(document, harness)
+  await flush()
+
+  assert.equal(
+    group.querySelector(`[${SUMMARY_WORDS_ATTRIBUTE}]`)?.textContent,
+    '执行 1 次思考，输出 1 段文字，调用 1 次工具',
+  )
+
+  dispose()
+  harness.dispose()
+  restore()
+  assert.deepEqual(harness.failures, [])
+})
+
+test('a narrow header falls back to the compact figures', async () => {
+  const dom = createDocument()
+  const restore = useDomGlobals(dom)
+  const harness = createHarness()
+  const document = dom.window.document
+  simulateHost(document)
+  const button = header(document)
+  const group = document.querySelector('[data-step-process]')
+  assert.ok(group)
+
+  // A document with a layout: 120px of header, and the full sentence needs 400.
+  Object.defineProperty(button, 'clientWidth', { configurable: true, value: 120 })
+  const original = dom.window.Element.prototype.getBoundingClientRect
+  dom.window.Element.prototype.getBoundingClientRect = function measure(this: Element) {
+    const width = this.hasAttribute(SUMMARY_FIT_ATTRIBUTE) ? 400 : 0
+    return { width, height: 0, top: 0, left: 0, right: width, bottom: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect
+  }
+
+  const dispose = mount(document, harness)
+  await flush()
+
+  assert.equal(
+    group.querySelector(`[${SUMMARY_WORDS_ATTRIBUTE}]`)?.textContent,
+    '思考×1 · 输出×1 · 工具×1',
+  )
+  assert.equal(group.querySelector(`[${SUMMARY_FIT_ATTRIBUTE}]`), null)
+
+  dom.window.Element.prototype.getBoundingClientRect = original
+  dispose()
+  harness.dispose()
+  restore()
+  assert.deepEqual(harness.failures, [])
+})
+
+test('a phase change clears the reader choice, so the next settle decides again', async () => {
+  const dom = createDocument()
+  const restore = useDomGlobals(dom)
+  const harness = createHarness()
+  const document = dom.window.document
+  simulateHost(document)
+  const button = header(document)
+  const group = document.querySelector('[data-step-process]')
+  assert.ok(group)
+
+  const dispose = mount(document, harness)
+  await flush()
+  assert.equal(button.getAttribute('aria-expanded'), 'false')
+
+  // The reader opens the folded group: that choice belongs to the settled phase.
+  button.click()
+  await flush()
+  assert.equal(button.getAttribute('aria-expanded'), 'true')
+
+  // A new run reuses the group; the phase change drops the choice.
+  const words = document.querySelector('[data-dsc-test-words]')
+  words?.setAttribute('data-shimmer', '')
+  await flush()
+  assert.equal(button.getAttribute('aria-expanded'), 'true')
+
+  // Settled again: with the choice gone, the adapter folds again.
+  words?.removeAttribute('data-shimmer')
+  await flush()
+  assert.equal(button.getAttribute('aria-expanded'), 'false')
+
+  dispose()
+  harness.dispose()
+  restore()
+  assert.deepEqual(harness.failures, [])
+})
+
+test('a host that does not move on a click is not clicked again in the same phase', async () => {
+  const dom = createDocument()
+  const restore = useDomGlobals(dom)
+  const harness = createHarness()
+  const document = dom.window.document
+  const button = header(document)
+  let clicks = 0
+  button.addEventListener('click', () => {
+    clicks += 1
+  })
+
+  const dispose = mount(document, harness)
+  await flush()
+  assert.equal(clicks, 1)
+
+  // Another re-read arrives; the button still reads as open, so no second click.
+  for (let index = 0; index < 3; index += 1) {
+    const row = document.createElement('div')
+    row.setAttribute('data-chat-flow-kind', 'turn-process')
+    document.body.append(row)
+    await flush()
+  }
+  assert.equal(clicks, 1)
+
+  dispose()
+  harness.dispose()
+  restore()
+  assert.deepEqual(harness.failures, [])
+})
+
+test('without the feature, the host keeps its own folded presentation', () => {
+  const dom = createDocument()
+  const harness = createHarness()
+  const document = dom.window.document
+
+  const dispose = activateTheme(harness.ctx, {
+    document,
+    features: [],
+    host: {},
+    logger: harness.logger,
+  })
+
+  assert.equal(document.querySelector('style[data-dsc-process-flat]'), null)
+  assert.equal(document.querySelector(`[${SUMMARY_ATTRIBUTE}]`), null)
+  assert.equal(header(document).getAttribute('aria-expanded'), 'true')
+  dispose()
+  harness.dispose()
+})
+
+test('the note shares the answer prose, with no selector of its own', () => {
+  // The note is an assistant step row; the answer prose is keyed on the host's
+  // markdown root, so both hit the same paragraph rule and the same line-height.
+  assert.ok(conversationCss.includes('.gKv1-q_root'))
+  assert.ok(conversationCss.includes('p:not(li p)'))
+  assert.equal(conversationCss.includes('data-chat-group-part'), false)
+  assert.equal(processFlatCss.includes('data-chat-group-part'), false)
+  assert.equal(processFlatCss.includes('assistant-step'), false)
+})
+
+test('a document without a browsing context still gets the sheet', () => {
+  const dom = createDocument()
+  const harness = createHarness()
+  const document = dom.window.document
+  const button = header(document)
+  const group = document.querySelector('[data-step-process]')
+  assert.ok(group)
 
   const dispose = mount(document, harness)
 
-  assert.ok(document.querySelector('style[data-dsc-process-expanded]'))
-  assert.equal(turn.getAttribute('aria-expanded'), 'false')
+  assert.ok(document.querySelector('style[data-dsc-process-flat]'))
+  assert.equal(button.getAttribute('aria-expanded'), 'true')
+  assert.equal(group.hasAttribute(SUMMARY_ATTRIBUTE), false)
   dispose()
   harness.dispose()
 })

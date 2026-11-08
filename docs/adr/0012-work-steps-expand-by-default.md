@@ -1,8 +1,10 @@
 ---
-status: accepted
+status: superseded
 ---
 
 # Work steps open by default, through the host's own disclosures
+
+Superseded by [ADR 0019](0019-work-steps-fold-by-default.md): a settled turn now closes its group and the closed line counts the work.
 
 A settled turn shows its work as two folded lines: the turn header ("completed, took 24m51s") and one activity row per step group. Both are the host's own text: `processTitle()` in `dsh-client-ui-chat` maps the first **three** kinds it counted through `message.stepProcess.done.*` and joins them — "ran a command, read files, updated the plan and more" — so the line is long, says nothing about how much work there was, and covers rows that stay shut. The steps themselves are the interesting part.
 

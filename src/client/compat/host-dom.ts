@@ -130,4 +130,13 @@ export const ANCHOR = {
    */
   turnProcess: 'button[data-turn-process]',
   stepProcessToggle: '[data-step-process] > div > button[data-process-activity]',
+  /**
+   * The same group read from a row that may not sit directly under the body:
+   * the group element, its header button wherever the host wraps it, the list
+   * that holds the rows, and the shimmer the header carries while the turn runs.
+   */
+  stepProcessGroup: '[data-step-process]',
+  stepProcessHeader: 'button[data-process-activity]',
+  stepProcessContent: '[data-step-process-content]',
+  shimmer: '[data-shimmer]',
 } as const

@@ -48,7 +48,7 @@ Status: v1 implemented. Rows reflect the assembled feature set; see the [release
 | Streaming, follow, auto-scroll | yes | Host-owned | host | stock | no custom scroll ownership; reduced motion respected; the theme only fades new text in |
 | Header, title, actions | yes | Host-slot extension | host services | host default | append beside the host controls (utilities fallback); never replace or hide the native corner control; a blank session keeps the cluster on the trailing edge |
 | Conversation/trajectory view tabs | yes | Host-owned | host | stock | CSS only |
-| Process fold and summary | yes | Host-slot extension | host DOM | host default | no message rewrite |
+| Process fold and summary | yes | Host-slot extension | host DOM | theme default (folded); host wording while running | closes a settled group through the host's own activity button and appends a counted header line; the host's wording is marked, not rewritten; detailed tiers and answerless rounds stay open; no message rewrite |
 | Tool-call outer chrome | yes | Host-owned + theme CSS | host DOM | stock | no tool data ownership |
 | Plan/task notices | yes | Host/plugin-owned | host/plugin | stock | CSS only |
 | Reply signature mark | no | Not shipped (reference-only) | — | host turn tail only | the reference seats a decorative mark under the latest reply; this repo does not port that adapter, its rules or its starburst art |

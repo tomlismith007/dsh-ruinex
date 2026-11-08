@@ -103,3 +103,14 @@ _Avoid_: "theme class".
 **折叠缓存 (Fold cache)**:
 The host-half per-session usage cache at the harness home's `cache/dsh-deepclaude/usage-v2.json` (`$DSH_HOME` when set, otherwise `~/.dsh`), keyed by session id and storing revision, consumed offset, folded usage, and workspace. A warm start answers from it while changed revisions refold.
 _Avoid_: "snapshot cache" (the cache stores folds, not whole snapshots).
+**工作步骤 (Work steps)**:
+The process rows a turn produces — thoughts, notes, tool calls, records — gathered by the host into one process group above the answer. The theme folds that group once the turn settles.
+_Avoid_: "thinking block" when the whole group is meant.
+
+**过程组 (Process group)**:
+The host's own group element that carries a turn's work steps: a disclosure header and a body of flow rows. Its settled or running phase is read from the header's shimmer, never from host state.
+_Avoid_: "tool list" when the group is meant.
+
+**相位 (Phase)**:
+One stretch of a process group: running while the header shimmers, settled once the answer row exists. A reader's own open/close choice belongs to one phase and is dropped when the phase changes.
+_Avoid_: "state" when the running/settled stretch is meant.

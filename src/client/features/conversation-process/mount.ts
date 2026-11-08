@@ -1,50 +1,46 @@
 /**
- * Work steps: show what the turn did, instead of a folded summary line.
+ * Work steps: a counted header while the group is folded, and one click away.
  *
- * DSH renders a finished turn's work as two disclosures — the turn header
- * ("completed, took 24m51s") and one activity row per step group ("ran a
- * command, read files, updated the plan and more"). Collapsed, they are the
- * only thing a reader sees of a long stretch of work: the summary names the
- * first three kinds it can count and nothing else, and the rows underneath stay
- * shut.
+ * A settled turn keeps its work in a process group. Left alone, the host folds
+ * that group without saying how much work it holds; expanded by default (the
+ * earlier port), the reader loses the shape of the turn and every group stays
+ * open. This feature does what the reference plugin does — fold the settled
+ * group through the host's own disclosure, then write what the group contains
+ * into the header that remains.
  *
- * This feature opens them the way a reader would — by clicking the host's own
- * disclosure buttons — and hides the two headers once they are open, so the
- * steps themselves are what the transcript shows. Leaf disclosures (one tool
- * call, one reasoning block) keep their independent state: only the turn and
- * step-group containers are touched.
+ * The header button, the rows, the height limit and the scrollbar belong to the
+ * host. The feature adds two names (`data-dsc-process-summary`,
+ * `data-dsc-process-words`) and a stylesheet that moves one 8px gap and pins one
+ * overflow axis. Leaf disclosures — one tool call, one reasoning block — keep
+ * their own state, and a reader's own click on the group header wins for as
+ * long as the group stays in the same running or settled stretch.
  *
- * Both halves are a first-party port of `dsh-claude-desktop-theme`'s
- * `compat/conversation-process.ts` and `features/conversation/process-expanded.css`
- * (see `scripts/lib/conversation-port.mjs`), mounted together because either one
- * alone is wrong: the stylesheet without the clicks hides headers over a still
- * collapsed body, and the clicks without the stylesheet expand into a box the
- * host still clips at its own height limit.
+ * The adapter lives in `compat/process-flat.ts`; the counting rule is the pure
+ * `process-summary.ts` beside this file. Both exist because the reference's
+ * expander (`compat/conversation-process.ts`) is a byte-checked port and stays
+ * untouched while this feature takes its own road.
  */
 import type { ThemeFeature } from '../../activation.ts'
-import { mountConversationProcess } from '../../compat/conversation-process.ts'
+import { mountProcessFlat } from './process-flat.ts'
 import { observerAvailable } from '../../compat/dom-observer.ts'
-import processExpandedCss from '../conversation/process-expanded.css'
+import processFlatCss from './process-flat.css'
 
 export const conversationProcessFeature: ThemeFeature = {
   id: 'conversation-process',
   install(env) {
     const { document, logger, cleanup } = env
 
-    /* The sheet is the reference's own, rewritten for this repo's body marker by
-       the port; it names no host class, so no prefix aliasing is needed. It lives
-       beside the conversation feature because that is the reference's layout. */
     const style = document.createElement('style')
-    style.setAttribute('data-dsc-process-expanded', 'true')
-    style.textContent = processExpandedCss
+    style.setAttribute('data-dsc-process-flat', 'true')
+    style.textContent = processFlatCss
     document.head.append(style)
     cleanup.add(() => style.remove())
 
     // The adapter observes a live document through the ambient observer API.
     if (!observerAvailable(document)) return
 
-    cleanup.add(mountConversationProcess(document, error => {
-      logger.error('conversation: process expansion failed', error)
+    cleanup.add(mountProcessFlat(document, error => {
+      logger.error('conversation: work steps failed', error)
     }))
   },
 }

@@ -1,0 +1,47 @@
+/*
+ * Folded work steps: the host's own boxes, with four small deltas.
+ *
+ * The process group, its header button, the body's capped height and scrollbar,
+ * the fade masks and the in-group row spacing stay exactly the host's
+ * (in dsh-client-ui-chat the body carries the cap, the vertical scroll and a
+ * stable gutter). This sheet moves one gap, pins one overflow axis,
+ * hides the host's wording while the counted sentence shows, and does nothing
+ * else. No rule here reaches the card layout or the expanded tiers.
+ */
+
+/* The host's title words step aside for the counted sentence. The icon and the
+   chevron are aria-hidden and stay where they are. */
+body[data-dsh-deepclaude] [data-step-process][data-dsc-process-summary] [data-dsc-process-words] {
+  display: none;
+}
+
+body[data-dsh-deepclaude] [data-dsc-process-summary-words] {
+  white-space: pre;
+}
+
+/* The sentence is measured against the room the header's words had; the copy never
+   paints: it is a mirror used once per render and then removed. */
+body[data-dsh-deepclaude] .dsc-process-summary-measure {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+  white-space: pre;
+}
+
+/* Open group: the host puts 8px below the header and none above the body. Move
+   that gap to the body's top edge so the first row starts where the header ends. */
+body[data-dsh-deepclaude] [data-step-process]:not([data-group-expanded-mode]) > div > button[data-process-activity][aria-expanded="true"] {
+  padding-bottom: 0;
+}
+
+body[data-dsh-deepclaude] [data-step-process]:not([data-group-expanded-mode]) > [data-step-process-body]:not([hidden]) {
+  margin-top: 8px;
+}
+
+/* The host declares overflow-y only; beside a visible axis the missing one
+   computes to auto, and a row two pixels too wide grows a scrollbar that
+   inflates the follow measurement. The capped body keeps its own vertical
+   scroll; content that needs to scroll sideways carries its own box. */
+body[data-dsh-deepclaude] [data-step-process]:not([data-group-expanded-mode]) > [data-step-process-body]:not([hidden]) {
+  overflow-x: hidden;
+}

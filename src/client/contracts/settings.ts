@@ -20,7 +20,7 @@ export const FEATURE_TOGGLES = [
   { id: 'sidebar-editor', label: 'Edit sidebar', labelZh: '编辑侧栏', group: 'sidebar' },
   { id: 'conversation-header', label: 'Header utility', labelZh: '顶栏工具', group: 'conversation' },
   { id: 'conversation', label: 'Conversation', labelZh: '对话区', group: 'conversation' },
-  { id: 'conversation-process', label: 'Expand work steps', labelZh: '展开工作步骤', group: 'conversation' },
+  { id: 'conversation-process', label: 'Folded work steps', labelZh: '折叠工作步骤', group: 'conversation' },
   { id: 'tool-calls', label: 'Group tool calls', labelZh: '工具调用分组', group: 'conversation' },
   { id: 'conversation-notices', label: 'Tools & notices', labelZh: '工具与提示', group: 'conversation' },
   { id: 'conversation-scroll', label: 'Scroll pill', labelZh: '滚动胶囊', group: 'conversation' },

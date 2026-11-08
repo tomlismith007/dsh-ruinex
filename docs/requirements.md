@@ -62,6 +62,7 @@ Acceptance criteria:
 - As a user, I can read Markdown, code, tables, streaming responses, process rows, tool calls, and plan/task notices with DeepSeek styling.
 - As a user, I can use the conversation header and view tabs without losing host navigation.
 - As a user, a finished reply closes the same way every time: a clock and a token count that stay hidden until I hover the turn, the turn's changed-files summary, and a usage panel behind the clock — and no decorative mark of the theme's own after the text.
+- As a user, a finished turn keeps its work folded behind one counted line; a running turn, a round without an answer, and the host's detailed tier stay open.
 - As a user, while a reply runs, I keep the host's own status indicator: the theme neither replaces its spinner nor adds a phase label of its own.
 
 Acceptance criteria:
@@ -76,6 +77,7 @@ Acceptance criteria:
 - Given an answer streams, when text arrives, the host owns follow/scroll; the theme does not introduce a second scroll owner.
 - Given the header is visible, when I use title/actions/utilities, host actions work; theme additions append to slots, never replace or hide the host's own controls, and a new conversation keeps the header entries on the trailing edge.
 - Given a process group or tool call is shown, when I expand/collapse it, host data remains authoritative; the theme only adds chrome.
+- Given a turn settles, when the theme closes its process group through the host's own activity button, the closed header counts thoughts, notes, calls and records with only the non-zero figures, and opening the group hands the host's own wording back.
 - Given reduced motion, when animations would run, they respect the system preference.
 
 ### 5.3 Composer

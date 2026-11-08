@@ -1,0 +1,362 @@
+/**
+ * Folded work steps: one counted line over the row, and the rows one click away.
+ *
+ * A settled turn leaves its work open (the host opens the newest process group,
+ * and a reference plugin expands every group by default). This adapter takes the
+ * other road: once the work has settled, it folds the group through the host's
+ * own disclosure button, and the header it leaves behind carries the figures the
+ * host's title does not — how many thoughts, notes, calls and records the group
+ * holds. While the turn is still running, or when the round ended without an
+ * answer, the group stays open: the work is the only sign of what happened.
+ *
+ * Nothing here owns host state. The fold is a click on the host's button, kept
+ * out of the reader's caret and scroll position; the reader's own click on the
+ * same button is remembered per phase, so the adapter never fights the reader
+ * inside one running or settled stretch. Teardown clicks back only the
+ * disclosures this adapter moved, and only while they still sit there.
+ *
+ * Observation is deliberately narrow: an attribute change on shimmer, expand
+ * mode or expanded state re-reads the transcript once; a structural insertion
+ * does the same only when it inserts a flow row or a process group. Streaming
+ * text nodes never reach the pass.
+ */
+import type { Disposer } from '../../core/cleanup.ts'
+import { ANCHOR } from '../../compat/host-dom.ts'
+import {
+  compactSentence,
+  countProcessRows,
+  isSilent,
+  summarySentence,
+  type ProcessRow,
+} from './process-summary.ts'
+
+/** Set on the group while its header carries the counted sentence. */
+export const SUMMARY_ATTRIBUTE = 'data-dsc-process-summary'
+/** Set on the host's own header words, which the sheet hides while the sentence shows. */
+export const WORDS_ATTRIBUTE = 'data-dsc-process-words'
+export const SUMMARY_WORDS_ATTRIBUTE = 'data-dsc-process-summary-words'
+/** Set on the hidden copy the sentence is measured against. */
+export const SUMMARY_FIT_ATTRIBUTE = 'data-dsc-process-summary-fit'
+export const SUMMARY_CLASS = 'dsc-process-summary'
+
+const GROUP = ANCHOR.stepProcessGroup
+const HEADER = ANCHOR.stepProcessHeader
+const CONTENT = ANCHOR.stepProcessContent
+const ROW = ANCHOR.chatFlowItem
+const SHIMMER = ANCHOR.shimmer
+const EXPANDED_MODE = 'data-group-expanded-mode'
+const TURN_ATTRIBUTE = 'data-chat-turn'
+const ANSWER_ROW = '[data-chat-flow-kind="assistant-step"]:not([data-chat-group-part="reasoning"])'
+
+export type Phase = 'running' | 'closed'
+
+interface ReaderChoice {
+  readonly phase: Phase
+  readonly open: boolean
+}
+
+interface PressAttempt {
+  readonly phase: Phase
+  readonly open: boolean
+}
+
+/** The phase a group is in, read only from the host's own shimmer mark. */
+export function phaseOf(button: Element): Phase {
+  return button.querySelector(SHIMMER) === null ? 'closed' : 'running'
+}
+
+/** Whether the host itself asked for this group to stay expanded. */
+export function expandedModeOf(group: Element): boolean {
+  return group.hasAttribute(EXPANDED_MODE)
+}
+
+/** The host's own disclosure button for a group, when it renders one. */
+export function headerOf(group: Element): HTMLButtonElement | null {
+  return group.querySelector<HTMLButtonElement>(HEADER)
+}
+
+function turnOf(element: Element): string | null {
+  return element.getAttribute(TURN_ATTRIBUTE)
+    ?? element.closest(`[${TURN_ATTRIBUTE}]`)?.getAttribute(TURN_ATTRIBUTE)
+    ?? null
+}
+
+/**
+ * Whether the round this group belongs to has an answer row.
+ *
+ * Only a row outside every process group can be the round's answer: the note
+ * inside the group is an assistant step too. Rows are compared by document
+ * order rather than by a host marker, so a transcript that carries no turn key
+ * still scopes the answer to what follows the group.
+ */
+export function answerFor(group: Element): boolean {
+  const turn = turnOf(group)
+  for (const row of group.ownerDocument.querySelectorAll(ANSWER_ROW)) {
+    if (!row.isConnected || row.closest(GROUP) !== null) continue
+    // Bit 4 is DOCUMENT_POSITION_FOLLOWING: the row must follow the group.
+    if ((group.compareDocumentPosition(row) & 4) === 0) continue
+    const owner = turnOf(row)
+    if (turn !== null && owner !== null && owner !== turn) continue
+    return true
+  }
+  return false
+}
+
+/** The rows the counted sentence tallies: hidden rows and empty slots are not work. */
+export function rowsOf(group: Element): ProcessRow[] {
+  const content = group.querySelector(CONTENT)
+  if (content === null) return []
+  return [...content.children]
+    .filter(row => row.matches(ROW) && !row.hasAttribute('hidden'))
+    .map(row => ({
+      kind: row.getAttribute('data-chat-flow-kind'),
+      part: row.getAttribute('data-chat-group-part'),
+    }))
+}
+
+/** The header's own wording: direct children of the button that are not the icon. */
+export function wordingOf(button: Element): HTMLElement[] {
+  return [...button.children].filter(
+    child => child.getAttribute('aria-hidden') !== 'true'
+      && child.getAttribute(SUMMARY_WORDS_ATTRIBUTE) === null,
+  ) as HTMLElement[]
+}
+
+/** Whether the full sentence still fits the room the host's wording had. */
+export function fitsFull(fullWidth: number, available: number): boolean {
+  return available <= 0 || fullWidth <= available
+}
+
+/**
+ * Click a host disclosure to a state, and nothing else.
+ *
+ * A disabled button is the host saying the fold is not available; a button
+ * already in the target state needs no click. The host focuses the disclosure
+ * it toggles, so the caret and the scroll position are handed back afterwards.
+ */
+export function pressDisclosure(button: HTMLButtonElement, open: boolean): void {
+  if (button.disabled) return
+  if (open === (button.getAttribute('aria-expanded') === 'true')) return
+  const document = button.ownerDocument
+  const focused = document.activeElement
+  button.click()
+  if (document.activeElement === button) {
+    button.blur()
+    if (focused !== null && focused.isConnected && 'focus' in focused) {
+      (focused as HTMLElement).focus({ preventScroll: true })
+    }
+  }
+}
+
+function summarySpan(group: Element): HTMLElement | null {
+  return group.querySelector<HTMLElement>(`[${SUMMARY_WORDS_ATTRIBUTE}]`)
+}
+
+export function mountProcessFlat(document: Document, report: (error: unknown) => void): Disposer {
+  let released = false
+  let pending = false
+  let reentrant = false
+  const choices = new WeakMap<Element, ReaderChoice>()
+  const phases = new WeakMap<Element, Phase>()
+  const attempts = new WeakMap<Element, PressAttempt>()
+  const moved: { button: HTMLButtonElement; from: boolean }[] = []
+
+  const move = (button: HTMLButtonElement, from: boolean) => {
+    if (moved.some(entry => entry.button === button)) return
+    moved.push({ button, from })
+  }
+
+  const press = (button: HTMLButtonElement, open: boolean) => {
+    reentrant = true
+    try {
+      pressDisclosure(button, open)
+    } finally {
+      reentrant = false
+    }
+  }
+
+  const clearSummary = (group: Element) => {
+    if (!group.hasAttribute(SUMMARY_ATTRIBUTE)) return
+    group.removeAttribute(SUMMARY_ATTRIBUTE)
+    summarySpan(group)?.remove()
+    for (const words of group.querySelectorAll(`[${WORDS_ATTRIBUTE}]`)) {
+      words.removeAttribute(WORDS_ATTRIBUTE)
+    }
+  }
+
+  const writeSummary = (group: Element, button: HTMLButtonElement) => {
+    const counts = countProcessRows(rowsOf(group))
+    if (isSilent(counts)) {
+      clearSummary(group)
+      return
+    }
+    const full = summarySentence(counts)
+    let span = summarySpan(group)
+    if (span === null) {
+      for (const words of wordingOf(button)) words.setAttribute(WORDS_ATTRIBUTE, '')
+      span = document.createElement('span')
+      span.className = SUMMARY_CLASS
+      span.setAttribute(SUMMARY_WORDS_ATTRIBUTE, '')
+      span.textContent = full
+      button.append(span)
+    } else if (span.textContent !== full) {
+      span.textContent = full
+    }
+    group.setAttribute(SUMMARY_ATTRIBUTE, '')
+    // Measure against the room the host's own words had. A document without a
+    // browsing context lays nothing out; the full sentence stays.
+    const label = wordingOf(button)[0]?.parentElement ?? null
+    const labelWidth = label?.clientWidth ?? 0
+    const available = labelWidth > 0 ? labelWidth : button.clientWidth
+    if (available <= 0) return
+    const measure = document.createElement('span')
+    measure.className = `${SUMMARY_CLASS}-measure`
+    measure.setAttribute(SUMMARY_FIT_ATTRIBUTE, '')
+    measure.setAttribute('aria-hidden', 'true')
+    measure.textContent = full
+    button.append(measure)
+    try {
+      if (fitsFull(measure.getBoundingClientRect().width, available)) return
+      span.textContent = compactSentence(counts)
+    } finally {
+      measure.remove()
+    }
+  }
+
+  const passGroup = (group: Element) => {
+    if (!group.isConnected) return
+    const button = headerOf(group)
+    if (button === null) return
+    if (expandedModeOf(group)) {
+      clearSummary(group)
+      return
+    }
+    const phase = phaseOf(button)
+    // Choices belong to one stretch of the turn: when the phase changes the
+    // adapter decides again, and a press that once failed may be retried.
+    if (phases.get(group) !== phase) {
+      phases.set(group, phase)
+      choices.delete(group)
+      attempts.delete(group)
+    }
+    const open = button.getAttribute('aria-expanded') === 'true'
+    const choice = choices.get(group)
+    const desired = choice !== undefined
+      ? choice.open
+      : phase === 'running' || !answerFor(group)
+    if (open !== desired) {
+      const tried = attempts.get(group)
+      // One press per state and phase: if the host does not move, pressing
+      // again on every pass only makes the two sides trade places.
+      if (tried === undefined || tried.phase !== phase || tried.open !== desired) {
+        move(button, open)
+        attempts.set(group, { phase, open: desired })
+        press(button, desired)
+      }
+    } else {
+      attempts.delete(group)
+    }
+    if (button.getAttribute('aria-expanded') === 'true') clearSummary(group)
+    else writeSummary(group, button)
+  }
+
+  const structural = (record: MutationRecord): boolean => {
+    for (const node of record.addedNodes) {
+      if (node.nodeType !== 1) continue
+      const element = node as Element
+      if (typeof element.matches !== 'function') continue
+      if (element.matches(`${ROW}, ${GROUP}`)) return true
+      if (element.closest(HEADER) !== null) return true
+      if (element.querySelector(GROUP) !== null) return true
+      if (element.querySelector(ROW) !== null && element.closest(CONTENT) === null) return true
+    }
+    return false
+  }
+
+  const interesting = (records: readonly MutationRecord[]): boolean => records.some(record => (
+    record.type === 'attributes'
+      ? (record.target as Element).closest?.(GROUP) !== null
+      : structural(record)
+  ))
+
+  const run = () => {
+    pending = false
+    if (released) return
+    for (const group of document.querySelectorAll(GROUP)) {
+      try {
+        passGroup(group)
+      } catch (error) {
+        report(error)
+      }
+    }
+  }
+
+  const schedule = () => {
+    if (pending || released) return
+    pending = true
+    queueMicrotask(run)
+  }
+
+  const onReaderClick = (event: Event) => {
+    if (released) return
+    if (reentrant) return
+    const target = event.target as Element | null
+    if (target === null || typeof target.closest !== 'function') return
+    const button = target.closest(HEADER)
+    if (button === null) return
+    const group = button.closest(GROUP)
+    if (group === null || expandedModeOf(group)) return
+    choices.set(group, {
+      phase: phaseOf(button),
+      // Capture runs before the host's handler, so the open state is still the old one.
+      open: button.getAttribute('aria-expanded') !== 'true',
+    })
+  }
+
+
+
+  let observer: MutationObserver | undefined
+  try {
+    observer = new MutationObserver(records => {
+      if (!released && interesting(records)) schedule()
+    })
+    observer.observe(document.documentElement, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['aria-expanded', 'data-shimmer', EXPANDED_MODE],
+    })
+  } catch (error) {
+    observer?.disconnect()
+    report(error)
+    return () => {}
+  }
+  document.addEventListener('click', onReaderClick, true)
+  run()
+
+  return () => {
+    if (released) return
+    released = true
+    observer?.disconnect()
+    document.removeEventListener('click', onReaderClick, true)
+    // Put each moved disclosure back where it was, but only while it still sits
+    // where this adapter left it; a later reader click wins over the restore.
+    for (const entry of [...moved].reverse()) {
+      if (!entry.button.isConnected || entry.button.disabled) continue
+      if ((entry.button.getAttribute('aria-expanded') === 'true') === entry.from) continue
+      try {
+        press(entry.button, entry.from)
+      } catch (error) {
+        report(error)
+      }
+    }
+    moved.length = 0
+    for (const group of document.querySelectorAll(GROUP)) {
+      group.removeAttribute(SUMMARY_ATTRIBUTE)
+      summarySpan(group)?.remove()
+      for (const words of group.querySelectorAll('[' + WORDS_ATTRIBUTE + ']')) {
+        words.removeAttribute(WORDS_ATTRIBUTE)
+      }
+    }
+  }
+}
