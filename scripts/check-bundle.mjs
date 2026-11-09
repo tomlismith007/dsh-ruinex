@@ -2,15 +2,20 @@
 import { stat } from 'node:fs/promises'
 
 const MAX_BYTES = 1.5 * 1024 * 1024
+const bundles = ['lib/client.js', 'lib/client-api.js']
 
 try {
-  const info = await stat('lib/client.js')
-  if (info.size > MAX_BYTES) {
-    console.error(`Client bundle is ${info.size} bytes; budget is ${MAX_BYTES} bytes.`)
-    process.exit(1)
+  const sizes = []
+  for (const bundle of bundles) {
+    const info = await stat(bundle)
+    if (info.size > MAX_BYTES) {
+      console.error(`${bundle} is ${info.size} bytes; budget is ${MAX_BYTES} bytes.`)
+      process.exit(1)
+    }
+    sizes.push(`${bundle} ${info.size} bytes`)
   }
-  console.log(`Client bundle is ${info.size} bytes (budget ${MAX_BYTES}).`)
+  console.log(`${sizes.join('; ')} (budget ${MAX_BYTES} each).`)
 } catch {
-  console.error('lib/client.js is missing; run npm run build first.')
+  console.error('A built bundle is missing; run npm run build first.')
   process.exit(1)
 }

@@ -36,6 +36,15 @@ const configs = [
   },
   {
     ...base,
+    entryPoints: ['src/client/public.ts'],
+    outfile: 'lib/client-api.js',
+    format: 'esm',
+    platform: 'browser',
+    loader: { '.css': 'text' },
+    external: ['react', 'react-dom', 'react/jsx-runtime', '@deepseek-ai/*'],
+  },
+  {
+    ...base,
     entryPoints: ['src/host/index.ts'],
     outfile: 'lib/index.js',
     format: 'esm',

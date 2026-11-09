@@ -64,6 +64,22 @@ dsh plugin --profile desktop add "D:/dsh-deepclaude"
 
 主题从不注册标签页、文件查看器或外链 `urlTarget`，也从不移动宿主节点。`dsh-better-sidebar` 只负责底部工作台；它不存在时不渲染底部外壳。右侧栏由宿主 DockKit 负责；`sidebarRight`/`sidebarRightTabs` 缺失时，主题只写入回退标记，不添加条目。浏览器入口仅在宿主发布 browser kind 时出现。
 
+## 单独组合功能（可选）
+
+除 DSH 加载器使用的 `./client` 之外，包还导出 `./client-api`（ESM，CSS 已内联，React 为外部依赖）：
+
+```ts
+import { activateTheme, FEATURES } from 'dsh-deepclaude/client-api'
+
+const detach = activateTheme({ effect() {} }, {
+  document,
+  features: FEATURES.filter(feature => feature.id === 'sidebar-search'),
+})
+// ... detach() 移除该功能与根标记
+```
+
+只激活单个功能时，该功能依赖的宿主服务仍通过 `host` 选项按需提供；缺失时按 FR5 保留宿主原生表面。完整功能表见 `FEATURES`（23 个 visual + 3 个 base）。这个入口不经过 DSH 的模块加载器，等价于主题内部的激活接缝。
+
 ## 开发与质量门禁
 
 ```sh
@@ -73,11 +89,11 @@ npm run check   # typecheck → architecture → mascot → port → docs → bu
 
 - `npm test`——`node:test` 测试套件，覆盖激活接缝与各功能模块，使用贴近宿主的测试夹具。
 - `npm run check:architecture`——层级边界、token 源之外禁止字面颜色、禁止注册 tab/文件查看器/`urlTarget`，并把 `MutationObserver` 限制在带作用域的 compat/core 模块。
-- `npm run check:bundle`——客户端 bundle 预算 1.5 MB。
-- 架构边界和 bundle 检查也会针对构建产物 `lib/client.js` 运行。
+- `npm run check:bundle`——客户端 bundle 与组合入口 bundle 各 1.5 MB 预算。
+- 架构边界和 bundle 检查也会针对构建产物 `lib/client.js` 与 `lib/client-api.js` 运行。
 - 视觉验证使用真实 Chromium 渲染宿主夹具（[visual-fixture.html](docs/evidence/fixtures/visual-fixture.html)）；仓库不依赖 Playwright。
 
-当前证据（2026-11-09 复跑）：306 项测试通过；客户端 bundle 757,558 字节；吉祥物资源在五个状态下共 815,900 字节；每个宿主表面作用域一个 observer。吉祥物座位现在跟随输入区所在列和 shell frame 的面板轨道属性，因此侧栏开关会重新测量它，而不是把它留在原地；一个模拟宿主形状的无头 Chrome 页面切换 frame 的 `grid-template-columns` 时，打开和关闭各读到 0 px 漂移，而上一版 bundle 两个方向各漂移 141 px。吉祥物已在真实 `0.2.2-rc.1` Desktop 窗口中检查：在 2576×1544 下，96×104 的工作片段右对齐在输入卡片顶边，右栏打开时仍在；在 1024×911 下，侧栏收成抽屉时它仍在那里。夹具暴露并验证了一个侧栏 observer 循环修复（标题不再重写未变化的标签）。一个真实的 DSH Desktop rc.5 窗口验证了对话页头、770px 正文、14/20 正文（字号/行高）、用户气泡、围栏代码横幅、表格、消息操作，以及从构建产物加载时的右栏折叠保护。使用卡宿主侧针对真实存储计时：冷启动 6.5 秒，从 10.4 KB 折叠缓存热启动 1 毫秒；一个模拟 Desktop 的宿主（环境无 `DSH_HOME`）从该缓存返回耗时 18 毫秒。真实的 Better Sidebar 文件编辑器也在 1280×820 的浅色和深色外观下验证，包括窄面板树浮层。2026-11-05 又用同一张表复查了 `0.2.2-rc.1` Windows 的 `app.asar`：frame class 和全部 24 个 prefix 值均未变化。使用卡读数现在会随首次快照递增显示；`tests/usage-reveal.test.ts` 覆盖帧时钟、共享循环、reduced motion 和不重放路径。
+当前证据（2026-11-09 复跑）：308 项测试通过；客户端 bundle 757,558 字节；吉祥物资源在五个状态下共 815,900 字节；每个宿主表面作用域一个 observer。吉祥物座位现在跟随输入区所在列和 shell frame 的面板轨道属性，因此侧栏开关会重新测量它，而不是把它留在原地；一个模拟宿主形状的无头 Chrome 页面切换 frame 的 `grid-template-columns` 时，打开和关闭各读到 0 px 漂移，而上一版 bundle 两个方向各漂移 141 px。吉祥物已在真实 `0.2.2-rc.1` Desktop 窗口中检查：在 2576×1544 下，96×104 的工作片段右对齐在输入卡片顶边，右栏打开时仍在；在 1024×911 下，侧栏收成抽屉时它仍在那里。夹具暴露并验证了一个侧栏 observer 循环修复（标题不再重写未变化的标签）。一个真实的 DSH Desktop rc.5 窗口验证了对话页头、770px 正文、14/20 正文（字号/行高）、用户气泡、围栏代码横幅、表格、消息操作，以及从构建产物加载时的右栏折叠保护。使用卡宿主侧针对真实存储计时：冷启动 6.5 秒，从 10.4 KB 折叠缓存热启动 1 毫秒；一个模拟 Desktop 的宿主（环境无 `DSH_HOME`）从该缓存返回耗时 18 毫秒。真实的 Better Sidebar 文件编辑器也在 1280×820 的浅色和深色外观下验证，包括窄面板树浮层。2026-11-05 又用同一张表复查了 `0.2.2-rc.1` Windows 的 `app.asar`：frame class 和全部 24 个 prefix 值均未变化。使用卡读数现在会随首次快照递增显示；`tests/usage-reveal.test.ts` 覆盖帧时钟、共享循环、reduced motion 和不重放路径。
 
 ## 已知限制
 
