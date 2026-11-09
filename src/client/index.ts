@@ -2,7 +2,7 @@ import { activateTheme, createThemeController } from './activation.ts'
 import type { ActivationOptions, ThemeController, ThemeHostContext } from './activation.ts'
 import type { HostServices } from './contracts/host.ts'
 import { createHostServices } from './compat/host-services.ts'
-import type { RuntimeHostContext } from './compat/host-services.ts'
+import type { RuntimeHostContext } from './compat/host/context.ts'
 import { BASE_FEATURES, FEATURES } from './features/index.ts'
 import { PACKAGE_NAME } from '../shared/constants.ts'
 
@@ -98,3 +98,4 @@ export function apply(ctx: ThemeHostContext, options: ActivationOptions = {}): v
     }
   }, `${PACKAGE_NAME}: activation`)
 }
+

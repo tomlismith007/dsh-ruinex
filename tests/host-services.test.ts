@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { createHostServices } from '../src/client/compat/host-services.ts'
-import type { RuntimeHostContext } from '../src/client/compat/host-services.ts'
+import type { RuntimeHostContext } from '../src/client/compat/host/context.ts'
 import { DEFAULT_FEATURE_FLAGS } from '../src/client/contracts/settings.ts'
 
 test('host services adapt settings and search catalogs without writing session state', () => {
@@ -548,3 +548,4 @@ test('composer effort port reads and writes the current selection reasoning effo
   }
   assert.equal(services.composerEffort.getSnapshot().selected, 'max')
 })
+

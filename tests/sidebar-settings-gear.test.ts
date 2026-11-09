@@ -7,7 +7,7 @@ import { createRoot } from 'react-dom/client'
 import { activateTheme } from '../src/client/activation.ts'
 import type { ThemeHostContext, ThemeLogger } from '../src/client/activation.ts'
 import { createHostServices } from '../src/client/compat/host-services.ts'
-import type { RuntimeHostContext } from '../src/client/compat/host-services.ts'
+import type { RuntimeHostContext } from '../src/client/compat/host/context.ts'
 import { sidebarSettingsGearFeature } from '../src/client/features/sidebar-settings-gear/mount.ts'
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -207,3 +207,4 @@ test('a host without a footer seat leaves the sidebar untouched', async () => {
 
   harness.dispose()
 })
+

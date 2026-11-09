@@ -1,5 +1,5 @@
 import type { MascotLevel, MascotReading, MascotSignalsPort } from '../contracts/mascot.ts'
-import type { RuntimeHostContext } from './host-services.ts'
+import type { RuntimeHostContext } from './host/context.ts'
 
 type Unsubscribe = () => void
 
@@ -329,3 +329,4 @@ export function createMascotSignals(context: RuntimeHostContext, document: Docum
 
   return { read, subscribe }
 }
+

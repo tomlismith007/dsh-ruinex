@@ -7,7 +7,7 @@ import { act } from 'react'
 import { activateTheme } from '../src/client/activation.ts'
 import type { ThemeHostContext, ThemeLogger } from '../src/client/activation.ts'
 import { createHostServices } from '../src/client/compat/host-services.ts'
-import type { RuntimeHostContext } from '../src/client/compat/host-services.ts'
+import type { RuntimeHostContext } from '../src/client/compat/host/context.ts'
 import { composerModelFeature } from '../src/client/features/composer-model/mount.ts'
 import type {
   ComposerModelPort, ComposerModelSurfacePort, ModelSnapshot,
@@ -238,3 +238,4 @@ test('Effort surface mounts within the 50 ms open target after warm-up', async t
   )
   assert.ok(median < 50, `Effort surface mount median took ${median.toFixed(1)} ms in jsdom`)
 })
+

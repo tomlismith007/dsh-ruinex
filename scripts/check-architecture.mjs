@@ -25,6 +25,8 @@ const TOKEN_SOURCE = 'src/client/theme/tokens.ts'
 const COLOR_LITERAL = /#[0-9a-f]{3,8}\b/i
 const OBSERVER_MODULES = new Set([
   'src/client/compat/host-services.ts',
+  'src/client/compat/host/context.ts',
+  'src/client/compat/host/conversation.ts',
   'src/client/compat/host-build.ts',
   'src/client/features/composer-layout/composer-layout.ts',
   'src/client/features/composer-memory/composer-memory-dom.ts',
@@ -144,3 +146,4 @@ if (problems.length > 0) {
   process.exit(1)
 }
 console.log('Architecture checks passed.')
+

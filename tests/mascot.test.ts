@@ -14,7 +14,7 @@ import { mascotManifest, resolveMascotAssets } from '../src/client/features/masc
 import { createMascotPlayer } from '../src/client/features/mascot/player.ts'
 import { freshMascotStage, MIN_SHOW_MS, SLEEP_AFTER_MS, stepMascotStage } from '../src/client/features/mascot/stage.ts'
 import type { MascotAssetUrls } from '../src/client/features/mascot/assets.ts'
-import type { RuntimeHostContext } from '../src/client/compat/host-services.ts'
+import type { RuntimeHostContext } from '../src/client/compat/host/context.ts'
 
 const ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')
 
@@ -507,3 +507,4 @@ test('the mascot assets and sources are present on disk', () => {
     assert.ok(existsSync(join(ROOT, 'assets', 'mascot', entry.still)))
   }
 })
+
