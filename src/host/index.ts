@@ -6,6 +6,8 @@
  */
 import { mountUsage } from './usage/service.ts'
 
+export { Config } from './config.ts'
+
 interface HostContext {
   get(name: string): unknown
   inject(names: readonly string[], run: (context: HostContext) => void): unknown
