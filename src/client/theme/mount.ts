@@ -10,6 +10,17 @@ export const baseTokensFeature: ThemeFeature = {
     style.textContent = TOKEN_VARIABLES_CSS
     env.document.head.append(style)
     env.cleanup.add(() => style.remove())
+
+    // Density belongs to the always-on token layer: the settings component can
+    // unmount or the visual layer can be disabled without losing the choice.
+    const body = env.document.body
+    const settings = env.host.settings
+    const apply = () => {
+      body.setAttribute('data-dsc-density', settings?.getSnapshot().density === 'compact' ? 'compact' : 'comfortable')
+    }
+    apply()
+    if (settings !== undefined) env.cleanup.add(settings.subscribe(apply))
+    env.cleanup.add(() => body.removeAttribute('data-dsc-density'))
   },
 }
 

@@ -10,7 +10,6 @@ import type { ComposerEffortPort, ComposerEffortSurfacePort } from './composer-e
 import type { ComposerPermissionPort, ComposerPermissionSurfacePort } from './composer-permissions.ts'
 import type { ComposerContextPort, ComposerContextSurfacePort } from './composer-context.ts'
 import type { ComposerHostSurfacesPort } from './composer-host-surfaces.ts'
-import type { RightSidebarStatusPort } from './right-sidebar-status.ts'
 import type { SidebarRightPort } from './right-panel.ts'
 import type { BottomWorkbenchPort } from './bottom-workbench.ts'
 import type { BrowserEntryPort } from './browser-entry.ts'
@@ -44,7 +43,6 @@ export interface HostServices {
   readonly composerContext?: ComposerContextPort
   readonly composerContextSurface?: ComposerContextSurfacePort
   readonly composerHostSurfaces?: ComposerHostSurfacesPort
-  readonly rightSidebarStatus?: RightSidebarStatusPort
   readonly rightPanel?: SidebarRightPort
   readonly bottomWorkbench?: BottomWorkbenchPort
   readonly browserEntry?: BrowserEntryPort

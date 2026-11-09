@@ -18,6 +18,7 @@ export const FEATURE_TOGGLES = [
   { id: 'sidebar-search', label: 'Search', labelZh: '搜索', group: 'sidebar' },
   { id: 'sidebar-groups', label: 'Status groups', labelZh: '状态分组', group: 'sidebar' },
   { id: 'sidebar-editor', label: 'Edit sidebar', labelZh: '编辑侧栏', group: 'sidebar' },
+  { id: 'sidebar-settings-gear', label: 'Settings gear', labelZh: '设置齿轮', group: 'sidebar' },
   { id: 'conversation-header', label: 'Header utility', labelZh: '顶栏工具', group: 'conversation' },
   { id: 'conversation', label: 'Conversation', labelZh: '对话区', group: 'conversation' },
   { id: 'conversation-process', label: 'Folded work steps', labelZh: '折叠工作步骤', group: 'conversation' },
@@ -32,7 +33,6 @@ export const FEATURE_TOGGLES = [
   { id: 'composer-memory', label: 'Draft memory', labelZh: '草稿记忆', group: 'composer' },
   { id: 'mascot', label: 'Composer mascot', labelZh: '输入框蓝鲸', group: 'composer' },
   { id: 'right-panel', label: 'Right sidebar', labelZh: '右侧栏', group: 'panels' },
-  { id: 'right-sidebar-status', label: 'Right sidebar entry', labelZh: '右侧栏入口', group: 'panels' },
   { id: 'bottom-workbench', label: 'Bottom workbench', labelZh: '底部工作台', group: 'panels' },
   { id: 'browser-entry', label: 'Browser entry', labelZh: '浏览器入口', group: 'panels' },
   { id: 'usage-heatmap', label: 'Usage card', labelZh: '用量卡片', group: 'data' },
@@ -70,7 +70,8 @@ export interface SettingsSnapshot {
 export interface SettingsPort {
   getSnapshot(): SettingsSnapshot
   subscribe(listener: () => void): Disposer
-  write(patch: Partial<SettingsSnapshot>): void
+  /** Resolves false when the host rejected a field; nothing is committed then. */
+  write(patch: Partial<SettingsSnapshot>): Promise<boolean>
 }
 
 /**

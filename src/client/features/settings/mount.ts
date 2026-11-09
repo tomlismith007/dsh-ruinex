@@ -128,6 +128,16 @@ body[data-ds-dark-theme] .dsc-settings {
   font-variant-numeric: tabular-nums;
 }
 
+.dsc-settings-error {
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--dsc-danger);
+  border-radius: 10px;
+  color: var(--dsc-danger);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .dsc-settings-card {
   padding: 0 4px;
   border: 1px solid var(--dsc-border);

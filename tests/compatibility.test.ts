@@ -6,7 +6,6 @@ import type { ThemeHostContext, ThemeFeature, ThemeLogger } from '../src/client/
 import type { HostServices } from '../src/client/contracts/host.ts'
 import { hostBuildFeature } from '../src/client/compat/host-build.ts'
 import { themeTokensFeature } from '../src/client/theme/mount.ts'
-import { rightSidebarStatusFeature } from '../src/client/features/right-sidebar-status/mount.ts'
 import { rightPanelFeature } from '../src/client/features/right-panel/mount.ts'
 import { bottomWorkbenchFeature } from '../src/client/features/bottom-workbench/mount.ts'
 import { browserEntryFeature } from '../src/client/features/browser-entry/mount.ts'
@@ -36,7 +35,6 @@ const HOST_HTML = `<!doctype html><html lang="en"><head></head><body data-platfo
 const COMPATIBILITY_FEATURES: readonly ThemeFeature[] = [
   themeTokensFeature,
   hostBuildFeature,
-  rightSidebarStatusFeature,
   rightPanelFeature,
   bottomWorkbenchFeature,
   browserEntryFeature,
@@ -63,7 +61,6 @@ function createDocument(html = HOST_HTML) {
 
 function createHost(omit: readonly (keyof HostServices)[] = []): HostServices {
   const host: Record<string, unknown> = {
-    rightSidebarStatus: { getSnapshot: () => ({ available: true, tabs: ['files', 'browser', 'terminal'] }) },
     bottomWorkbench: { getSnapshot: () => ({ available: true, features: ['tabMeta'] }) },
     browserEntry: { available: true, open() {} },
   }
@@ -100,7 +97,6 @@ test('the supported host matrix keeps host nodes and adds no duplicate pane UI',
   assert.equal(document.body.getAttribute('data-dsh-deepclaude'), 'true')
   assert.equal(document.body.getAttribute('data-dsc-theme'), 'true')
   assert.ok(document.querySelector('style[data-dsc-theme-tokens]'))
-  assert.equal(document.body.getAttribute('data-dsc-right-sidebar'), 'available')
   assert.equal(document.body.getAttribute('data-dsc-bottom-workbench'), 'available')
 
   assert.equal(document.querySelector('[data-slot="root"]'), hostNodes.root)
@@ -141,17 +137,6 @@ test('absent better-sidebar renders no bottom shell', () => {
   assert.equal(document.body.getAttribute('data-dsc-bottom-workbench'), 'unavailable')
   assert.equal(document.querySelector('style[data-dsc-bottom-workbench-style]'), null)
   assert.equal(document.querySelector('[data-dsh-bottom-panel]'), null)
-  dispose()
-})
-
-test('absent host right sidebar and tabs render no theme entries', () => {
-  const document = createDocument()
-  const header = document.querySelector('[data-slot="conversation.session.header.utilities"]')
-  assert.ok(header)
-  const { dispose } = activate(document, createHost(['rightSidebarStatus', 'browserEntry']))
-  assert.equal(document.body.getAttribute('data-dsc-right-sidebar'), 'unavailable')
-  assert.equal(header.querySelectorAll('button, a').length, 0)
-  assert.equal(document.querySelectorAll('[data-sidebar-right-panel] [role="tab"]').length, 3)
   dispose()
 })
 

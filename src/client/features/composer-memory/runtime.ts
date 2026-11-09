@@ -21,6 +21,7 @@ import {
 import type { HeroComposer } from '../../compat/composer-memory-dom.ts'
 import { chipShowsFallback, chipSignature, createChip, showChipFallback, updateChip } from './chip.ts'
 import type { DraftChipModel, DraftChipState } from './chip.ts'
+import { DRAFT_MEMORY_CLEARED_EVENT } from '../../../shared/constants.ts'
 import { DRAFT_TTL_MS } from './store.ts'
 import type { DraftFile, DraftMemory, DraftStash } from './store.ts'
 
@@ -530,6 +531,19 @@ export function mountComposerMemory(deps: ComposerMemoryDeps): Disposer {
     if (document.visibilityState === 'hidden') flushSave()
   }
 
+  const onDraftMemoryCleared = (): void => {
+    entryStash = undefined
+    entryLatest = undefined
+    notice = undefined
+    if (saveTimer !== undefined) clearTimeout(saveTimer)
+    saveTimer = undefined
+    dirty = false
+    lastSavedSessionId = ''
+    lastSavedSignature = ''
+    removeChip()
+    scheduleReconcile()
+  }
+
   const stopWatching = watchComposer(document, scheduleReconcile)
   document.addEventListener('input', onInput, true)
   document.addEventListener('compositionend', onInput, true)
@@ -539,6 +553,7 @@ export function mountComposerMemory(deps: ComposerMemoryDeps): Disposer {
   document.addEventListener('pointerdown', onPointerDown, true)
   document.addEventListener('focusout', onFocusOut, true)
   document.addEventListener('visibilitychange', onVisibilityChange)
+  document.addEventListener(DRAFT_MEMORY_CLEARED_EVENT, onDraftMemoryCleared)
   scheduleReconcile()
 
   return () => {
@@ -561,6 +576,7 @@ export function mountComposerMemory(deps: ComposerMemoryDeps): Disposer {
     document.removeEventListener('pointerdown', onPointerDown, true)
     document.removeEventListener('focusout', onFocusOut, true)
     document.removeEventListener('visibilitychange', onVisibilityChange)
+    document.removeEventListener(DRAFT_MEMORY_CLEARED_EVENT, onDraftMemoryCleared)
     removeChip()
 
     if (closing !== undefined) {

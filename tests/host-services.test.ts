@@ -120,7 +120,7 @@ test('the settings fallback mounts into a visible host and reports once without 
   }
 })
 
-test('settings survive a reload through the host config form', () => {
+test('settings survive a reload through the host config form', async () => {
   const form = {
     value: { enabled: true, density: 'comfortable' } as Record<string, unknown>,
     getSnapshot() {
@@ -140,12 +140,12 @@ test('settings survive a reload through the host config form', () => {
   const first = new JSDOM('<!doctype html><html><body></body></html>').window.document
   const before = createHostServices(context, first)
   assert.ok(before.settings)
-  before.settings.write({
+  assert.equal(await before.settings.write({
     accent: '#123456',
     radius: 12,
     font: 'Inter',
     features: { ...DEFAULT_FEATURE_FLAGS, 'sidebar-search': false },
-  })
+  }), true)
 
   const second = new JSDOM('<!doctype html><html><body></body></html>').window.document
   const after = createHostServices(context, second)
@@ -158,7 +158,7 @@ test('settings survive a reload through the host config form', () => {
   assert.equal(snapshot.features['sidebar-groups'], false)
 })
 
-test('a rejected host write keeps the last persisted snapshot and reports once', () => {
+test('a rejected host write keeps the last persisted snapshot and reports once', async () => {
   const document = new JSDOM('<!doctype html><html><body></body></html>').window.document
   const form = {
     getSnapshot() {
@@ -179,8 +179,8 @@ test('a rejected host write keeps the last persisted snapshot and reports once',
       configForms: { get: id => id === 'ui-skin-deepclaude' ? form : undefined },
     }, document)
     assert.ok(services.settings)
-    services.settings.write({ enabled: false, density: 'compact', accent: '#123456' })
-    services.settings.write({ enabled: false, density: 'compact' })
+    assert.equal(await services.settings.write({ enabled: false, density: 'compact', accent: '#123456' }), false)
+    assert.equal(await services.settings.write({ enabled: false, density: 'compact' }), false)
     const snapshot = services.settings.getSnapshot()
     assert.equal(snapshot.enabled, true)
     assert.equal(snapshot.density, 'comfortable')
@@ -189,6 +189,53 @@ test('a rejected host write keeps the last persisted snapshot and reports once',
   } finally {
     console.error = original
   }
+})
+
+test('a partial feature write persists the merged map and isolates listener failures', async () => {
+  const document = new JSDOM('<!doctype html><html><body></body></html>').window.document
+  const writes: [string, unknown][] = []
+  const form = {
+    value: { enabled: true, density: 'comfortable', features: { 'sidebar-search': false, 'sidebar-groups': false } } as Record<string, unknown>,
+    getSnapshot() {
+      return { value: this.value }
+    },
+    subscribe() {
+      return () => {}
+    },
+    set(field: string, value: unknown) {
+      writes.push([field, value])
+      this.value = { ...this.value, [field]: value }
+      return true
+    },
+  }
+  const services = createHostServices({
+    configForms: { get: id => id === 'ui-skin-deepclaude' ? form : undefined },
+  }, document)
+  assert.ok(services.settings)
+  const seen: string[] = []
+  services.settings.subscribe(() => {
+    seen.push('bad')
+    throw new Error('listener boom')
+  })
+  services.settings.subscribe(() => seen.push('good'))
+  const errors: unknown[][] = []
+  const original = console.error
+  console.error = (...args: unknown[]) => { errors.push(args) }
+  try {
+    assert.equal(await services.settings.write({ features: { mascot: false } }), true)
+  } finally {
+    console.error = original
+  }
+
+  assert.equal(writes.length, 1)
+  assert.equal(writes[0]?.[0], 'features')
+  const persisted = writes[0]?.[1] as Record<string, boolean>
+  assert.equal(persisted['sidebar-search'], false)
+  assert.equal(persisted['sidebar-groups'], false)
+  assert.equal(persisted.mascot, false)
+  assert.equal(persisted['tool-calls'], true)
+  assert.deepEqual(seen, ['bad', 'good'])
+  assert.match(String(errors[0]?.[0]), /settings listener failed/)
 })
 
 test('an external host form change reaches the theme settings', () => {

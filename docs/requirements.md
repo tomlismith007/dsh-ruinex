@@ -169,6 +169,8 @@ Acceptance criteria:
 Acceptance criteria:
 
 - Given the theme settings section is open, when I change a setting, it persists and applies without a full reload where the host supports it.
+- Given a settings write the host rejects, the section tells me the change did not save and the control stays at its persisted value.
+- Given I choose compact density, the composer, sidebar, right panel and settings rows tighten together, and the choice survives the settings section being closed.
 - Given third-party plugins are installed or removed, when the theme loads, integrations are auto-detected; there is no manual integration toggle.
 
 ## 6. Functional requirements

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
+import { DRAFT_MEMORY_CLEARED_EVENT } from '../src/shared/constants.ts'
 import { mountComposerMemory } from '../src/client/features/composer-memory/runtime.ts'
 import { normalizeStash, openDraftMemory, prunePlan, stashIsEmpty, DRAFT_MAX_ENTRIES, DRAFT_MAX_FILES, DRAFT_TTL_MS } from '../src/client/features/composer-memory/store.ts'
 import type { DraftFile, DraftMemory, DraftStash } from '../src/client/features/composer-memory/store.ts'
@@ -213,6 +214,19 @@ test('an empty composer offers the remembered draft and restores its text', asyn
   assert.deepEqual(inserted, ['remembered text'])
   assert.equal(editor.textContent, 'remembered text')
   assert.deepEqual(removed, ['session-test'])
+  assert.equal(document.querySelector('[data-dsc-draft-memory]'), null)
+  dispose()
+})
+
+test('clearing draft memory removes the live chip immediately', async () => {
+  const { dom, document } = heroDocument()
+  const { memory } = createStore({ stash: stashOf('session-test', 'remembered text') })
+  const dispose = mountComposerMemory({ document, store: memory })
+  await wait(180)
+  assert.ok(document.querySelector('[data-dsc-draft-memory]'))
+
+  document.dispatchEvent(new dom.window.Event(DRAFT_MEMORY_CLEARED_EVENT))
+
   assert.equal(document.querySelector('[data-dsc-draft-memory]'), null)
   dispose()
 })

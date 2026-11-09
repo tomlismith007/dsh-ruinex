@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { FEATURE_GROUPS, FEATURE_TOGGLES } from '../../contracts/settings.ts'
 import { observeThemeLanguage } from '../../core/locale.ts'
+import { DRAFT_MEMORY_CLEARED_EVENT } from '../../../shared/constants.ts'
 import type { HostServices } from '../../contracts/host.ts'
-import type { SettingsPort } from '../../contracts/settings.ts'
+import type { SettingsPort, SettingsSnapshot } from '../../contracts/settings.ts'
 import { Row, SegmentedControl, Toggle } from '../../ui/controls.tsx'
 import { clearDraftMemory } from '../composer-memory/store.ts'
 
@@ -25,7 +26,8 @@ export function ThemeSettings({ port, document, host }: ThemeSettingsProps) {
     integrations: '已探测集成', on: '可用', off: '未安装',
     section: 'DeepSeek 主题设置',
     draftMemory: '已记住的草稿', draftMemoryDescription: '草稿记忆只保存在此设备；清除后无法恢复。',
-    clearDrafts: '清除', draftsCleared: '已清除',
+    clearDrafts: '清除', draftsCleared: '已清除', draftsFailed: '清除失败，请重试',
+    saveFailed: '保存失败，已还原为上次生效的值。',
     integrationLabels: { search: '搜索', groups: '状态分组', editor: '编辑侧栏', bottom: '底部工作台', browser: '浏览器' },
   } : {
     enabled: 'Enabled', description: 'Apply the DeepSeek workbench layer.',
@@ -35,7 +37,8 @@ export function ThemeSettings({ port, document, host }: ThemeSettingsProps) {
     integrations: 'Detected integrations', on: 'available', off: 'not installed',
     section: 'DeepSeek theme settings',
     draftMemory: 'Remembered drafts', draftMemoryDescription: 'Draft memory stays on this device; clearing cannot be undone.',
-    clearDrafts: 'Clear', draftsCleared: 'Cleared',
+    clearDrafts: 'Clear', draftsCleared: 'Cleared', draftsFailed: 'Clear failed; try again',
+    saveFailed: 'Save failed; the last applied value is still in effect.',
     integrationLabels: { search: 'Search', groups: 'Status groups', editor: 'Sidebar editor', bottom: 'Bottom workbench', browser: 'Browser' },
   }
   const integrations = [
@@ -54,6 +57,8 @@ export function ThemeSettings({ port, document, host }: ThemeSettingsProps) {
     }
   })
   const [cleared, setCleared] = useState(false)
+  const [clearError, setClearError] = useState(false)
+  const [saveError, setSaveError] = useState(false)
 
   useEffect(() => {
     if (!cleared) return
@@ -61,17 +66,24 @@ export function ThemeSettings({ port, document, host }: ThemeSettingsProps) {
     return () => window.clearTimeout(timer)
   }, [cleared])
 
-  const clearDrafts = () => {
-    void clearDraftMemory(document.defaultView?.indexedDB).then(() => setCleared(true))
+  const persist = (patch: Partial<SettingsSnapshot>) => {
+    setSaveError(false)
+    void port.write(patch).then(
+      ok => { if (!ok) setSaveError(true) },
+      () => setSaveError(true),
+    )
   }
 
-  useEffect(() => {
-    const body = document.body
-    body.setAttribute('data-dsc-density', snapshot.density)
-    return () => {
-      body.removeAttribute('data-dsc-density')
+  const clearDrafts = async () => {
+    setClearError(false)
+    try {
+      await clearDraftMemory(document.defaultView?.indexedDB)
+      document.dispatchEvent(new CustomEvent(DRAFT_MEMORY_CLEARED_EVENT))
+      setCleared(true)
+    } catch {
+      setClearError(true)
     }
-  }, [document, snapshot.density])
+  }
 
   return (
     <section className="dsc-settings" data-dsc-settings aria-label={copy.section}>
@@ -87,7 +99,7 @@ export function ThemeSettings({ port, document, host }: ThemeSettingsProps) {
               id="dsc-enabled"
               label={copy.enabled}
               checked={snapshot.enabled}
-              onChange={enabled => port.write({ enabled })}
+              onChange={enabled => persist({ enabled })}
             />
           </div>
           <div className="dsc-settings-integrations" aria-label={copy.integrations}>
@@ -100,6 +112,7 @@ export function ThemeSettings({ port, document, host }: ThemeSettingsProps) {
         </div>
       </header>
       <div className="dsc-settings-body">
+        {saveError ? <div className="dsc-settings-error" role="alert">{copy.saveFailed}</div> : null}
         {groups.map(({ group, toggles, enabled }) => (
           <div className="dsc-settings-group" key={group.id}>
             <div className="dsc-settings-group-head">
@@ -115,7 +128,7 @@ export function ThemeSettings({ port, document, host }: ThemeSettingsProps) {
                       id={`dsc-feature-${toggle.id}`}
                       label={label}
                       checked={snapshot.features[toggle.id] !== false}
-                      onChange={checked => port.write({
+                      onChange={checked => persist({
                         features: { ...snapshot.features, [toggle.id]: checked },
                       })}
                     />
@@ -128,9 +141,9 @@ export function ThemeSettings({ port, document, host }: ThemeSettingsProps) {
                     type="button"
                     className="dsc-settings-button"
                     id="dsc-clear-drafts"
-                    onClick={clearDrafts}
+                    onClick={() => void clearDrafts()}
                   >
-                    {cleared ? copy.draftsCleared : copy.clearDrafts}
+                    {clearError ? copy.draftsFailed : cleared ? copy.draftsCleared : copy.clearDrafts}
                   </button>
                 </Row>
               ) : null}
@@ -151,7 +164,7 @@ export function ThemeSettings({ port, document, host }: ThemeSettingsProps) {
                   { value: 'comfortable', label: copy.comfortable },
                   { value: 'compact', label: copy.compact },
                 ]}
-                onChange={density => port.write({ density })}
+                onChange={density => persist({ density })}
               />
             </Row>
           </div>

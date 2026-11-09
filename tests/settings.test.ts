@@ -69,7 +69,7 @@ function createSettingsPort() {
       listeners.add(listener)
       return () => { listeners.delete(listener) }
     },
-    write(patch) {
+    async write(patch) {
       writes.push(patch)
       snapshot = {
         ...snapshot,
@@ -80,6 +80,7 @@ function createSettingsPort() {
         font: patch.font ?? snapshot.font,
       }
       for (const listener of listeners) listener()
+      return true
     },
   }
   return { port, writes, snapshot: () => snapshot }
@@ -103,7 +104,7 @@ test('settings shell writes enable and density, applies density, and cleans up',
   await act(async () => {
     dispose = activateTheme(harness.ctx, {
       document,
-      features: [settingsFeature],
+      features: [baseTokensFeature, settingsFeature],
       host: { settings: settings.port, settingsSurface: createSurface(document) },
       logger: harness.logger,
     })
@@ -310,7 +311,7 @@ test('density control supports arrow keys and every control has an accessible na
   await act(async () => {
     activateTheme(harness.ctx, {
       document,
-      features: [settingsFeature],
+      features: [baseTokensFeature, settingsFeature],
       host: { settings: settings.port, settingsSurface: createSurface(document) },
       logger: harness.logger,
     })
@@ -349,7 +350,7 @@ test('appearance controls are gone and no longer override tokens', async () => {
   await act(async () => {
     activateTheme(harness.ctx, {
       document,
-      features: [settingsFeature],
+      features: [baseTokensFeature, settingsFeature],
       host: { settings: settings.port, settingsSurface: createSurface(document) },
       logger: harness.logger,
     })
@@ -412,6 +413,111 @@ test('registers a theme-owned settings section instead of the shared host slot',
 
   act(() => dispose?.())
   assert.equal(document.querySelector('style[data-dsc-settings-style]'), null)
+})
+
+test('density lives on the token layer after the settings shell is gone', async () => {
+  const document = createDocument()
+  const harness = createHarness()
+  const settings = createSettingsPort()
+  let dispose: (() => void) | undefined
+
+  await act(async () => {
+    dispose = activateTheme(harness.ctx, {
+      document,
+      features: [baseTokensFeature],
+      host: { settings: settings.port },
+      logger: harness.logger,
+    })
+  })
+  assert.equal(document.body.getAttribute('data-dsc-density'), 'comfortable')
+
+  await act(async () => {
+    await settings.port.write({ density: 'compact' })
+  })
+  assert.equal(document.body.getAttribute('data-dsc-density'), 'compact')
+
+  act(() => dispose?.())
+  assert.equal(document.body.hasAttribute('data-dsc-density'), false)
+})
+
+test('a rejected write surfaces an error and leaves the applied value alone', async () => {
+  const document = createDocument()
+  const harness = createHarness()
+  const snapshot: SettingsSnapshot = {
+    enabled: true,
+    density: 'comfortable',
+    features: DEFAULT_FEATURE_FLAGS,
+    accent: DEFAULT_APPEARANCE.accent,
+    radius: DEFAULT_APPEARANCE.radius,
+    font: DEFAULT_APPEARANCE.font,
+  }
+  const port: SettingsPort = {
+    getSnapshot: () => snapshot,
+    subscribe: () => () => {},
+    write: async () => false,
+  }
+  let dispose: (() => void) | undefined
+
+  await act(async () => {
+    dispose = activateTheme(harness.ctx, {
+      document,
+      features: [settingsFeature],
+      host: { settings: port, settingsSurface: createSurface(document) },
+      logger: harness.logger,
+    })
+  })
+
+  const toggle = document.querySelector<HTMLButtonElement>('[data-dsc-settings] [role="switch"]')
+  assert.ok(toggle)
+  assert.equal(toggle.getAttribute('aria-checked'), 'true')
+  await act(async () => toggle.click())
+
+  const alert = document.querySelector('[data-dsc-settings] [role="alert"]')
+  assert.ok(alert)
+  assert.match(alert.textContent ?? '', /Save failed/)
+  assert.equal(toggle.getAttribute('aria-checked'), 'true')
+
+  act(() => dispose?.())
+})
+
+test('a failed activation is retried on the next settings change', async () => {
+  const document = createDocument()
+  const harness = createHarness()
+  const settings = createSettingsPort()
+  const attempts: string[] = []
+  const errors: unknown[] = []
+  const logger: ThemeLogger = { error(message, error) { errors.push([message, error]) } }
+  const probe = {
+    id: 'probe',
+    install() {
+      attempts.push('install')
+    },
+  }
+
+  await act(async () => {
+    apply(harness.ctx, {
+      document,
+      features: [probe, settingsFeature],
+      host: { settings: settings.port, settingsSurface: createSurface(document) },
+      logger,
+    })
+  })
+  assert.deepEqual(attempts, ['install'])
+
+  const body = document.body
+  body.remove()
+  await act(async () => {
+    settings.port.write({ features: { ...DEFAULT_FEATURE_FLAGS, probe: true, mascot: false } })
+  })
+  assert.deepEqual(attempts, ['install'])
+  assert.equal(errors.length, 1)
+
+  document.documentElement.append(body)
+  await act(async () => {
+    settings.port.write({ features: { ...DEFAULT_FEATURE_FLAGS, probe: true, mascot: false } })
+  })
+  assert.deepEqual(attempts, ['install', 'install'])
+  harness.dispose()
 })
 
 test('enabling and disabling keeps the settings page mounted and base tokens stable', async () => {

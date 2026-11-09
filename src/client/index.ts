@@ -54,14 +54,19 @@ export function apply(ctx: ThemeHostContext, options: ActivationOptions = {}): v
     const snapshot = settings?.getSnapshot()
     const next = JSON.stringify({ enabled: snapshot?.enabled ?? true, features: snapshot?.features ?? {} })
     if (next === signature) return
-    signature = next
     active?.()
     active = null
     const enabled = snapshot?.enabled ?? true
     const selected = enabled
       ? visualFeatures.filter(feature => snapshot?.features[feature.id] !== false)
       : []
-    if (selected.length > 0) active = activateTheme(ctx, { ...options, features: selected, host, logger })
+    try {
+      if (selected.length > 0) active = activateTheme(ctx, { ...options, features: selected, host, logger })
+      // Commit only after a successful activation, so a failure stays retryable.
+      signature = next
+    } catch (error) {
+      logger.error(`${PACKAGE_NAME}: activation failed`, error)
+    }
   }
 
   ctx.effect(() => {

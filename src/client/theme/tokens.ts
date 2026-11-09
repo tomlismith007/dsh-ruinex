@@ -205,6 +205,12 @@ body[data-dsh-deepclaude] :focus-visible {
 
 body[data-dsh-deepclaude][data-dsc-density="compact"] {
   --dsc-row-padding: 6px;
+  --dsc-composer-padding-block: 6px;
+  --dsc-composer-row-gap: 2px;
+  --dsc-composer-bottom-gap: 4px;
+  --dsc-control-row-height: 24px;
+  --dsc-chip-gap: 4px;
+  --dsc-rp-files-row-height: 20px;
 }
 
 body[data-dsh-deepclaude][data-ds-dark-theme] {

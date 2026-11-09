@@ -31,7 +31,6 @@ import type {
   ComposerContextPort, ComposerContextSurfacePort, ContextRingSnapshot,
 } from '../contracts/composer-context.ts'
 import type { ComposerHostSurfacesPort } from '../contracts/composer-host-surfaces.ts'
-import type { RightSidebarStatusPort } from '../contracts/right-sidebar-status.ts'
 import type { RightPanelRect, SidebarRightPort, SidebarTabRecord } from '../contracts/right-panel.ts'
 import type { BottomWorkbenchPort } from '../contracts/bottom-workbench.ts'
 import type { BrowserEntryPort } from '../contracts/browser-entry.ts'
@@ -284,7 +283,13 @@ function createSettingsPort(form: ConfigFormPort): SettingsPort {
   let reported = false
 
   const notify = () => {
-    for (const listener of listeners) listener()
+    for (const listener of listeners) {
+      try {
+        listener()
+      } catch (failure) {
+        console.error('dsh-deepclaude: settings listener failed', failure)
+      }
+    }
   }
   const report = (failure: unknown) => {
     if (reported) return
@@ -308,7 +313,7 @@ function createSettingsPort(form: ConfigFormPort): SettingsPort {
       listeners.add(listener)
       return () => listeners.delete(listener)
     },
-    write(patch) {
+    async write(patch) {
       const next: SettingsSnapshot = {
         ...current,
         ...patch,
@@ -317,14 +322,15 @@ function createSettingsPort(form: ConfigFormPort): SettingsPort {
       const fields: [string, unknown][] = []
       if (patch.enabled !== undefined) fields.push(['enabled', patch.enabled])
       if (patch.density !== undefined) fields.push(['density', patch.density])
-      if (patch.features !== undefined) fields.push(['features', patch.features])
+      // Persist the merged map, not the partial patch: a host that replaces the
+      // object would otherwise drop every flag this write did not mention.
+      if (patch.features !== undefined) fields.push(['features', next.features])
       if (patch.accent !== undefined) fields.push(['accent', patch.accent])
       if (patch.radius !== undefined) fields.push(['radius', patch.radius])
       if (patch.font !== undefined) fields.push(['font', patch.font])
 
       const pending: Promise<unknown>[] = []
-      let failed = false
-      let failure: unknown = new Error('the host settings form rejected a field')
+      let failure: unknown
       applying += 1
       try {
         for (const [field, value] of fields) {
@@ -332,44 +338,33 @@ function createSettingsPort(form: ConfigFormPort): SettingsPort {
           try {
             result = form.set(field, value)
           } catch (error) {
-            failed = true
             failure = error
             break
           }
           if (result === false) {
-            failed = true
+            failure = new Error(`the host settings form rejected ${field}`)
             break
           }
           if (result !== null && typeof result === 'object' && 'then' in result) {
             pending.push(Promise.resolve(result as PromiseLike<unknown>).then(resolved => {
-              if (resolved === false) throw failure
+              if (resolved === false) throw new Error(`the host settings form rejected ${field}`)
               return resolved
             }))
           }
         }
+        if (failure === undefined && pending.length > 0) await Promise.all(pending)
+      } catch (error) {
+        failure = error
       } finally {
         applying -= 1
       }
 
-      if (failed) {
+      if (failure !== undefined) {
         report(failure)
-        return
+        return false
       }
-      if (pending.length === 0) {
-        commit(next)
-        return
-      }
-      applying += 1
-      void Promise.all(pending).then(
-        () => {
-          applying -= 1
-          commit(next)
-        },
-        error => {
-          applying -= 1
-          report(error)
-        },
-      )
+      commit(next)
+      return true
     },
   }
 }
@@ -1008,20 +1003,6 @@ function createComposerHostSurfaces(document: Document): ComposerHostSurfacesPor
 }
 
 
-function createRightSidebarStatusPort(context: RuntimeHostContext): RightSidebarStatusPort {
-  const sidebar = service(context, 'sidebarRight')
-  const tabs = service(context, 'sidebarRightTabs')
-  const available = typeof sidebar?.openTab === 'function'
-  return {
-    getSnapshot: () => ({
-      available,
-      tabs: available && typeof tabs?.get === 'function'
-        ? ['files', 'terminal', 'browser', 'dsh-context'].filter(kind => tabs.get?.(kind) !== undefined)
-        : [],
-    }),
-  }
-}
-
 function createBottomWorkbenchPort(context: RuntimeHostContext): BottomWorkbenchPort {
   const sidebarPlugin = service(context, 'betterSidebar')
   const available = sidebarPlugin !== undefined && sidebarPlugin !== null
@@ -1339,7 +1320,6 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
     composerContext?: ComposerContextPort
     composerContextSurface?: ComposerContextSurfacePort
     composerHostSurfaces?: ComposerHostSurfacesPort
-    rightSidebarStatus?: RightSidebarStatusPort
     rightPanel?: SidebarRightPort
     bottomWorkbench?: BottomWorkbenchPort
     browserEntry?: BrowserEntryPort
@@ -1412,7 +1392,6 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
   services.composerHostSurfaces = createComposerHostSurfaces(document)
   const sidebarActions = createSidebarActionsPort(context)
   if (sidebarActions !== undefined) services.sidebarActions = sidebarActions
-  services.rightSidebarStatus = createRightSidebarStatusPort(context)
   const rightPanel = createRightPanelPort(context)
   if (rightPanel !== null) services.rightPanel = rightPanel
   services.bottomWorkbench = createBottomWorkbenchPort(context)

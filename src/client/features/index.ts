@@ -15,7 +15,6 @@ import { conversationScrollFeature } from './conversation-scroll/mount.ts'
 import { toolCallsFeature } from './tool-calls/mount.ts'
 import { bottomWorkbenchFeature } from './bottom-workbench/mount.ts'
 import { browserEntryFeature } from './browser-entry/mount.ts'
-import { rightSidebarStatusFeature } from './right-sidebar-status/mount.ts'
 import { rightPanelFeature } from './right-panel/mount.ts'
 import { searchFeature } from './search/mount.ts'
 import { sidebarEditorFeature } from './sidebar-editor/mount.ts'
@@ -30,7 +29,7 @@ import { baseTokensFeature, themeTokensFeature } from '../theme/mount.ts'
 export const BASE_FEATURES: readonly ThemeFeature[] = [baseTokensFeature, hostBuildFeature, settingsFeature]
 
 /** Enabled/disabled by the theme toggle and the per-feature switches. */
-export const VISUAL_FEATURES: readonly ThemeFeature[] = [themeTokensFeature, searchFeature, sidebarGroupsFeature, sidebarEditorFeature, sidebarSettingsGearFeature, conversationHeaderFeature, conversationFeature, conversationProcessFeature, toolCallsFeature, conversationNoticesFeature, conversationScrollFeature, composerEffortFeature, composerModelFeature, composerPermissionFeature, composerContextFeature, composerHostSurfacesFeature, composerLayoutFeature, composerMemoryFeature, rightSidebarStatusFeature, rightPanelFeature, bottomWorkbenchFeature, browserEntryFeature, usageHeatmapFeature, mascotFeature]
+export const VISUAL_FEATURES: readonly ThemeFeature[] = [themeTokensFeature, searchFeature, sidebarGroupsFeature, sidebarEditorFeature, sidebarSettingsGearFeature, conversationHeaderFeature, conversationFeature, conversationProcessFeature, toolCallsFeature, conversationNoticesFeature, conversationScrollFeature, composerEffortFeature, composerModelFeature, composerPermissionFeature, composerContextFeature, composerHostSurfacesFeature, composerLayoutFeature, composerMemoryFeature, rightPanelFeature, bottomWorkbenchFeature, browserEntryFeature, usageHeatmapFeature, mascotFeature]
 
 /** The full assembly list. */
 export const FEATURES: readonly ThemeFeature[] = [...BASE_FEATURES, ...VISUAL_FEATURES]

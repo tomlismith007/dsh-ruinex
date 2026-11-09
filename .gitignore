@@ -1,5 +1,5 @@
 node_modules/
-lib/
+/lib/
 .cache/
 artifacts/
 dsh-claude-style/
