@@ -51,7 +51,7 @@ Status: v1 implemented. Rows reflect the assembled feature set; see the [release
 | Header, title, actions | yes | Host-slot extension | host services | host default | append beside the host controls (utilities fallback); never replace or hide the native corner control; a blank session keeps the cluster on the trailing edge |
 | Conversation/trajectory view tabs | yes | Host-owned | host | stock | CSS only |
 | Process fold and summary | yes | Host-slot extension | host DOM | theme default (folded); host wording while running | closes a settled group through the host's own activity button and appends a counted header line; the host's wording is marked, not rewritten; detailed tiers and answerless rounds stay open; no message rewrite |
-| Tool-call outer chrome | yes | Host-owned + theme CSS | host DOM | stock | the theme restyles the host's card frame; tool data, expansion, labels and the run state stay host-owned; no tool data ownership |
+| Tool-call outer chrome | yes | Host-owned + theme CSS | host DOM | stock | the theme restyles the host's tool rows; an expanded run is a flat list with no wrapper border, radius, fill or inner padding, while individual tool detail cards keep their frame; tool data, expansion, labels and the run state stay host-owned; no tool data ownership |
 | Plan/task notices | yes | Host/plugin-owned | host/plugin | stock | CSS only |
 | Reply signature mark | no | Not shipped (reference-only) | — | host turn tail only | the reference seats a decorative mark under the latest reply; this repo does not port that adapter, its rules or its starburst art |
 | Turn clock, usage button, usage panel | yes | Host-owned | host `[data-clock]` / `[data-turn-usage-details]` | host chrome | restyled only; the host opens the panel |

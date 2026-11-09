@@ -5,9 +5,9 @@
  * the fade masks and the in-group row spacing stay exactly the host's
  * (in dsh-client-ui-chat the body carries the cap, the vertical scroll and a
  * stable gutter). This sheet moves one gap, pins one overflow axis, hides the
- * host's wording while the counted sentence shows, and flattens the thinking
- * detail the port had turned into a card. No rule here reaches the group card
- * layout or the expanded tiers.
+ * host's wording while the counted sentence shows, flattens the thinking detail
+ * the port had turned into a card, and drops the port's card outline around an
+ * expanded run. Individual tool detail cards stay; only the run's wrapper goes.
  */
 
 /* The host's title words step aside for the counted sentence. The icon and the
@@ -45,6 +45,18 @@ body[data-dsh-deepclaude] [data-step-process]:not([data-group-expanded-mode]) > 
    scroll; content that needs to scroll sideways carries its own box. */
 body[data-dsh-deepclaude] [data-step-process]:not([data-group-expanded-mode]) > [data-step-process-body]:not([hidden]) {
   overflow-x: hidden;
+}
+
+/* The port wraps an expanded run in one continuous card: a 1px outline around
+   every member, 8px corners, and 8px/10px inner padding per row. The run should
+   read as the host's flow rows, not as a table. Drop only that wrapper surface;
+   the member rows, their hover, disclosures and individual tool detail cards
+   stay. The first member keeps the port's 6px lead above the group toggle. */
+body[data-dsh-deepclaude] [data-dsc-tool-group-member="open"] {
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
 }
 
 /* ui-chat's thinking body is plain prose: it carries the host's own 22px

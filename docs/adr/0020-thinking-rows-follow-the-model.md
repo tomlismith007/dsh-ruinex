@@ -30,6 +30,7 @@ A thinking row follows the model's phase, and its detail is part of the reply, n
 
 - The host row stays the source of truth: `data-state`, `data-expanded`, the disclosure button and its animation are untouched. The adapter only presses the host's control.
 - The flat detail rules live in `process-flat.css` and use `!important` because the ported `tool-calls.css` loads first with the same specificity. The byte-faithful port is not edited.
+- The same sheet drops the port's continuous card outline around an expanded run: member rows keep the host's flow, but no border, radius or inner padding wraps the group. Individual tool detail cards keep their frame.
 - The old expander (`compat/conversation-process.ts`) and its sheet (`features/conversation/process-expanded.css`) remain unmounted and byte-checked, as ADR 0019 requires.
 - The feature now has leaf-row behavior as well as group behavior: groups fold when a turn settles; thinking rows follow the model state inside a group that may itself be open.
 - New tests cover running open, settled close, reader priority, state changes, row reuse, composition, focus, teardown, observer absence and the off switch. The browser fixture `docs/evidence/fixtures/thinking-row-fixture.html` reproduces the same states with `#off`, `#dark` and `#debug`; its `#debug` report prints the computed border, radius, fill, indent, cap and overflow.
