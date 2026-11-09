@@ -63,11 +63,16 @@ Acceptance criteria:
 - As a user, I can use the conversation header and view tabs without losing host navigation.
 - As a user, a finished reply closes the same way every time: a clock and a token count that stay hidden until I hover the turn, the turn's changed-files summary, and a usage panel behind the clock — and no decorative mark of the theme's own after the text.
 - As a user, a finished turn keeps its work folded behind one counted line; a running turn, a round without an answer, and the host's detailed tier stay open.
+- As a user, an assistant reply is the page: no message-level card, border, or background wraps it; only the reply's own code, table, quote, tool and notice surfaces carry local edges.
+- As a user, a thinking row shows its detail while the model reasons and folds it when the row settles; if I open or close that row in the current state, my choice wins until the state changes.
 - As a user, while a reply runs, I keep the host's own status indicator: the theme neither replaces its spinner nor adds a phase label of its own.
 
 Acceptance criteria:
 
 - Given a message contains Markdown/code/tables, when rendered, the host owns the structure and the data; the theme styles it and appends presentation-only nodes (a changed-files footer) that carry no message state.
+- Given an assistant reply is rendered, when the theme is active, no theme rule adds a border, radius, background or shadow around the message; the host's canvas shows through. Code, table, quote, tool-call and notice surfaces keep their own local edges.
+- Given a thinking row is running, when the adapter mounts, it presses the host's own disclosure once to open the detail; when `data-state` leaves `running` for another non-empty state, it presses once to close it. A reader's click or keypress in the current state wins until the state changes, composition pauses the press, and teardown restores only the rows this adapter moved.
+- Given the 「折叠工作步骤」 toggle is off, when the feature is unmounted, the host's original thinking card and group disclosure return.
 - Given the theme appends those nodes, when the host re-renders the turn, they either move to their seat or are removed; nothing the theme adds is read back as content.
 - Given a reply's prose is rendered, when I compare it with the reference, the paragraph rhythm, heading sizes and margins, inline-code chip, fenced-code card, table card, blockquote rule and link ink follow the reference values, including the code card's horizontal caption.
 - Given a turn finishes, when I look at it at rest, the clock stays dim and no mark is drawn; when I hover the turn, the clock, the changed-files summary and the usage button become reachable.

@@ -1,12 +1,13 @@
 /*
- * Folded work steps: the host's own boxes, with four small deltas.
+ * Folded work steps: the host's own boxes, with a few small deltas.
  *
  * The process group, its header button, the body's capped height and scrollbar,
  * the fade masks and the in-group row spacing stay exactly the host's
  * (in dsh-client-ui-chat the body carries the cap, the vertical scroll and a
- * stable gutter). This sheet moves one gap, pins one overflow axis,
- * hides the host's wording while the counted sentence shows, and does nothing
- * else. No rule here reaches the card layout or the expanded tiers.
+ * stable gutter). This sheet moves one gap, pins one overflow axis, hides the
+ * host's wording while the counted sentence shows, and flattens the thinking
+ * detail the port had turned into a card. No rule here reaches the group card
+ * layout or the expanded tiers.
  */
 
 /* The host's title words step aside for the counted sentence. The icon and the
@@ -44,4 +45,18 @@ body[data-dsh-deepclaude] [data-step-process]:not([data-group-expanded-mode]) > 
    scroll; content that needs to scroll sideways carries its own box. */
 body[data-dsh-deepclaude] [data-step-process]:not([data-group-expanded-mode]) > [data-step-process-body]:not([hidden]) {
   overflow-x: hidden;
+}
+
+/* ui-chat's thinking body is plain prose: it carries the host's own 22px
+   indent and no surface. The port's tool-calls sheet paints a 1px card there;
+   this sheet mounts later and must outrank that same-specificity rule. Keep the
+   host cap, scroll and overscroll behaviour above it so a long thought still
+   scrolls inside its own row. */
+body[data-dsh-deepclaude] [data-variant="think"] [data-disclosure-header] + div {
+  margin: 0 !important;
+  padding: 4px 0 4px calc(22px + var(--dsh-content-font-delta, 0px)) !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
 }

@@ -11,17 +11,21 @@
  * The header button, the rows, the height limit and the scrollbar belong to the
  * host. The feature adds two names (`data-dsc-process-summary`,
  * `data-dsc-process-words`) and a stylesheet that moves one 8px gap and pins one
- * overflow axis. Leaf disclosures — one tool call, one reasoning block — keep
- * their own state, and a reader's own click on the group header wins for as
- * long as the group stays in the same running or settled stretch.
+ * overflow axis. Leaf tool calls keep their own state. A thinking row follows
+ * the model state: it opens while the model reasons and closes when the state
+ * leaves running, unless the reader changed it in that state; a reader's own
+ * click on the group header wins for as long as the group stays in the same
+ * stretch.
  *
- * The adapter lives in `compat/process-flat.ts`; the counting rule is the pure
- * `process-summary.ts` beside this file. Both exist because the reference's
- * expander (`compat/conversation-process.ts`) is a byte-checked port and stays
- * untouched while this feature takes its own road.
+ * The adapters live in `process-flat.ts` and `reasoning-fold.ts`; the counting
+ * rule is the pure `process-summary.ts` beside this file. They exist because the
+ * reference's expander (`compat/conversation-process.ts`) is a byte-checked port
+ * and stays untouched while this feature takes its own road.
  */
 import type { ThemeFeature } from '../../activation.ts'
 import { mountProcessFlat } from './process-flat.ts'
+import { mountReasoningFold } from './reasoning-fold.ts'
+import { createProcessObserver } from './observer.ts'
 import { observerAvailable } from '../../compat/dom-observer.ts'
 import processFlatCss from './process-flat.css'
 
@@ -36,11 +40,15 @@ export const conversationProcessFeature: ThemeFeature = {
     document.head.append(style)
     cleanup.add(() => style.remove())
 
-    // The adapter observes a live document through the ambient observer API.
+    // The adapters observe a live document through the ambient observer API.
     if (!observerAvailable(document)) return
 
-    cleanup.add(mountProcessFlat(document, error => {
-      logger.error('conversation: work steps failed', error)
-    }))
+    const report = (error: unknown) => logger.error('conversation: work steps failed', error)
+    const observer = createProcessObserver(document, report)
+    if (observer === null) return
+
+    cleanup.add(() => observer.dispose())
+    cleanup.add(mountProcessFlat(document, report, observer))
+    cleanup.add(mountReasoningFold(document, report, observer))
   },
 }

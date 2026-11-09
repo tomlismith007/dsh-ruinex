@@ -15,13 +15,13 @@
  * inside one running or settled stretch. Teardown clicks back only the
  * disclosures this adapter moved, and only while they still sit there.
  *
- * Observation is deliberately narrow: an attribute change on shimmer, expand
- * mode or expanded state re-reads the transcript once; a structural insertion
- * does the same only when it inserts a flow row or a process group. Streaming
- * text nodes never reach the pass.
+ * Observation is deliberately narrow: the feature's single observer forwards
+ * attribute changes and structural insertions, and each subscriber re-reads only
+ * what it owns. Streaming text nodes never reach the pass.
  */
 import type { Disposer } from '../../core/cleanup.ts'
 import { ANCHOR } from '../../compat/host-dom.ts'
+import type { ProcessObserver } from './observer.ts'
 import {
   compactSentence,
   countProcessRows,
@@ -152,9 +152,12 @@ function summarySpan(group: Element): HTMLElement | null {
   return group.querySelector<HTMLElement>(`[${SUMMARY_WORDS_ATTRIBUTE}]`)
 }
 
-export function mountProcessFlat(document: Document, report: (error: unknown) => void): Disposer {
+export function mountProcessFlat(
+  document: Document,
+  report: (error: unknown) => void,
+  observer: ProcessObserver,
+): Disposer {
   let released = false
-  let pending = false
   let reentrant = false
   const choices = new WeakMap<Element, ReaderChoice>()
   const phases = new WeakMap<Element, Phase>()
@@ -265,6 +268,10 @@ export function mountProcessFlat(document: Document, report: (error: unknown) =>
       if (node.nodeType !== 1) continue
       const element = node as Element
       if (typeof element.matches !== 'function') continue
+      // The counted sentence is this adapter's own output. Treating it as
+      // transcript structure would schedule another pass for every write.
+      if (element.matches(`.${SUMMARY_CLASS}, [${SUMMARY_WORDS_ATTRIBUTE}]`)) continue
+      if (element.closest(`.${SUMMARY_CLASS}, [${SUMMARY_WORDS_ATTRIBUTE}]`) !== null) continue
       if (element.matches(`${ROW}, ${GROUP}`)) return true
       if (element.closest(HEADER) !== null) return true
       if (element.querySelector(GROUP) !== null) return true
@@ -280,7 +287,6 @@ export function mountProcessFlat(document: Document, report: (error: unknown) =>
   ))
 
   const run = () => {
-    pending = false
     if (released) return
     for (const group of document.querySelectorAll(GROUP)) {
       try {
@@ -289,12 +295,6 @@ export function mountProcessFlat(document: Document, report: (error: unknown) =>
         report(error)
       }
     }
-  }
-
-  const schedule = () => {
-    if (pending || released) return
-    pending = true
-    queueMicrotask(run)
   }
 
   const onReaderClick = (event: Event) => {
@@ -313,31 +313,16 @@ export function mountProcessFlat(document: Document, report: (error: unknown) =>
     })
   }
 
-
-
-  let observer: MutationObserver | undefined
-  try {
-    observer = new MutationObserver(records => {
-      if (!released && interesting(records)) schedule()
-    })
-    observer.observe(document.documentElement, {
-      subtree: true,
-      childList: true,
-      attributes: true,
-      attributeFilter: ['aria-expanded', 'data-shimmer', EXPANDED_MODE],
-    })
-  } catch (error) {
-    observer?.disconnect()
-    report(error)
-    return () => {}
-  }
+  const unsubscribe = observer.subscribe(records => {
+    if (interesting(records)) run()
+  })
   document.addEventListener('click', onReaderClick, true)
   run()
 
   return () => {
     if (released) return
     released = true
-    observer?.disconnect()
+    unsubscribe()
     document.removeEventListener('click', onReaderClick, true)
     // Put each moved disclosure back where it was, but only while it still sits
     // where this adapter left it; a later reader click wins over the restore.

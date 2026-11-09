@@ -39,7 +39,7 @@ const OBSERVER_MODULES = new Set([
   'src/client/compat/running-line.ts',
   'src/client/compat/conversation-fade.ts',
   'src/client/compat/conversation-process.ts',
-  'src/client/features/conversation-process/process-flat.ts',
+  'src/client/features/conversation-process/observer.ts',
   'src/client/compat/tool-call-groups.ts',
   'src/client/compat/tool-call-labels.ts',
   'src/client/compat/tool-call-details.ts',

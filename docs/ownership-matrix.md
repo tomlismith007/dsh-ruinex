@@ -45,11 +45,13 @@ Status: v1 implemented. Rows reflect the assembled feature set; see the [release
 | Surface | v1? | Owner | Data source | Fallback | Acceptance |
 |---|---|---|---|---|---|
 | Message structure, Markdown, code, tables | yes | Host-owned | host DOM | stock | transcript typography over host nodes; no custom renderer |
+| Assistant message body | yes | Host-owned + theme CSS | host DOM | stock | typography only; no message-level border, radius, background or shadow; the host canvas shows through, while code/table/quote/tool/notice surfaces keep their local edges |
+| Thinking row and detail | yes | Host-owned + theme disclosure adapter | `[data-variant="think"]` `data-state` / `data-expanded`, host disclosure | host default (collapsed) | the adapter presses the host's own disclosure: running opens, any other non-empty state closes; a reader's click or keypress in the current state wins; the detail is prose (no border, radius, fill or shadow); the host keeps its height cap, scroll, font and colour; no scroll writes; turning the feature off restores the host card |
 | Streaming, follow, auto-scroll | yes | Host-owned | host | stock | no custom scroll ownership; reduced motion respected; the theme only fades new text in |
 | Header, title, actions | yes | Host-slot extension | host services | host default | append beside the host controls (utilities fallback); never replace or hide the native corner control; a blank session keeps the cluster on the trailing edge |
 | Conversation/trajectory view tabs | yes | Host-owned | host | stock | CSS only |
 | Process fold and summary | yes | Host-slot extension | host DOM | theme default (folded); host wording while running | closes a settled group through the host's own activity button and appends a counted header line; the host's wording is marked, not rewritten; detailed tiers and answerless rounds stay open; no message rewrite |
-| Tool-call outer chrome | yes | Host-owned + theme CSS | host DOM | stock | no tool data ownership |
+| Tool-call outer chrome | yes | Host-owned + theme CSS | host DOM | stock | the theme restyles the host's card frame; tool data, expansion, labels and the run state stay host-owned; no tool data ownership |
 | Plan/task notices | yes | Host/plugin-owned | host/plugin | stock | CSS only |
 | Reply signature mark | no | Not shipped (reference-only) | — | host turn tail only | the reference seats a decorative mark under the latest reply; this repo does not port that adapter, its rules or its starburst art |
 | Turn clock, usage button, usage panel | yes | Host-owned | host `[data-clock]` / `[data-turn-usage-details]` | host chrome | restyled only; the host opens the panel |

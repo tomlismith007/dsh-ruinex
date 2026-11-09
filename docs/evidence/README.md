@@ -13,6 +13,7 @@ Current behavior is defined by [requirements.md](../requirements.md) and [owners
 | `fixtures/hero-fixture.html` | release notes | Blank-session hero, seat, workspace row, workbench fill. |
 | `fixtures/right-panel-fixture.html` | archived right-panel analysis; release notes | Dock/float geometry, pane/card modes and, under `#debugplan`, the plan tab's code banner. |
 | `fixtures/work-steps-fixture.html` | release notes | A settled turn's process group closed with the counted sentence, the same group opened by the reader (`#open`), a running turn (`#running`), the folded form under the host's own presentation (`#off`) and the dark palette (`#dark`). |
+| `fixtures/thinking-row-fixture.html` | ADR 0020 | A running thinking row opens, settled rows close, `#off` restores the host card, `#dark` swaps the palette, and `#debug` prints computed border, radius, fill, indent, cap and overflow. |
 
 The fixtures load the built bundle from `lib/` and the real host `data-*` hooks. They do not mock the theme internals. A fixture is rendered from a copy in `docs/evidence/` (one level above `fixtures/`) so its `../../lib/client.js` reaches the repo's built bundle.
 

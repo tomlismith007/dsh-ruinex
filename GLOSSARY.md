@@ -113,4 +113,8 @@ _Avoid_: "tool list" when the group is meant.
 
 **相位 (Phase)**:
 One stretch of a process group: running while the header shimmers, settled once the answer row exists. A reader's own open/close choice belongs to one phase and is dropped when the phase changes.
-_Avoid_: "state" when the running/settled stretch is meant.
+_Avoid_: "state" when the running/settled stretch is meant; the thinking row's `data-state` is a different signal.
+
+**思考行 (Thinking row)**:
+The host's leaf row for one reasoning block, marked `[data-variant="think"]`. It carries `data-state` (`running` while the model reasons, `ok` when it stops) and `data-expanded` while the detail is open. The theme follows that state; the reader's own open/close choice belongs to the current state.
+_Avoid_: "reasoning row" for the host row; "process group" when only the leaf is meant.

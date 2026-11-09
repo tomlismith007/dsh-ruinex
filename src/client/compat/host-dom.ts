@@ -120,6 +120,14 @@ export const ANCHOR = {
   toolFlow: '[data-chat-flow-kind="tool-call"]',
   reasoningFlow: '[data-chat-group-part="reasoning"]',
   toolCall: '[data-chat-call-id]',
+  /**
+   * ui-chat's thinking row. The host publishes the model phase on `data-state`
+   * (`running` while it reasons, `ok` once it stops) and the disclosure state on
+   * `data-expanded` (present while open). The reference adapter reads the same
+   * two hooks, so no class name is involved.
+   */
+  thinkRow: '[data-variant="think"]',
+  thinkRowControl: '[data-disclosure-row], [role="button"], button',
   conversationScroll: '[data-conversation-scroll]',
   composerSeat: '[data-composer-seat]',
   /**

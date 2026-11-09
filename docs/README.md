@@ -45,6 +45,7 @@ When documents disagree, the higher item wins. A release note does not override 
 - [adr/0017-mascot-clips-from-gifs.md](adr/0017-mascot-clips-from-gifs.md) — the composer mascot plays build-time WebP clips, not the source GIFs.
 - [adr/0018-composer-draft-memory.md](adr/0018-composer-draft-memory.md) — the New Session draft memory replays the composer's own input, not host session state.
 - [adr/0019-work-steps-fold-by-default.md](adr/0019-work-steps-fold-by-default.md) — a settled turn folds its work, and the closed line counts it.
+- [adr/0020-thinking-rows-follow-the-model.md](adr/0020-thinking-rows-follow-the-model.md) — a thinking row opens while the model reasons, closes when it settles, and draws its detail as prose.
 - [gifs/README.md](gifs/README.md) — the mascot's source GIFs, state map, and asset rebuild.
 - [scratch-cleanup.md](scratch-cleanup.md) — completed cleanup record, keep list, and post-deletion verification.
 

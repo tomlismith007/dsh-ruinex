@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en" data-platform="win32">
+<head>
+<meta charset="utf-8">
+<title>thinking-row fixture</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body { background: #fcfcfb; color: #1f1f1d; font: 14px/24px "Segoe UI", system-ui, sans-serif; }
+  body[data-ds-dark-theme] { background: #141414; color: #e8e8e6; }
+  button, [role="button"] { appearance: none; border: 0; background: transparent; color: inherit; font: inherit; padding: 0; cursor: pointer; }
+  .frame { padding: 24px; }
+  .column { max-width: 770px; margin: 0 auto; }
+
+  /* Host reasoning row: the theme only removes the card from the body. */
+  [data-variant="think"] { margin: 12px 0; color: #6f6f6a; font: 14px/24px "Segoe UI", system-ui, sans-serif; }
+  body[data-ds-dark-theme] [data-variant="think"] { color: #a3a3a3; }
+  [data-disclosure-row] { display: flex; align-items: center; gap: 6px; min-height: 24px; padding: 2px 0; }
+  [data-disclosure-header] { display: none; }
+  [data-variant="think"]:not([data-expanded]) [data-disclosure-header] + div { display: none; }
+  [data-disclosure-header] + div {
+    margin: 6px 0 2px;
+    padding: 8px 10px;
+    border: 1px solid #d8d8d5;
+    border-radius: 9px;
+    background: #fff;
+    font: 13px/20px "Segoe UI", system-ui, sans-serif;
+    max-height: min(320px, 50vh);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  body[data-ds-dark-theme] [data-disclosure-header] + div { border-color: #333; background: #1c1c1c; }
+  .caption { color: #8a8a84; font: 12px/18px "Segoe UI", system-ui, sans-serif; margin: 0 0 18px; }
+</style>
+</head>
+<body data-dsh-deepclaude="true">
+<div class="frame">
+  <div class="column">
+    <p class="caption">Thinking rows: running opens, settled closes, the body stays prose. Add <code>#off</code> to disable the feature, <code>#dark</code> for the dark palette, <code>#debug</code> for computed styles.</p>
+
+    <div data-chat-flow-kind="assistant-step" data-chat-group-part="reasoning" data-chat-turn="t1">
+      <div data-variant="think" data-state="running" data-test-row="running">
+        <div data-disclosure-row role="button" tabindex="0" aria-expanded="false">Thinking about the loader</div>
+        <div data-disclosure-header></div>
+        <div>Two loaders read the same key; the later registration wins.</div>
+      </div>
+    </div>
+
+    <div data-chat-flow-kind="assistant-step" data-chat-group-part="reasoning" data-chat-turn="t1">
+      <div data-variant="think" data-state="ok" data-expanded data-test-row="ok">
+        <div data-disclosure-row role="button" tabindex="0" aria-expanded="true">Thought for a moment</div>
+        <div data-disclosure-header></div>
+        <div>The settled row closes when the adapter mounts.</div>
+      </div>
+    </div>
+
+    <div data-chat-flow-kind="assistant-step" data-chat-group-part="reasoning" data-chat-turn="t1">
+      <div data-variant="think" data-state="error" data-expanded data-test-row="error">
+        <div data-disclosure-row role="button" tabindex="0" aria-expanded="true">The turn failed</div>
+        <div data-disclosure-header></div>
+        <div>Any non-empty state other than running counts as settled.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // The host's own disclosure: one click flips the row's expanded state.
+  document.addEventListener('click', event => {
+    const control = event.target.closest('[data-disclosure-row]')
+    if (control === null) return
+    const row = control.closest('[data-variant="think"]')
+    if (row === null) return
+    const open = row.hasAttribute('data-expanded')
+    row.toggleAttribute('data-expanded', !open)
+    control.setAttribute('aria-expanded', String(!open))
+  })
+</script>
+<script>
+  window.__ModuleLoader__ = { load(entry) { window.__dshThemeEntry = entry } }
+  window.__dshRequire = id => {
+    const jsx = (type, props, key) => ({ type, props, key })
+    return id === 'react/jsx-runtime' ? { jsx, jsxs: jsx } : {}
+  }
+</script>
+<script>
+  const off = location.hash.includes('off')
+  const formValue = { enabled: true, features: off ? { 'conversation-process': false } : {} }
+  window.__fixtureForm = {
+    getSnapshot: () => ({ value: formValue }),
+    subscribe: () => () => {},
+    set: () => undefined,
+  }
+  if (location.hash.includes('dark')) document.body.setAttribute('data-ds-dark-theme', 'true')
+
+  function boot() {
+    const ctx = {
+      effect(run) { const dispose = run(); if (typeof dispose === 'function') (window.__themeDisposers ??= []).push(dispose) },
+      inject(...args) {
+        const callback = args.find(argument => typeof argument === 'function')
+        const dispose = callback?.(ctx)
+        return typeof dispose === 'function' ? dispose : () => {}
+      },
+      logger: { error: (...args) => { (window.__themeErrors ??= []).push(args.map(a => String(a?.message ?? a)).join(' ')) } },
+      configForms: { get: id => (id === 'ui-skin-deepclaude' ? window.__fixtureForm : undefined) },
+      slots: { entriesOfSlot: () => [], subscribe: () => () => {}, inject: () => () => {}, register: () => () => {} },
+      theme: { overrideTokens: () => () => {} },
+      locale: { register: () => {}, bind: () => key => key },
+    }
+    const module = window.__dshThemeEntry.factory(window.__dshRequire)
+    try {
+      module.apply(ctx, { document })
+      window.__fixtureReady = true
+    } catch (error) {
+      document.title = 'APPLY ERR ' + String(error?.stack ?? error).slice(0, 400)
+    }
+  }
+
+  const bundle = document.createElement('script')
+  bundle.src = '../../lib/client.js'
+  bundle.onload = () => {
+    boot()
+    if (location.hash.includes('debug')) {
+      setTimeout(() => {
+        const rows = [...document.querySelectorAll('[data-test-row]')].map(row => {
+          const body = row.querySelector('[data-disclosure-header] + div')
+          const style = getComputedStyle(body)
+          return {
+            state: row.getAttribute('data-state'),
+            expanded: row.hasAttribute('data-expanded'),
+            border: style.borderTopWidth,
+            radius: style.borderRadius,
+            background: style.backgroundColor,
+            paddingLeft: style.paddingLeft,
+            maxHeight: style.maxHeight,
+            overflowY: style.overflowY,
+          }
+        })
+        const report = document.createElement('pre')
+        report.style.cssText = 'position:fixed;inset:0;z-index:9;background:#fff;color:#111;margin:0;padding:16px;font:12px/16px monospace;white-space:pre-wrap'
+        report.textContent = JSON.stringify({ off, rows, errors: window.__themeErrors ?? [] }, null, 2)
+        document.body.append(report)
+      }, 700)
+    }
+  }
+  bundle.onerror = () => { document.title = 'bundle failed to load' }
+  document.head.append(bundle)
+</script>
+</body>
+</html>

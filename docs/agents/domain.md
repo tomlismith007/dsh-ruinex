@@ -7,7 +7,7 @@ Layout: **single-context**.
 ## Before exploring, read these
 
 - **`GLOSSARY.md`** at the repo root: it fixes this project's vocabulary (宿主, 主题插件, 组件, 功能模块, 所有权层级, 右侧栏, 底部工作台, 双工作台).
-- **`docs/adr/`**: read the ADRs that touch the area you are about to work in. The series runs `0001`–`0019`; the ones cited most often are the React-first hybrid, the host/plugin boundary, the host build compatibility table, the scope and fallback policy, and the DeepSeek token contract.
+- **`docs/adr/`**: read the ADRs that touch the area you are about to work in. The series runs `0001`–`0020`; the ones cited most often are the React-first hybrid, the host/plugin boundary, the host build compatibility table, the scope and fallback policy, and the DeepSeek token contract.
 - **`docs/requirements.md`** and **`docs/ownership-matrix.md`** carry the scope layers and the per-surface owner; check them before proposing work on a surface you have not touched.
 
 If a file is missing, proceed silently. `/domain-modeling` creates these lazily when terms or decisions actually get resolved.

@@ -613,7 +613,7 @@ body[data-dsh-deepclaude] .icaHSq_column {
 }
 
 /* User message: soft raised bubble, as in the reference. */
-body[data-dsh-deepclaude] .IzP3Va_bubble {
+body[data-dsh-deepclaude] :is(.IzP3Va_bubble, [data-message-bubble]) {
   padding: 7px 14px;
   border-radius: var(--dsc-tx-composer-radius);
   background: var(--dsc-tx-raised);
@@ -922,6 +922,6 @@ body[data-dsh-deepclaude] [data-changed-files] [data-dsc-changes-title] {
 }
 
 /* Dark reference user bubbles share the input surface's neutral fill. */
-body[data-dsh-deepclaude] body[data-ds-dark-theme] .IzP3Va_bubble {
+body[data-dsh-deepclaude] body[data-ds-dark-theme] :is(.IzP3Va_bubble, [data-message-bubble]) {
   background: var(--dsc-tx-card);
 }
