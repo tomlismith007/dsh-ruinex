@@ -1,5 +1,7 @@
 # Scratch cleanup manifest
 
+> **Archived (2026-11-09).** This record is frozen for provenance; current documentation no longer depends on it.
+
 Status: phases 1–2 and phase 4 complete (2026-11-04). The archive/evidence moves, link repair, and deletion are done. `git ls-files .scratch` is empty, and neither `.scratch/` nor `asar-probe/` remains. `node scripts/check-doc-links.mjs` reports `Documentation links OK (79 files)`; `npm run check` and `npm pack --dry-run` pass after deletion.
 
 `.scratch` is local working storage. It is mostly gitignored, but it also held tracked planning documents that are now archived. The goal is a small, reproducible evidence set under `docs/evidence/` and no tracked or current-document dependency on `.scratch`.

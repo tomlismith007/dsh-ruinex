@@ -1,8 +1,8 @@
 # Requirements — v1 (implemented)
 
-Status: implemented and verified by the v1 ticket series; see [release notes](release-notes.md). Scope and boundaries come from [Boundary, ownership, and requirements clarifications](archive/architecture-package/issues/12-boundary-requirements-clarifications.md); component-level details are refined by tickets 04–08. This is an engineering requirements spec, not a product PRD.
+Status: implemented and verified by the v1 ticket series; see [release notes](release-notes.md). Scope and boundaries were originally defined in [Boundary, ownership, and requirements clarifications](archive/architecture-package/issues/12-boundary-requirements-clarifications.md) (frozen); component-level details were refined by tickets 04–08. This is an engineering requirements spec, not a product PRD.
 
-Related decisions: [React-first hybrid](adr/0001-react-first-hybrid.md), [host/plugin boundary](adr/0002-host-plugin-boundary.md), [host build compatibility](adr/0003-host-build-compatibility.md), [scope and fallback policy](adr/0004-scope-and-fallback-policy.md), [DeepSeek token contract](adr/0005-deepseek-token-contract.md), [usage card host fold](adr/0007-token-heatmap-host-fold.md). Implementation-facing synthesis: [spec.md](archive/architecture-package/spec.md).
+Related decisions: [React-first hybrid](adr/0001-react-first-hybrid.md), [host/plugin boundary](adr/0002-host-plugin-boundary.md), [host build compatibility](adr/0003-host-build-compatibility.md), [scope and fallback policy](adr/0004-scope-and-fallback-policy.md), [DeepSeek token contract](adr/0005-deepseek-token-contract.md), [usage card host fold](adr/0007-token-heatmap-host-fold.md). The archived architecture package records the original implementation-facing synthesis: [spec.md](archive/architecture-package/spec.md).
 
 ## 1. Purpose
 

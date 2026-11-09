@@ -47,11 +47,12 @@ When documents disagree, the higher item wins. A release note does not override 
 - [adr/0019-work-steps-fold-by-default.md](adr/0019-work-steps-fold-by-default.md) — a settled turn folds its work, and the closed line counts it.
 - [adr/0020-thinking-rows-follow-the-model.md](adr/0020-thinking-rows-follow-the-model.md) — a thinking row opens while the model reasons, closes when it settles, and draws its detail as prose.
 - [gifs/README.md](gifs/README.md) — the mascot's source GIFs, state map, and asset rebuild.
-- [scratch-cleanup.md](scratch-cleanup.md) — completed cleanup record, keep list, and post-deletion verification.
 
 ## Historical documents
 
 [docs/archive/](archive/) holds completed planning, ticket series, and UI analyses. They are frozen: do not edit their conclusions, and do not cite them as current behavior. Only link fixes and a status banner are allowed.
+
+Completed cleanup record: [archive/scratch-cleanup-2026-11-04.md](archive/scratch-cleanup-2026-11-04.md).
 
 ## Evidence
 

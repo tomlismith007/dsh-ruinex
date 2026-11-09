@@ -35,7 +35,7 @@ DSH Desktop and its `@deepseek-ai/*` packages are provided by the host runtime. 
 
 ## Fonts
 
-This repository bundles no font files. The theme uses the host font stack and an optional user-supplied UI font name; it does not copy Anthropic fonts or the Geist Variable font.
+This repository bundles no font files. The theme uses the host font stack; it does not accept a user-supplied UI font name, and it does not copy Anthropic fonts or the Geist Variable font.
 
 ## Dependency boundary
 

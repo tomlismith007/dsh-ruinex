@@ -1,6 +1,6 @@
 # Ownership Matrix
 
-Status: v1 implemented. Rows reflect the assembled feature set; see the [release notes](release-notes.md) and the [implementation log](archive/v1-implementation/IMPLEMENTATION_LOG.md). The original boundaries came from [Boundary, ownership, and requirements clarifications](archive/architecture-package/issues/12-boundary-requirements-clarifications.md); component tickets refined individual rows without changing the ownership tiers. The v1 behavior contract is [requirements.md](requirements.md); the hard trade-offs are recorded in [docs/adr](adr/).
+Status: v1 implemented. Rows reflect the assembled feature set; see the [release notes](release-notes.md) and the [implementation log](archive/v1-implementation/IMPLEMENTATION_LOG.md). The original boundaries were recorded in [Boundary, ownership, and requirements clarifications](archive/architecture-package/issues/12-boundary-requirements-clarifications.md) (frozen); component tickets refined individual rows without changing the ownership tiers. The v1 behavior contract is [requirements.md](requirements.md); the hard trade-offs are recorded in [docs/adr](adr/).
 
 ## Scope layers
 

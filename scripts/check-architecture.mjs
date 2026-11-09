@@ -109,9 +109,38 @@ for (const file of await list(sourceRoot)) {
   }
 }
 
+const cssImporters = new Map()
+for (const file of await list(sourceRoot)) {
+  if (!/\.(ts|tsx)$/.test(file)) continue
+  const importer = normalize(relative(root, file))
+  const source = await readFile(file, 'utf8')
+  for (const specifier of imports(source)) {
+    if (!specifier.startsWith('.')) continue
+    const target = normalize(relative(root, resolve(dirname(file), specifier)))
+    const owners = cssImporters.get(target) ?? []
+    owners.push(importer)
+    cssImporters.set(target, owners)
+  }
+}
+
+for (const file of await list(sourceRoot)) {
+  if (!file.endsWith('.css')) continue
+  const path = normalize(relative(root, file))
+  const feature = /^src\/client\/features\/([^/]+)\//.exec(path)
+  if (!feature) continue
+  const owners = cssImporters.get(path) ?? []
+  if (owners.length === 0) {
+    problems.push(`${path}: feature stylesheet is not imported`)
+    continue
+  }
+  const foreign = owners.filter(owner => !owner.startsWith(`src/client/features/${feature[1]}/`))
+  if (foreign.length > 0) {
+    problems.push(`${path}: feature CSS may only be imported by its own feature (${foreign.join(', ')})`)
+  }
+}
+
 if (problems.length > 0) {
   console.error(problems.join('\n'))
   process.exit(1)
 }
 console.log('Architecture checks passed.')
-
