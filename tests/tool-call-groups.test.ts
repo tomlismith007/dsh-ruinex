@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { consecutiveToolGroups, mountToolCallGroups, toolGroupLabel, type ToolGroupEntry } from '../src/client/compat/tool-call-groups.ts';
+import { consecutiveToolGroups, mountToolCallGroups, toolGroupLabel, type ToolGroupEntry } from '../src/client/features/tool-calls/tool-call-groups.ts';
 
 const entry = (value: string, kind: ToolGroupEntry<string>['kind'] = 'command',
   settled = true, turn = '1'): ToolGroupEntry<string> => ({ value, kind, settled, turn, failed: false });

@@ -12,10 +12,10 @@
  * happens after activation, so an exact authored class would miss on the boot
  * pass. The local name after the prefix is identical in every build.
  */
-import type { Disposer } from '../core/cleanup.ts'
-import { frameScheduler } from './frame.ts'
-import { hostSelectors } from './host-dom.ts'
-import { recordsIntroduce } from './mutation-scope.ts'
+import type { Disposer } from '../../core/cleanup.ts'
+import { frameScheduler } from '../../compat/frame.ts'
+import { hostSelectors } from '../../compat/host-dom.ts'
+import { recordsIntroduce } from '../../compat/mutation-scope.ts'
 
 /** Marker the card's stylesheet reads; also what the seat carries in the DOM. */
 export const USAGE_SEAT_ATTR = 'data-dsc-usage-seat'

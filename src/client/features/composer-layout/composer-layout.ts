@@ -1,5 +1,5 @@
-import type { Disposer } from '../core/cleanup.ts'
-import { frameScheduler } from './frame.ts'
+import type { Disposer } from '../../core/cleanup.ts'
+import { frameScheduler } from '../../compat/frame.ts'
 
 const CARD = '[data-composer-card]'
 const ROW = '[class*="_row"]'

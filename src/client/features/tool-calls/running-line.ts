@@ -13,11 +13,11 @@
  * The native row keeps its aria-live region; the phrase carries the same role,
  * so a screen reader hears the activity change without a second region.
  */
-import type { Disposer } from '../core/cleanup.ts'
-import { themeLanguageOf } from '../core/locale.ts'
-import { hostSelectors } from './host-dom.ts'
+import type { Disposer } from '../../core/cleanup.ts'
+import { themeLanguageOf } from '../../core/locale.ts'
+import { hostSelectors } from '../../compat/host-dom.ts'
 import { runningClock, runningPhrase, type RunningActivity } from './running-phrase.ts'
-import { runningDuration } from './running-status.ts'
+import { runningDuration } from '../../compat/running-status.ts'
 
 const LINE = '[data-dsc-tool-group-toggle][data-dsc-running-line]'
 /** Anything this module writes itself; its own mutations must not re-enter. */

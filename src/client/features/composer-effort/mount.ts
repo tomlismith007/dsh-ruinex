@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import type { ThemeFeature } from '../../activation.ts'
 import type { ComposerEffortPort, ComposerEffortSurfacePort } from '../../contracts/composer-effort.ts'
 import { themeLanguageOf } from '../../core/locale.ts'
-import { EffortSlider } from './EffortSlider.tsx'
+import { EffortSlider } from '../../ui/effort/EffortSlider.tsx'
 
 const STYLE = `
 .dsc-effort {

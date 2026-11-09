@@ -5,8 +5,8 @@ import { activateTheme } from '../src/client/activation.ts'
 import type { ThemeLogger } from '../src/client/activation.ts'
 import { rightPanelFeature } from '../src/client/features/right-panel/mount.ts'
 import { mountPanelSeam } from '../src/client/features/right-panel/panel-seam.ts'
-import { FIELD_ATTRIBUTE, HEADER_ATTRIBUTE, NOMATCH_ATTRIBUTE, ROW_ATTRIBUTE, TOGGLE_ATTRIBUTE, TREE_ATTRIBUTE, mountFilesPane } from '../src/client/compat/files-pane.ts'
-import { mountRightPanes } from '../src/client/compat/right-panes.ts'
+import { FIELD_ATTRIBUTE, HEADER_ATTRIBUTE, NOMATCH_ATTRIBUTE, ROW_ATTRIBUTE, TOGGLE_ATTRIBUTE, TREE_ATTRIBUTE, mountFilesPane } from '../src/client/features/right-panel/files-pane.ts'
+import { mountRightPanes } from '../src/client/features/right-panel/right-panes.ts'
 import type { SidebarRightPort } from '../src/client/contracts/right-panel.ts'
 
 const logger: ThemeLogger = { error() {} }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { englishToolLabel, mountToolCallLabels } from '../src/client/compat/tool-call-labels.ts';
+import { englishToolLabel, mountToolCallLabels } from '../src/client/features/tool-calls/tool-call-labels.ts';
 
 test('only known interface labels are translated, never paths or generated descriptions', () => {
   assert.equal(englishToolLabel('思考'), 'Thought');

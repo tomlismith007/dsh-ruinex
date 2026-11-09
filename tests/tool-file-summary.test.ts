@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fileSummaryParts, toolFileSummary } from '../src/client/compat/tool-file-summary.ts';
+import { fileSummaryParts, toolFileSummary } from '../src/client/features/tool-calls/tool-file-summary.ts';
 
 function row(tool: string, state = 'ok', added = '+2', removed = '-0') {
   const header = {

@@ -1,5 +1,5 @@
 import type { ThemeFeature } from '../../activation.ts'
-import { mountComposerLayout } from '../../compat/composer-layout.ts'
+import { mountComposerLayout } from './composer-layout.ts'
 
 export const composerLayoutFeature: ThemeFeature = {
   id: 'composer-layout',

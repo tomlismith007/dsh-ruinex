@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { ThemeFeature } from '../../activation.ts'
-import { mountUsageSeat } from '../../compat/usage-seat.ts'
+import { mountUsageSeat } from './usage-seat.ts'
 import type { Disposer } from '../../core/cleanup.ts'
 import usageHeatmapCss from './heatmap.css'
 import { createUsageSource } from './source.ts'

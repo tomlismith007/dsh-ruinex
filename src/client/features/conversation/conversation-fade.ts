@@ -1,7 +1,7 @@
-import type { Disposer } from '../core/cleanup.ts';
-import { frameScheduler } from './frame.ts';
-import { ANCHOR, hostSelectors } from './host-dom.ts';
-import { recordsTouch } from './mutation-scope.ts';
+import type { Disposer } from '../../core/cleanup.ts';
+import { frameScheduler } from '../../compat/frame.ts';
+import { ANCHOR, hostSelectors } from '../../compat/host-dom.ts';
+import { recordsTouch } from '../../compat/mutation-scope.ts';
 
 /** Marks that the transcript still has content above the scroll viewport. */
 export const FADE_TOP_ATTRIBUTE = 'data-dsc-fade-top';

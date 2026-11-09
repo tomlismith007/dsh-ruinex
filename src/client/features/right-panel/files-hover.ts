@@ -1,4 +1,4 @@
-import type { Disposer } from '../core/cleanup.ts'
+import type { Disposer } from '../../core/cleanup.ts'
 import { fileName, parentDirectory } from './file-paths.ts'
 import { filesPathOf, filesRootOf, filesRowOf } from './files-row.ts'
 import { relativeFilePath } from './relative-file-path.ts'

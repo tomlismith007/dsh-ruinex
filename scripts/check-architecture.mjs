@@ -26,27 +26,26 @@ const COLOR_LITERAL = /#[0-9a-f]{3,8}\b/i
 const OBSERVER_MODULES = new Set([
   'src/client/compat/host-services.ts',
   'src/client/compat/host-build.ts',
-  'src/client/compat/composer-layout.ts',
-  'src/client/compat/composer-memory-dom.ts',
+  'src/client/features/composer-layout/composer-layout.ts',
+  'src/client/features/composer-memory/composer-memory-dom.ts',
   'src/client/core/locale.ts',
   'src/client/core/persistent.ts',
-  'src/client/compat/right-panes.ts',
-  'src/client/compat/files-pane.ts',
-  'src/client/compat/pane-chrome.ts',
-  'src/client/compat/conversation-stream.ts',
-  'src/client/compat/changed-files.ts',
+  'src/client/features/right-panel/right-panes.ts',
+  'src/client/features/right-panel/files-pane.ts',
+  'src/client/features/right-panel/pane-chrome.ts',
+  'src/client/features/conversation/conversation-stream.ts',
+  'src/client/features/conversation/changed-files.ts',
   'src/client/compat/running-status.ts',
-  'src/client/compat/running-line.ts',
-  'src/client/compat/conversation-fade.ts',
-  'src/client/compat/conversation-process.ts',
+  'src/client/features/tool-calls/running-line.ts',
+  'src/client/features/conversation/conversation-fade.ts',
   'src/client/features/conversation-process/observer.ts',
-  'src/client/compat/tool-call-groups.ts',
-  'src/client/compat/tool-call-labels.ts',
-  'src/client/compat/tool-call-details.ts',
-  'src/client/compat/context-meter.ts',
-  'src/client/compat/usage-seat.ts',
-  'src/client/compat/mascot-seat.ts',
-  'src/client/compat/aliased-style.ts',
+  'src/client/features/tool-calls/tool-call-groups.ts',
+  'src/client/features/tool-calls/tool-call-labels.ts',
+  'src/client/features/tool-calls/tool-call-details.ts',
+  'src/client/features/composer-context/context-meter.ts',
+  'src/client/features/usage-heatmap/usage-seat.ts',
+  'src/client/features/mascot/mascot-seat.ts',
+  'src/client/features/conversation/aliased-style.ts',
   'src/client/compat/dom-observer.ts',
 ])
 
@@ -102,6 +101,11 @@ for (const file of await list(sourceRoot)) {
     const from = layer(path)
     const to = layer(target)
     if (!ALLOWED_IMPORTS[from].has(to)) problems.push(`${path}: ${from} cannot import ${to}`)
+    const fromFeature = /^src\/client\/features\/([^/]+)\//.exec(path)
+    const toFeature = /^src\/client\/features\/([^/]+)\//.exec(target)
+    if (fromFeature && toFeature && fromFeature[1] !== toFeature[1]) {
+      problems.push(`${path}: feature "${fromFeature[1]}" cannot import feature "${toFeature[1]}"`)
+    }
   }
 }
 

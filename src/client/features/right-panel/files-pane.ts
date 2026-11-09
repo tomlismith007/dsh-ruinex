@@ -1,7 +1,7 @@
-import type { Disposer } from '../contracts/right-panel.ts';
+import type { Disposer } from '../../contracts/right-panel.ts';
 import { paneIcon } from './pane-icons.ts';
-import { hostSelectors } from './host-dom.ts';
-import { recordsIntroduce, recordsTouch } from './mutation-scope.ts';
+import { hostSelectors } from '../../compat/host-dom.ts';
+import { recordsIntroduce, recordsTouch } from '../../compat/mutation-scope.ts';
 import { paneLabels, paneLanguage, type FilesPaneLabels, type PaneLanguage } from './pane-labels.ts';
 
 /**

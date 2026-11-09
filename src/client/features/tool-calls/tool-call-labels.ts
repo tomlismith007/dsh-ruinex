@@ -1,5 +1,5 @@
-import type { Disposer } from '../core/cleanup.ts';
-import { themeLanguageOf } from '../core/locale.ts';
+import type { Disposer } from '../../core/cleanup.ts';
+import { themeLanguageOf } from '../../core/locale.ts';
 
 const LABELS = new Map([
   ['思考', 'Thought'], ['查找文件', 'Find files'], ['搜索内容', 'Search content'], ['搜索文件内容', 'Search content'],

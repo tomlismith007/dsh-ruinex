@@ -17,8 +17,8 @@ import {
   dataTransferFiles,
   findHeroComposer,
   watchComposer,
-} from '../../compat/composer-memory-dom.ts'
-import type { HeroComposer } from '../../compat/composer-memory-dom.ts'
+} from './composer-memory-dom.ts'
+import type { HeroComposer } from './composer-memory-dom.ts'
 import { chipShowsFallback, chipSignature, createChip, showChipFallback, updateChip } from './chip.ts'
 import type { DraftChipModel, DraftChipState } from './chip.ts'
 import { DRAFT_MEMORY_CLEARED_EVENT } from '../../../shared/constants.ts'

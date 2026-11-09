@@ -1,4 +1,4 @@
-import { clamp } from '../core/numbers.ts'
+import { clamp } from '../../core/numbers.ts'
 
 /** Stateful two-column tiling. Closing a view keeps its neighbours in place;
  * each column has its own row sizes, as in the Claude sidebar recording. */

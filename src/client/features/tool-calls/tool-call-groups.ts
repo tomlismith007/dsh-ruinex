@@ -1,6 +1,6 @@
-import type { Disposer } from '../core/cleanup.ts';
-import { themeLanguageOf } from '../core/locale.ts';
-import { ANCHOR, hostSelectors } from './host-dom.ts';
+import type { Disposer } from '../../core/cleanup.ts';
+import { themeLanguageOf } from '../../core/locale.ts';
+import { ANCHOR, hostSelectors } from '../../compat/host-dom.ts';
 import { runningActivity } from './running-phrase.ts';
 import { fileActionLabel, fileSummaryParts, toolFileSummary, type ToolFileSummary } from './tool-file-summary.ts';
 

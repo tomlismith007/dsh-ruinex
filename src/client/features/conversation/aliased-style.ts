@@ -7,7 +7,7 @@
  * sheet immediately and re-aliases it once the host-build feature identifies the
  * frame (it writes `data-dsc-host-build` on the body).
  */
-import { aliasHostClasses, hostPrefixBuild } from './host-prefixes.ts'
+import { aliasHostClasses, hostPrefixBuild } from '../../compat/host-prefixes.ts'
 
 interface CleanupScope {
   add(dispose: () => void): void

@@ -24,10 +24,10 @@
  * through `aliasHostClasses` before it is mounted (see `compat/host-prefixes.ts`).
  */
 import type { ThemeFeature } from '../../activation.ts'
-import { mountAliasedStyle } from '../../compat/aliased-style.ts'
-import { mountChangedFiles } from '../../compat/changed-files.ts'
-import { mountConversationFade } from '../../compat/conversation-fade.ts'
-import { mountConversationStream } from '../../compat/conversation-stream.ts'
+import { mountAliasedStyle } from './aliased-style.ts'
+import { mountChangedFiles } from './changed-files.ts'
+import { mountConversationFade } from './conversation-fade.ts'
+import { mountConversationStream } from './conversation-stream.ts'
 import { observerAvailable } from '../../compat/dom-observer.ts'
 import { mountRunningStatus } from '../../compat/running-status.ts'
 import { DEFAULT_RUNNING_STYLE } from '../../contracts/conversation-style.ts'

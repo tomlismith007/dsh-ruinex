@@ -5,7 +5,7 @@ import { act } from 'react'
 import { activateTheme } from '../src/client/activation.ts'
 import type { ThemeHostContext, ThemeLogger } from '../src/client/activation.ts'
 import { composerEffortFeature } from '../src/client/features/composer-effort/mount.ts'
-import { sortEffortOptions } from '../src/client/features/composer-effort/ladder.ts'
+import { sortEffortOptions } from '../src/client/ui/effort/ladder.ts'
 import type {
   ComposerEffortPort, ComposerEffortSurfacePort, EffortSnapshot,
 } from '../src/client/contracts/composer-effort.ts'

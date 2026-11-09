@@ -5,7 +5,7 @@ import { DRAFT_MEMORY_CLEARED_EVENT } from '../../../shared/constants.ts'
 import type { HostServices } from '../../contracts/host.ts'
 import type { SettingsPort, SettingsSnapshot } from '../../contracts/settings.ts'
 import { Row, SegmentedControl, Toggle } from '../../ui/controls.tsx'
-import { clearDraftMemory } from '../composer-memory/store.ts'
+import { clearDraftMemory } from '../../core/draft-memory.ts'
 
 export interface ThemeSettingsProps {
   readonly port: SettingsPort

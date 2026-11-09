@@ -9,6 +9,15 @@
  * device.
  */
 
+import {
+  DRAFT_MEMORY_STORE,
+  DRAFT_MEMORY_UPDATED_AT_INDEX,
+  draftIndexedDbFactory,
+  openDraftDatabase,
+  requestResult,
+  transactionDone,
+} from '../../core/draft-memory.ts'
+
 export interface DraftFile {
   readonly name: string
   readonly type: string
@@ -36,11 +45,6 @@ export const DRAFT_MAX_TEXT_CHARS = 64 * 1024
 export const DRAFT_MAX_FILE_BYTES = 10 * 1024 * 1024
 /** Largest attachment payload kept per snapshot. */
 export const DRAFT_MAX_TOTAL_BYTES = 20 * 1024 * 1024
-
-const DB_NAME = 'dsh-deepclaude.composer-memory'
-const DB_VERSION = 1
-const STORE_NAME = 'stashes'
-const UPDATED_AT_INDEX = 'updatedAt'
 
 export function stashIsEmpty(stash: DraftStash): boolean {
   return stash.text.trim() === '' && stash.files.length === 0
@@ -90,42 +94,6 @@ export interface DraftMemory {
   prune(): Promise<void>
 }
 
-function requestResult<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error ?? new Error('indexedDB request failed'))
-  })
-}
-
-function transactionDone(transaction: IDBTransaction): Promise<void> {
-  return new Promise((resolve, reject) => {
-    transaction.oncomplete = () => resolve()
-    transaction.onerror = () => reject(transaction.error ?? new Error('indexedDB transaction failed'))
-    transaction.onabort = () => reject(transaction.error ?? new Error('indexedDB transaction aborted'))
-  })
-}
-
-function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    let request: IDBOpenDBRequest
-    try {
-      request = factory.open(DB_NAME, DB_VERSION)
-    } catch (error) {
-      reject(error)
-      return
-    }
-    request.onupgradeneeded = () => {
-      const database = request.result
-      if (database.objectStoreNames.contains(STORE_NAME)) return
-      const store = database.createObjectStore(STORE_NAME, { keyPath: 'sessionId' })
-      store.createIndex(UPDATED_AT_INDEX, 'updatedAt')
-    }
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error ?? new Error('indexedDB open failed'))
-    request.onblocked = () => reject(new Error('indexedDB open blocked'))
-  })
-}
-
 function isStash(value: unknown): value is DraftStash {
   if (value === null || typeof value !== 'object') return false
   const candidate = value as Partial<DraftStash>
@@ -144,8 +112,8 @@ function createMemory(database: IDBDatabase, now: () => number): DraftMemory {
      readonly transaction throws and leaves the row occupying the entry cap. */
   const read = async (sessionId: string): Promise<DraftStash | undefined> => {
     try {
-      const transaction = database.transaction(STORE_NAME, 'readwrite')
-      const store = transaction.objectStore(STORE_NAME)
+      const transaction = database.transaction(DRAFT_MEMORY_STORE, 'readwrite')
+      const store = transaction.objectStore(DRAFT_MEMORY_STORE)
       const value: unknown = await requestResult(store.get(sessionId))
       if (!isStash(value)) return undefined
       if (now() - value.updatedAt > DRAFT_TTL_MS) {
@@ -161,8 +129,8 @@ function createMemory(database: IDBDatabase, now: () => number): DraftMemory {
 
   const remove = async (sessionId: string): Promise<void> => {
     try {
-      const transaction = database.transaction(STORE_NAME, 'readwrite')
-      transaction.objectStore(STORE_NAME).delete(sessionId)
+      const transaction = database.transaction(DRAFT_MEMORY_STORE, 'readwrite')
+      transaction.objectStore(DRAFT_MEMORY_STORE).delete(sessionId)
       await transactionDone(transaction)
     } catch {
       // A failed delete leaves an entry that the TTL or the entry cap retires.
@@ -171,8 +139,8 @@ function createMemory(database: IDBDatabase, now: () => number): DraftMemory {
 
   const prune = async (): Promise<void> => {
     try {
-      const transaction = database.transaction(STORE_NAME, 'readwrite')
-      const store = transaction.objectStore(STORE_NAME)
+      const transaction = database.transaction(DRAFT_MEMORY_STORE, 'readwrite')
+      const store = transaction.objectStore(DRAFT_MEMORY_STORE)
       const values: unknown = await requestResult(store.getAll())
       const stashes = Array.isArray(values) ? values.filter(isStash) : []
       for (const sessionId of prunePlan(stashes, now())) store.delete(sessionId)
@@ -183,16 +151,16 @@ function createMemory(database: IDBDatabase, now: () => number): DraftMemory {
   }
 
   const put = async (stash: DraftStash): Promise<void> => {
-    const transaction = database.transaction(STORE_NAME, 'readwrite')
-    transaction.objectStore(STORE_NAME).put(stash)
+    const transaction = database.transaction(DRAFT_MEMORY_STORE, 'readwrite')
+    transaction.objectStore(DRAFT_MEMORY_STORE).put(stash)
     await transactionDone(transaction)
   }
 
   const latest = async (): Promise<DraftStash | undefined> => {
     try {
-      const transaction = database.transaction(STORE_NAME, 'readwrite')
+      const transaction = database.transaction(DRAFT_MEMORY_STORE, 'readwrite')
       const done = transactionDone(transaction)
-      const index = transaction.objectStore(STORE_NAME).index(UPDATED_AT_INDEX)
+      const index = transaction.objectStore(DRAFT_MEMORY_STORE).index(DRAFT_MEMORY_UPDATED_AT_INDEX)
       const request = index.openCursor(null, 'prev')
       const value = await new Promise<DraftStash | undefined>((resolve, reject) => {
         request.onsuccess = () => {
@@ -244,8 +212,8 @@ function createMemory(database: IDBDatabase, now: () => number): DraftMemory {
 
   const clear = async (): Promise<void> => {
     try {
-      const transaction = database.transaction(STORE_NAME, 'readwrite')
-      transaction.objectStore(STORE_NAME).clear()
+      const transaction = database.transaction(DRAFT_MEMORY_STORE, 'readwrite')
+      transaction.objectStore(DRAFT_MEMORY_STORE).clear()
       await transactionDone(transaction)
     } catch {
       // Clearing is best-effort; a broken store already remembers nothing.
@@ -255,42 +223,21 @@ function createMemory(database: IDBDatabase, now: () => number): DraftMemory {
   return { read, write, remove, latest, clear, prune }
 }
 
-function indexedDbFactory(): IDBFactory | undefined {
-  return (globalThis as { indexedDB?: IDBFactory }).indexedDB
-}
-
 /**
  * Open the draft-memory database. Resolves undefined when the environment has
  * no usable IndexedDB, so the feature can switch itself off silently.
  */
 export async function openDraftMemory(
-  factory: IDBFactory | undefined = indexedDbFactory(),
+  factory: IDBFactory | undefined = draftIndexedDbFactory(),
   now: () => number = Date.now,
 ): Promise<DraftMemory | undefined> {
   if (factory === undefined) return undefined
   try {
-    const database = await openDatabase(factory)
+    const database = await openDraftDatabase(factory)
     const memory = createMemory(database, now)
     await memory.prune()
     return memory
   } catch {
     return undefined
-  }
-}
-
-/** Remove every remembered draft. Used by the settings page and by tests. */
-export async function clearDraftMemory(factory: IDBFactory | undefined = indexedDbFactory()): Promise<void> {
-  if (factory === undefined) return
-  try {
-    const database = await openDatabase(factory)
-    try {
-      const transaction = database.transaction(STORE_NAME, 'readwrite')
-      transaction.objectStore(STORE_NAME).clear()
-      await transactionDone(transaction)
-    } finally {
-      database.close()
-    }
-  } catch {
-    // Nothing to clear when the database cannot be opened.
   }
 }

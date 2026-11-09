@@ -4,8 +4,8 @@ import { JSDOM } from 'jsdom'
 import { activateTheme } from '../src/client/activation.ts'
 import type { ThemeLogger } from '../src/client/activation.ts'
 import type { FileActionsPort } from '../src/client/contracts/file-actions.ts'
-import { HOVER_ATTRIBUTE, mountFilesHover } from '../src/client/compat/files-hover.ts'
-import { MENU_ATTRIBUTE, TOAST_ATTRIBUTE, mountFilesMenu } from '../src/client/compat/files-menu.ts'
+import { HOVER_ATTRIBUTE, mountFilesHover } from '../src/client/features/right-panel/files-hover.ts'
+import { MENU_ATTRIBUTE, TOAST_ATTRIBUTE, mountFilesMenu } from '../src/client/features/right-panel/files-menu.ts'
 import { rightPanelFeature } from '../src/client/features/right-panel/mount.ts'
 
 const logger: ThemeLogger = { error() {} }

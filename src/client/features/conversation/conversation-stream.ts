@@ -1,5 +1,5 @@
-import type { Disposer } from '../core/cleanup.ts';
-import { hostSelectors } from './host-dom.ts';
+import type { Disposer } from '../../core/cleanup.ts';
+import { hostSelectors } from '../../compat/host-dom.ts';
 
 interface TextHighlight {
   add(range: Range): void;

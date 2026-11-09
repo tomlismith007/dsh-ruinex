@@ -1,7 +1,7 @@
-import { observerAvailable } from './dom-observer.ts'
-import { frameScheduler } from './frame.ts'
-import { hostSelectors } from './host-dom.ts'
-import { recordsIntroduce } from './mutation-scope.ts'
+import { observerAvailable } from '../../compat/dom-observer.ts'
+import { frameScheduler } from '../../compat/frame.ts'
+import { hostSelectors } from '../../compat/host-dom.ts'
+import { recordsIntroduce } from '../../compat/mutation-scope.ts'
 
 const CARD = '[data-composer-card]'
 const SEAT_ATTR = 'data-dsc-mascot-seat'

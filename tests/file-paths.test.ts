@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fileName, isWindowsPath, nativePath, parentDirectory } from '../src/client/compat/file-paths.ts'
+import { fileName, isWindowsPath, nativePath, parentDirectory } from '../src/client/features/right-panel/file-paths.ts'
 
 test('the file name is the last segment, whichever separator the host wrote', () => {
   assert.equal(fileName('D:/repo/src/app.ts'), 'app.ts')

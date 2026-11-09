@@ -5,7 +5,7 @@ import { activateTheme } from '../src/client/activation.ts'
 import type { ThemeHostContext, ThemeLogger } from '../src/client/activation.ts'
 import { toolCallsFeature } from '../src/client/features/tool-calls/mount.ts'
 import { hostSelectors } from '../src/client/compat/host-dom.ts'
-import { runningActivity, runningClock, runningPhrase } from '../src/client/compat/running-phrase.ts'
+import { runningActivity, runningClock, runningPhrase } from '../src/client/features/tool-calls/running-phrase.ts'
 
 /**
  * The grouping adapter and the running line are renderer code: they read

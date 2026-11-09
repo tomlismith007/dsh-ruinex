@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { commandSegments, mountToolCallDetails, writeCommandClipboard } from '../src/client/compat/tool-call-details.ts';
+import { commandSegments, mountToolCallDetails, writeCommandClipboard } from '../src/client/features/tool-calls/tool-call-details.ts';
 
 test('command highlighting preserves quoted arguments, redirects, newlines and incomplete input', () => {
   for (const command of [

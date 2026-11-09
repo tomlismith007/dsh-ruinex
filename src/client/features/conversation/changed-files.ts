@@ -1,4 +1,4 @@
-import type { Disposer } from '../core/cleanup.ts';
+import type { Disposer } from '../../core/cleanup.ts';
 
 const CARD = '[data-turn-tail] [data-changed-files]';
 interface CardState {

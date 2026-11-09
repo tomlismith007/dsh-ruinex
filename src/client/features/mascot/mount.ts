@@ -1,5 +1,5 @@
 import type { ThemeFeature } from '../../activation.ts'
-import { mountMascotSeat } from '../../compat/mascot-seat.ts'
+import { mountMascotSeat } from './mascot-seat.ts'
 import type { Disposer } from '../../core/cleanup.ts'
 import { resolveMascotAssets, type MascotAssetUrls } from './assets.ts'
 import mascotCss from './mascot.css'

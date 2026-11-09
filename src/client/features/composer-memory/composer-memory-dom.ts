@@ -7,7 +7,7 @@
  * delivers the same events a person would.
  */
 
-import type { Disposer } from '../core/cleanup.ts'
+import type { Disposer } from '../../core/cleanup.ts'
 
 /** The host hooks the composer memory rides on. */
 export const HERO_PHASE_SELECTOR = '[data-phase="hero"]'

@@ -1,4 +1,4 @@
-import { themeLanguageOf } from '../core/locale.ts';
+import { themeLanguageOf } from '../../core/locale.ts';
 
 /**
  * The words the right panel's panes add (DESIGN.md §6.9).

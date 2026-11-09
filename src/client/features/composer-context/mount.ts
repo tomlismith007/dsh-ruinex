@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { ThemeFeature } from '../../activation.ts'
-import { observeContextMeters } from '../../compat/context-meter.ts'
+import { observeContextMeters } from './context-meter.ts'
 import type { ComposerContextPort, ComposerContextSurfacePort } from '../../contracts/composer-context.ts'
 import { themeLanguageOf } from '../../core/locale.ts'
 import { ContextRing } from './ContextRing.tsx'

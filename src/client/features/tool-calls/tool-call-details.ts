@@ -1,5 +1,5 @@
-import type { Disposer } from '../core/cleanup.ts';
-import { copyText } from './clipboard.ts';
+import type { Disposer } from '../../core/cleanup.ts';
+import { copyText } from '../../compat/clipboard.ts';
 
 export interface CommandSegment {
   readonly text: string;

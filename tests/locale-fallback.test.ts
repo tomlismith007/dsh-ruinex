@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { themeLanguageOf } from '../src/client/core/locale.ts'
-import { paneLanguage } from '../src/client/compat/pane-labels.ts'
+import { paneLanguage } from '../src/client/features/right-panel/pane-labels.ts'
 
 test('an empty html lang falls back to English for every locale-aware surface', () => {
   const dom = new JSDOM('<!doctype html><html lang=""><body></body></html>')

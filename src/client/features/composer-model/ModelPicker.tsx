@@ -3,7 +3,7 @@ import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { ComposerModelPort } from '../../contracts/composer-model.ts'
 import type { ComposerEffortPort } from '../../contracts/composer-effort.ts'
 import type { ThemeLanguage } from '../../core/locale.ts'
-import { EffortSlider } from '../composer-effort/EffortSlider.tsx'
+import { EffortSlider } from '../../ui/effort/EffortSlider.tsx'
 
 export interface ModelPickerProps {
   readonly port: ComposerModelPort

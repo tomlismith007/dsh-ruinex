@@ -1,10 +1,10 @@
-import { supportsPanes, type Disposer, type SidebarRightPort, type SidebarTabRecord } from '../contracts/right-panel.ts';
-import { themeLanguageOf } from '../core/locale.ts';
-import { frameScheduler } from './frame.ts';
+import { supportsPanes, type Disposer, type SidebarRightPort, type SidebarTabRecord } from '../../contracts/right-panel.ts';
+import { themeLanguageOf } from '../../core/locale.ts';
+import { frameScheduler } from '../../compat/frame.ts';
 import { mountPaneChrome, type PaneChrome } from './pane-chrome.ts';
 import { relativeFilePath } from './relative-file-path.ts';
 import { paneLabels, paneLanguage } from './pane-labels.ts';
-import { hostSelectors } from './host-dom.ts';
+import { hostSelectors } from '../../compat/host-dom.ts';
 import { EMPTY_LAYOUT, reconcilePanes, resizePanes, tilePanes, type PaneLayout, type PaneRect, type PaneSeam } from './pane-tiles.ts';
 
 /** DockLayout can only render two horizontal dock panes. Its floating leaves
