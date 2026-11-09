@@ -86,7 +86,7 @@ npm run check   # typecheck → architecture → mascot → port → docs → bu
 - 运行时 DockKit 属性和输入区链路行为由宿主夹具验证，而不是真实 rc.5 会话。
 - 对话内容由宿主渲染；主题不提供 Markdown/消息渲染器。
 - Better Sidebar 文件工作台通过插件稳定的语义 class 后缀（`editorHeader`、`explorerRow` 等）以及宿主的 `data-dsh-native-tab-host`/`data-dsh-md-surface` 钩子选择编辑器。未来重命名会降级为面板卡片和原生编辑器，不会破坏编辑器。
-- 功能开关会实时重装所选功能集；宿主自有字符串永不翻译。
+- 功能开关只安装或卸载受影响的功能，不重装整个视觉层；宿主自有字符串永不翻译。
 - 吉祥物已在真实 `0.2.2-rc.1` Desktop 窗口的 2576×1544 和 1024×911 下验证。其 96×104 座位使用实时 `[data-composer-card]` 几何，右对齐在卡片上方、重叠 4 px；侧面板打开或关闭时跟随输入区，窗口变窄或右栏打开时保持可见，只在卡片上方没有垂直空间时隐藏。加载器没有 `require.asset`，或宿主未发布 `uiSession`/`sessions`/`uiConversation` 中的任何一个时，它不显示。
 - 可访问性覆盖是行为性的（角色、名称、键盘路径），不是完整的 WCAG 审计。
 

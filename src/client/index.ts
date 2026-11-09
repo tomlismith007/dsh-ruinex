@@ -1,5 +1,5 @@
-import { activateTheme } from './activation.ts'
-import type { ActivationOptions, ThemeHostContext } from './activation.ts'
+import { activateTheme, createThemeController } from './activation.ts'
+import type { ActivationOptions, ThemeController, ThemeHostContext } from './activation.ts'
 import type { HostServices } from './contracts/host.ts'
 import { createHostServices } from './compat/host-services.ts'
 import type { RuntimeHostContext } from './compat/host-services.ts'
@@ -47,24 +47,25 @@ export function apply(ctx: ThemeHostContext, options: ActivationOptions = {}): v
   const baseFeatures = features.filter(feature => BASE_FEATURE_IDS.has(feature.id))
   const visualFeatures = features.filter(feature => !BASE_FEATURE_IDS.has(feature.id))
   const settings = host.settings
-  let active: (() => void) | null = null
+  let controller: ThemeController | null = null
   let signature = ''
 
   const run = () => {
     const snapshot = settings?.getSnapshot()
     const next = JSON.stringify({ enabled: snapshot?.enabled ?? true, features: snapshot?.features ?? {} })
     if (next === signature) return
-    active?.()
-    active = null
     const enabled = snapshot?.enabled ?? true
     const selected = enabled
       ? visualFeatures.filter(feature => snapshot?.features[feature.id] !== false)
       : []
     try {
-      if (selected.length > 0) active = activateTheme(ctx, { ...options, features: selected, host, logger })
-      // Commit only after a successful activation, so a failure stays retryable.
+      controller ??= createThemeController(ctx, { ...options, features: [], host, logger })
+      controller.setFeatures(selected)
+      // Commit only after a successful reconcile, so a failure stays retryable.
       signature = next
     } catch (error) {
+      controller?.dispose()
+      controller = null
       logger.error(`${PACKAGE_NAME}: activation failed`, error)
     }
   }
@@ -90,8 +91,8 @@ export function apply(ctx: ThemeHostContext, options: ActivationOptions = {}): v
     }
     return () => {
       off?.()
-      active?.()
-      active = null
+      controller?.dispose()
+      controller = null
       base?.()
       base = null
     }

@@ -8,7 +8,7 @@ Date: 2026-11-03. Host baseline: DSH Desktop `0.2.1-rc.5`. Status: v1 implemente
 - **Density** — `data-dsc-density` moved from the settings component to the token layer, so compact/comfortable applies for the plugin lifetime instead of only while the settings section is mounted. Compact now overrides spacing tokens that real surfaces consume: composer padding/gaps, control-row height, chip gap, right-panel file-row height and the settings row itself.
 - **Settings surface** — the dead `right-sidebar-status` feature and toggle are gone (its marker was consumed by nothing); the sidebar settings gear gained the toggle it was missing. Visual features are 23, user toggles 21.
 - **Draft memory** — clearing drafts now also drops the live composer chip through a document event and reports a failed clear instead of claiming success.
-- **Activation** — a failed install no longer sticks: the signature is recorded only after `activateTheme` succeeds, so the next settings change retries.
+- **Activation** — feature toggles now reconcile: a settings change installs or disposes only the features that changed instead of tearing down and reinstalling the whole visual layer. A failed reconcile releases the stale controller so the next settings change retries from scratch, and a failed single install is retried the next time that feature is selected. `tests/features.test.ts` now pins the inventory: every visual feature owns a settings toggle or is declared always-on.
 - **Gate** — `.gitignore` anchors `/lib/`, and the `scripts/lib` helpers (`mascot-assets.mjs`, `conversation-port.mjs`) are tracked again, so a clean checkout has a working build.
 
 ## Surfaces

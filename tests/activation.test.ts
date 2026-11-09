@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { apply } from '../src/client/index.ts'
-import { activateTheme } from '../src/client/activation.ts'
+import { activateTheme, createThemeController } from '../src/client/activation.ts'
 import { BASE_FEATURES, FEATURES } from '../src/client/features/index.ts'
 import type { ThemeFeature, ThemeHostContext, ThemeLogger } from '../src/client/activation.ts'
 
@@ -133,6 +133,71 @@ test('overlapping activations keep the root markers until the last teardown', ()
   first()
   assert.equal(document.body.getAttribute('data-dsh-deepclaude'), 'true')
   second()
+  assert.equal(document.body.hasAttribute('data-dsh-deepclaude'), false)
+})
+
+test('a settings change swaps only the features that changed', () => {
+  const document = createDocument()
+  const harness = createHarness()
+  const events: string[] = []
+  const feature = (id: string): ThemeFeature => ({
+    id,
+    install(env) {
+      events.push(`install:${id}`)
+      env.cleanup.add(() => {
+        events.push(`dispose:${id}`)
+      })
+    },
+  })
+  const controller = createThemeController(harness.ctx, { document, logger: harness.logger })
+
+  controller.setFeatures([feature('a'), feature('b')])
+  controller.setFeatures([feature('b'), feature('c')])
+
+  assert.deepEqual(events, ['install:a', 'install:b', 'dispose:a', 'install:c'])
+
+  controller.dispose()
+
+  assert.deepEqual(events, ['install:a', 'install:b', 'dispose:a', 'install:c', 'dispose:c', 'dispose:b'])
+  assert.equal(document.body.hasAttribute('data-dsh-deepclaude'), false)
+})
+
+test('a failed install is retried the next time it is selected', () => {
+  const document = createDocument()
+  const harness = createHarness()
+  let attempts = 0
+  const flaky: ThemeFeature = {
+    id: 'flaky',
+    install(env) {
+      attempts += 1
+      if (attempts === 1) throw new Error('boom')
+      env.cleanup.add(() => {})
+    },
+  }
+  const controller = createThemeController(harness.ctx, { document, logger: harness.logger })
+
+  controller.setFeatures([flaky])
+  assert.equal(attempts, 1)
+  assert.equal(harness.errors.length, 1)
+
+  controller.setFeatures([flaky])
+  assert.equal(attempts, 2)
+
+  controller.dispose()
+})
+
+test('feature swaps keep the document markers until the controller is disposed', () => {
+  const document = createDocument()
+  const harness = createHarness()
+  const controller = createThemeController(harness.ctx, { document, logger: harness.logger })
+
+  controller.setFeatures([{ id: 'one', install() {} }])
+  assert.equal(document.body.getAttribute('data-dsh-deepclaude'), 'true')
+
+  controller.setFeatures([])
+  assert.equal(document.body.getAttribute('data-dsh-deepclaude'), 'true')
+
+  controller.dispose()
   assert.equal(document.body.hasAttribute('data-dsh-deepclaude'), false)
 })
 

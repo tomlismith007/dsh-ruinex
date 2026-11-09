@@ -34,3 +34,11 @@ export const VISUAL_FEATURES: readonly ThemeFeature[] = [themeTokensFeature, sea
 /** The full assembly list. */
 export const FEATURES: readonly ThemeFeature[] = [...BASE_FEATURES, ...VISUAL_FEATURES]
 
+/**
+ * Visual features whose effect is part of the theme's own skeleton rather than
+ * a user-facing capability: the token sheet paints every surface, and composer
+ * layout is the glue that keeps the context ring in its host seat. Every other
+ * visual feature must own a settings toggle (pinned by tests/features.test.ts).
+ */
+export const ALWAYS_ON_VISUAL_FEATURE_IDS: ReadonlySet<string> = new Set(['theme-tokens', 'composer-layout'])
+
