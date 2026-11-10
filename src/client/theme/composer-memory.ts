@@ -15,7 +15,7 @@ body[data-dsh-deepclaude] .dsc-draft-chip {
   justify-content: space-between;
   gap: 6px 12px;
   width: 100%;
-  max-width: min(var(--dsc-composer-width), 100%);
+  max-width: min(calc(var(--dsh-chat-content-width, 770px) + 32px), 100%);
   margin: 0 auto 8px;
   padding: 7px 10px 7px 12px;
   border: 1px solid color-mix(in srgb, var(--dsc-accent) 20%, var(--dsc-border));

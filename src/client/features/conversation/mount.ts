@@ -1,15 +1,16 @@
 /**
  * Conversation page: the transcript column and the reply surfaces.
  *
- * The stylesheet and the four adapters are a first-party port of
- * `dsh-claude-desktop-theme`'s `conversation` feature; `scripts/port-conversation.mjs`
- * reproduces every ported file from the reference clone and
- * `scripts/check-conversation-port.mjs` proves they still match.
+ * The stylesheet and the streaming/fade adapters started as a port of
+ * `dsh-claude-desktop-theme`'s `conversation` feature; `code-copy-state.ts` is
+ * this repo's own: the host leaves its one-second "copied" state nowhere in the
+ * DOM but the button label, so that adapter mirrors it onto an attribute the
+ * sheet can paint.
  *
  * What this feature owns, and what it does not:
  *  - owned: transcript width, reply typography (headings, prose, lists, quotes,
  *    inline code, fenced blocks, tables), the user bubble, the turn tail
- *    (clock, actions, usage panel), the changed-files summary and the transcript
+ *    (clock, actions, usage panel), the transcript
  *    edge fades;
  *  - not owned: the transcript itself, scrolling, tool call rendering, approval
  *    surfaces and the header chrome (the repo keeps its own `conversation-header`
@@ -25,12 +26,10 @@
  */
 import type { ThemeFeature } from '../../activation.ts'
 import { mountAliasedStyle } from './aliased-style.ts'
-import { mountChangedFiles } from './changed-files.ts'
+import { mountCodeCopyState } from './code-copy-state.ts'
 import { mountConversationFade } from './conversation-fade.ts'
 import { mountConversationStream } from './conversation-stream.ts'
 import { observerAvailable } from '../../compat/dom-observer.ts'
-import { mountRunningStatus } from '../../compat/running-status.ts'
-import { DEFAULT_RUNNING_STYLE } from '../../contracts/conversation-style.ts'
 import conversationCss from './conversation.css'
 import transcriptCss from './transcript.css'
 
@@ -61,8 +60,7 @@ export const conversationFeature: ThemeFeature = {
     if (!observerAvailable(document)) return
 
     cleanup.add(mountConversationStream(document, report))
-    cleanup.add(mountChangedFiles(document, report))
-    cleanup.add(mountRunningStatus(document, DEFAULT_RUNNING_STYLE, report))
     cleanup.add(mountConversationFade(document, report))
+    cleanup.add(mountCodeCopyState(document))
   },
 }

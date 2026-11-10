@@ -4,6 +4,8 @@ status: accepted
 
 # One running line names what the fish is doing
 
+> Amended by [ADR 0023](0023-tool-rows-return-to-host.md): the line no longer sits on a fold toggle — it writes its phrase and clock on the host's own running row as attributes.
+
 A working turn showed two indicators at once. The fold toggle at the end of the current step block read `思考中` (the ported group's live description, and only when the run was not reasoning-only), and the host's own row — `深度求索中 用时 3分42秒`, blue, with the whale tail — sat as the last flow child underneath it. The host row is mounted by the host's `RunningStatus` component, is a sibling of the flow rows rather than a fixed bar, and scrolls away with the transcript; it is not clickable and never says what the turn is doing. The theme's own `claude` running variant was shipped but mounted off (`DEFAULT_RUNNING_STYLE = 'whale'`), so the theme did nothing to either one.
 
 ## Decision

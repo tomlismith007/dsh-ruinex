@@ -230,6 +230,19 @@ test('the seat stands above the composer card, stays on narrow windows, and clea
   assert.equal(seat.style.top, '480px')
   assert.ok(seat.isConnected)
 
+  /* A hidden Composer (for example while the host's fullscreen right panel
+     covers the centre) must take the mascot with it. */
+  card.style.visibility = 'hidden'
+  view.dispatchEvent(new view.Event('resize'))
+  await new Promise(resolve => setTimeout(resolve, 24))
+  assert.equal(document.querySelector('[data-dsc-mascot-seat]'), null)
+  assert.equal(seats.at(-1), null)
+
+  card.style.visibility = 'visible'
+  view.dispatchEvent(new view.Event('resize'))
+  await new Promise(resolve => setTimeout(resolve, 24))
+  assert.ok(document.querySelector('[data-dsc-mascot-seat]'))
+
   /* No room above the card: hide rather than covering the header. */
   card.getBoundingClientRect = () => ({ left: 127, top: 96, right: 897, bottom: 216, width: 770, height: 120, x: 127, y: 96, toJSON() { return {} } })
   view.dispatchEvent(new view.Event('resize'))

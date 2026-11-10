@@ -12,14 +12,13 @@ export const FEATURE_GROUPS = [
   { id: 'data', label: 'Data', labelZh: '数据' },
 ] as const
 
-export type FeatureGroupId = typeof FEATURE_GROUPS[number]['id']
-
 export const FEATURE_TOGGLES = [
   { id: 'sidebar-search', label: 'Search', labelZh: '搜索', group: 'sidebar' },
   { id: 'sidebar-groups', label: 'Status groups', labelZh: '状态分组', group: 'sidebar' },
   { id: 'sidebar-editor', label: 'Edit sidebar', labelZh: '编辑侧栏', group: 'sidebar' },
   { id: 'sidebar-settings-gear', label: 'Settings gear', labelZh: '设置齿轮', group: 'sidebar' },
   { id: 'conversation-header', label: 'Header utility', labelZh: '顶栏工具', group: 'conversation' },
+  { id: 'header-band', label: 'Header in title bar', labelZh: '标题进入顶栏', group: 'conversation' },
   { id: 'conversation', label: 'Conversation', labelZh: '对话区', group: 'conversation' },
   { id: 'conversation-process', label: 'Folded work steps', labelZh: '折叠工作步骤', group: 'conversation' },
   { id: 'tool-calls', label: 'Group tool calls', labelZh: '工具调用分组', group: 'conversation' },
@@ -39,7 +38,6 @@ export const FEATURE_TOGGLES = [
 ] as const
 
 export type FeatureToggleId = typeof FEATURE_TOGGLES[number]['id']
-export type FeatureToggleLabel = { readonly label: string; readonly labelZh: string }
 
 const DEFAULT_OFF = new Set<FeatureToggleId>(['sidebar-groups'])
 

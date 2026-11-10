@@ -17,9 +17,6 @@ export const USAGE_VERSION = 2
  */
 export const USAGE_WEEKS = 26
 
-/** Days the grid covers, from its first Sunday through today's week. */
-export const USAGE_WINDOW_DAYS = USAGE_WEEKS * 7
-
 /** Steps the heat scale draws, 1..4 above the empty cell. */
 export const USAGE_LEVELS = 4
 

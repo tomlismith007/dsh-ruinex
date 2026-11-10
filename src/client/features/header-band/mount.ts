@@ -1,0 +1,380 @@
+import type { ThemeFeature } from '../../activation.ts'
+import { frameScheduler, type FrameScheduler } from '../../compat/frame.ts'
+import headerBandCss from './header-band.css'
+
+const HEADER_SELECTOR = '[data-slot="conversation.header"] > header'
+const SESSION_HEADER_SELECTOR = '[data-slot="conversation.session.header"]'
+const MENU_SELECTOR = '[data-windows-menu]'
+
+const HEADER_ATTR = 'data-dsc-header-band'
+const TITLE_ATTR = 'data-dsc-header-band-title'
+const UTILITIES_ATTR = 'data-dsc-header-band-utilities'
+const CORNER_ATTR = 'data-dsc-header-band-corner'
+const TABS_ATTR = 'data-dsc-header-band-tabs'
+
+const TOP_VAR = '--dsc-band-top'
+const LEFT_VAR = '--dsc-band-left'
+const RIGHT_VAR = '--dsc-band-right'
+const MAX_VAR = '--dsc-band-max'
+
+const GAP = 8
+const MIN_TITLE = 120
+const FALLBACK_HEIGHT = 40
+const FALLBACK_CONTROLS = 140
+const SETTLE_LIMIT = 3
+
+const ROLE_ATTRIBUTES = [HEADER_ATTR, TITLE_ATTR, UTILITIES_ATTR, CORNER_ATTR, TABS_ATTR] as const
+const LAYOUT_VARIABLES = [TOP_VAR, LEFT_VAR, RIGHT_VAR, MAX_VAR] as const
+
+interface WindowControlsOverlayLike {
+  readonly visible?: boolean
+  getTitlebarAreaRect?(): DOMRect
+  addEventListener?(type: 'geometrychange', listener: () => void): void
+  removeEventListener?(type: 'geometrychange', listener: () => void): void
+}
+
+interface CaptionBand {
+  readonly height: number
+  readonly controls: number
+  readonly width: number
+}
+
+interface HeaderParts {
+  readonly header: HTMLElement
+  readonly title: HTMLElement | null
+  readonly utilities: HTMLElement | null
+  readonly corner: HTMLElement | null
+  readonly tabs: HTMLElement | null
+}
+
+interface Placement {
+  readonly parts: HeaderParts
+  readonly top: number
+  readonly titleLeft: number
+  readonly titleMax: number
+  readonly utilitiesRight: number | null
+  readonly cornerRight: number | null
+  readonly tabsLeft: number | null
+  readonly tabsMax: number
+}
+
+interface PlacementState {
+  titleInset: number | null
+}
+
+interface Pen {
+  readonly element: HTMLElement
+  readonly attributes: readonly string[]
+  readonly variables: Readonly<Record<string, string>>
+}
+
+function number(value: string): number {
+  const parsed = Number.parseFloat(value)
+  return Number.isFinite(parsed) ? parsed : 0
+}
+
+function overlayOf(document: Document): WindowControlsOverlayLike | null {
+  const navigator = document.defaultView?.navigator as
+    | (Navigator & { readonly windowControlsOverlay?: WindowControlsOverlayLike })
+    | undefined
+  return navigator?.windowControlsOverlay ?? null
+}
+
+/** The Windows caption geometry, or null when the shell has no caption row. */
+export function captionBand(document: Document): CaptionBand | null {
+  if (!document.documentElement.hasAttribute('data-windows-titlebar')) return null
+  const overlay = overlayOf(document)
+  if (overlay?.visible === false) return null
+  const width = document.documentElement.clientWidth || document.defaultView?.innerWidth || 0
+  if (width <= 0) return null
+  const rect = overlay?.visible === true && typeof overlay.getTitlebarAreaRect === 'function'
+    ? overlay.getTitlebarAreaRect()
+    : null
+  const rootStyle = document.defaultView?.getComputedStyle(document.documentElement)
+  const declared = number(
+    rootStyle?.getPropertyValue('--dsh-frame-top-clearance') || ''
+  ) || number(
+    rootStyle?.getPropertyValue('--dsh-windows-titlebar-height') || ''
+  )
+  const height = rect !== null && rect.height > 0 ? Math.round(rect.height) : declared || FALLBACK_HEIGHT
+  const controls = rect !== null && rect.width > 0
+    ? Math.max(0, Math.round(width - rect.right))
+    : FALLBACK_CONTROLS
+  return { height, controls, width }
+}
+
+function directChildOf(element: Element, parent: Element): HTMLElement | null {
+  let current: Element | null = element
+  while (current !== null && current.parentElement !== parent) current = current.parentElement
+  return current as HTMLElement | null
+}
+
+function wrapperFor(row: HTMLElement, slot: string): HTMLElement | null {
+  const anchor = row.querySelector<HTMLElement>(`[data-slot="${slot}"]`)
+  return anchor === null ? null : directChildOf(anchor, row)
+}
+
+function tabsRow(titleRow: HTMLElement): HTMLElement | null {
+  const parent = titleRow.parentElement
+  if (parent === null) return null
+  for (const child of parent.children) {
+    if (child.matches('[role="tablist"]')) return child as HTMLElement
+    for (const grandchild of child.children) {
+      if (grandchild.matches('[role="tablist"]')) return child as HTMLElement
+    }
+  }
+  return null
+}
+
+function headerParts(document: Document): HeaderParts | null {
+  const header = document.querySelector<HTMLElement>(HEADER_SELECTOR)
+  const slot = header?.querySelector<HTMLElement>(SESSION_HEADER_SELECTOR) ?? null
+  const titleRow = slot?.firstElementChild ?? null
+  if (header === null || titleRow === null) return null
+  const row = titleRow as HTMLElement
+  const titleAnchor = row.querySelector<HTMLElement>('nav[aria-label="session.hierarchy"]')
+    ?? row.querySelector<HTMLElement>('nav')
+  const title = titleAnchor === null ? null : directChildOf(titleAnchor, row)
+  return {
+    header,
+    title,
+    utilities: wrapperFor(row, 'conversation.session.header.utilities'),
+    corner: wrapperFor(row, 'conversation.session.header.corner'),
+    tabs: tabsRow(row),
+  }
+}
+
+function widthOf(element: HTMLElement | null): number {
+  if (element === null) return 0
+  const box = element.getBoundingClientRect()
+  return Number.isFinite(box.width) && box.width > 0 ? box.width : 0
+}
+
+function placementFor(document: Document, state: PlacementState): Placement | null {
+  const band = captionBand(document)
+  const parts = headerParts(document)
+  if (band === null || parts === null || parts.title === null) return null
+  const headerBox = parts.header.getBoundingClientRect()
+  if (headerBox.width <= 0) return null
+
+  const headerStyle = document.defaultView?.getComputedStyle(parts.header)
+  const titleBox = parts.title.getBoundingClientRect()
+  const titleWidth = Number.isFinite(titleBox.width) && titleBox.width > 0 ? titleBox.width : 0
+  if (titleWidth <= 0) return null
+  if (!parts.title.hasAttribute(TITLE_ATTR) && titleBox.left >= headerBox.left) {
+    state.titleInset = titleBox.left - headerBox.left
+  }
+  const leading = state.titleInset ?? number(headerStyle?.paddingLeft || '')
+  const menu = document.querySelector<HTMLElement>(MENU_SELECTOR)?.getBoundingClientRect() ?? null
+  const furniture = menu === null ? 0 : Math.max(0, menu.right)
+  const left = Math.max(headerBox.left + leading, furniture + GAP)
+
+  const utilitiesWidth = widthOf(parts.utilities)
+  const cornerWidth = widthOf(parts.corner)
+  const tabsWidth = widthOf(parts.tabs)
+  const rightWidth = utilitiesWidth + cornerWidth + (utilitiesWidth > 0 && cornerWidth > 0 ? GAP : 0)
+  const rightStop = band.width - band.controls - GAP - (rightWidth > 0 ? rightWidth + GAP : 0)
+  const available = rightStop - left
+  const titleCap = available - (tabsWidth > 0 ? tabsWidth + GAP * 3 : 0)
+  if (available <= 0 || titleCap <= 0) return null
+  if (titleWidth > titleCap && titleCap < MIN_TITLE) return null
+  if (tabsWidth > available) return null
+
+  const titleWidthUsed = Math.min(titleWidth, titleCap)
+  const tabsLeft = tabsWidth > 0
+    ? (left + titleWidthUsed + GAP + rightStop) / 2
+    : null
+  const cornerRight = band.controls + GAP
+  const utilitiesRight = cornerWidth > 0
+    ? cornerRight + cornerWidth + GAP
+    : cornerRight
+
+  return {
+    parts,
+    top: Math.round(band.height / 2),
+    titleLeft: Math.round(left),
+    titleMax: Math.round(titleCap),
+    utilitiesRight: utilitiesWidth > 0 ? Math.round(utilitiesRight) : null,
+    cornerRight: cornerWidth > 0 ? Math.round(cornerRight) : null,
+    tabsLeft: tabsLeft === null ? null : Math.round(tabsLeft),
+    tabsMax: Math.round(available),
+  }
+}
+
+function settlePens(pens: Pen[], next: readonly Pen[]): boolean {
+  const wanted = new Map(next.map(pen => [pen.element, pen]))
+  let changed = false
+  for (const pen of pens) {
+    if (wanted.has(pen.element)) continue
+    for (const attribute of ROLE_ATTRIBUTES) {
+      if (!pen.element.hasAttribute(attribute)) continue
+      pen.element.removeAttribute(attribute)
+      changed = true
+    }
+    for (const variable of LAYOUT_VARIABLES) {
+      if (pen.element.style.getPropertyValue(variable) === '') continue
+      pen.element.style.removeProperty(variable)
+      changed = true
+    }
+  }
+  for (const pen of next) {
+    for (const attribute of ROLE_ATTRIBUTES) {
+      const on = pen.attributes.includes(attribute)
+      if (pen.element.hasAttribute(attribute) === on) continue
+      pen.element.toggleAttribute(attribute, on)
+      changed = true
+    }
+    for (const variable of LAYOUT_VARIABLES) {
+      const value = pen.variables[variable] ?? ''
+      if (pen.element.style.getPropertyValue(variable) === value) continue
+      if (value === '') pen.element.style.removeProperty(variable)
+      else pen.element.style.setProperty(variable, value)
+      changed = true
+    }
+  }
+  return changed
+}
+
+function pensFor(placement: Placement): Pen[] {
+  const { parts: { header, title, utilities, corner, tabs }, top } = placement
+  const pens: Pen[] = [{ element: header, attributes: [HEADER_ATTR], variables: {} }]
+  if (title !== null) {
+    pens.push({
+      element: title,
+      attributes: [TITLE_ATTR],
+      variables: {
+        [TOP_VAR]: `${top}px`,
+        [LEFT_VAR]: `${placement.titleLeft}px`,
+        [MAX_VAR]: `${placement.titleMax}px`,
+      },
+    })
+  }
+  if (utilities !== null && placement.utilitiesRight !== null) {
+    pens.push({
+      element: utilities,
+      attributes: [UTILITIES_ATTR],
+      variables: { [TOP_VAR]: `${top}px`, [RIGHT_VAR]: `${placement.utilitiesRight}px` },
+    })
+  }
+  if (corner !== null && placement.cornerRight !== null) {
+    pens.push({
+      element: corner,
+      attributes: [CORNER_ATTR],
+      variables: { [TOP_VAR]: `${top}px`, [RIGHT_VAR]: `${placement.cornerRight}px` },
+    })
+  }
+  if (tabs !== null && placement.tabsLeft !== null) {
+    pens.push({
+      element: tabs,
+      attributes: [TABS_ATTR],
+      variables: {
+        [TOP_VAR]: `${top}px`,
+        [LEFT_VAR]: `${placement.tabsLeft}px`,
+        [MAX_VAR]: `${placement.tabsMax}px`,
+      },
+    })
+  }
+  return pens
+}
+
+/**
+ * Place the existing conversation header pieces in the Windows caption row.
+ *
+ * The host owns every node and handler. This adapter only stamps the nodes and
+ * writes geometry variables; removing the markers and stylesheet restores the
+ * stock header. A failed or too-narrow measurement writes nothing, leaving the
+ * header in its own row.
+ */
+export function mountHeaderBand(
+  document: Document,
+  report: (error: unknown) => void,
+): () => void {
+  const Mutation = document.defaultView?.MutationObserver ?? globalThis.MutationObserver
+  const Resize = document.defaultView?.ResizeObserver ?? globalThis.ResizeObserver
+  let disposed = false
+  let pens: Pen[] = []
+  let resize: ResizeObserver | null = null
+  let watched: HTMLElement | null = null
+  let settlePasses = 0
+  const state: PlacementState = { titleInset: null }
+  const overlay = overlayOf(document)
+
+  const schedule: FrameScheduler = frameScheduler(() => {
+    if (disposed) return
+    try {
+      const placement = placementFor(document, state)
+      const changed = settlePens(pens, placement === null ? [] : pensFor(placement))
+      pens = placement === null ? [] : pensFor(placement)
+      const header = placement?.parts.header ?? null
+      if (header !== watched) {
+        resize?.disconnect()
+        watched = header
+        if (header !== null && typeof Resize === 'function') {
+          resize = new Resize(() => { schedule.schedule() })
+          resize.observe(header)
+        }
+      }
+      if (changed && settlePasses < SETTLE_LIMIT) {
+        settlePasses += 1
+        schedule.schedule()
+      } else {
+        settlePasses = 0
+      }
+    } catch (error) {
+      settlePens(pens, [])
+      pens = []
+      report(error)
+    }
+  }, document.defaultView)
+  schedule.schedule()
+
+  const observer = typeof Mutation === 'function'
+    ? new Mutation(() => { schedule.schedule() })
+    : null
+  if (observer !== null && document.body !== null) {
+    observer.observe(document.body, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    })
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-windows-titlebar', 'data-fullscreen'],
+    })
+  }
+
+  const view = document.defaultView
+  const onResize = () => { schedule.schedule() }
+  const onGeometry = () => { schedule.schedule() }
+  view?.addEventListener('resize', onResize)
+  overlay?.addEventListener?.('geometrychange', onGeometry)
+
+  return () => {
+    if (disposed) return
+    disposed = true
+    schedule.cancel()
+    observer?.disconnect()
+    resize?.disconnect()
+    view?.removeEventListener('resize', onResize)
+    overlay?.removeEventListener?.('geometrychange', onGeometry)
+    settlePens(pens, [])
+    pens = []
+    watched = null
+    state.titleInset = null
+  }
+}
+
+export const headerBandFeature: ThemeFeature = {
+  id: 'header-band',
+  install(env) {
+    const style = env.document.createElement('style')
+    style.setAttribute('data-dsc-header-band-style', 'true')
+    style.textContent = headerBandCss
+    env.document.head.append(style)
+    env.cleanup.add(() => style.remove())
+    env.cleanup.add(mountHeaderBand(
+      env.document,
+      error => env.logger.error('header band: geometry pass failed', error),
+    ))
+  },
+}

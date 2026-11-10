@@ -2,10 +2,28 @@
 import { build, context } from 'esbuild'
 import { readFile, rm } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import { inspectPort } from './lib/right-panel-port.mjs'
 import { copyMascotAssets } from './lib/mascot-assets.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 process.chdir(root)
+
+/* The desktop loads `lib/`, so a half-ported right panel here becomes the
+   running plugin. Verify the port before touching the build output: when the
+   reference clone is present it is the authority, and when it is absent there
+   is nothing to compare against. */
+const port = await inspectPort('dsh-claude-desktop-theme/src/client', 'src/client')
+const present = port.filter(result => !result.missing)
+if (present.length === port.length) {
+  const drifted = present.filter(result => result.drifted)
+  if (drifted.length > 0) {
+    console.error('right-panel port drifted from the reference (dsh-claude-desktop-theme):')
+    for (const result of drifted) console.error(`  ${result.to}`)
+    console.error('\nNothing was built. Run scripts/port-right-panel.mjs, or document the deviation in scripts/lib/right-panel-port.mjs.')
+    process.exit(1)
+  }
+}
+
 await rm('lib', { recursive: true, force: true })
 await copyMascotAssets(root)
 

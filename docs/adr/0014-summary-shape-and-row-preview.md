@@ -1,8 +1,10 @@
 ---
-status: accepted
+status: superseded
 ---
 
 # A collapsed run counts its edits, and a work-step row keeps its preview
+
+> Superseded by [ADR 0023](0023-tool-rows-return-to-host.md): the fold and its rows are gone, so there is no collapsed line to shape and no preview to restore.
 
 The ported tool-call layer inherited two reference decisions that do not survive this host. Both were reported against a live window with screenshots.
 

@@ -1,18 +1,9 @@
 import type { ThemeFeature } from '../../activation.ts'
 import { mountMascotSeat } from './mascot-seat.ts'
-import type { Disposer } from '../../core/cleanup.ts'
+import { mountStyle } from '../../core/cleanup.ts'
 import { resolveMascotAssets, type MascotAssetUrls } from './assets.ts'
 import mascotCss from './mascot.css'
 import { createMascotPlayer } from './player.ts'
-
-/** Mount one bundled style sheet as a `<style>` element owned by the scope. */
-function mountStyle(document: Document, marker: string, css: string): Disposer {
-  const style = document.createElement('style')
-  style.setAttribute(marker, 'true')
-  style.textContent = css
-  document.head.append(style)
-  return () => style.remove()
-}
 
 function reducedMotionQuery(document: Document): MediaQueryList | null {
   const view = document.defaultView

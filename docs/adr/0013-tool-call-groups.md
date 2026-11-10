@@ -1,8 +1,10 @@
 ---
-status: accepted
+status: superseded
 ---
 
 # Tool calls: one row per run, and the call itself laid out to read
+
+> Superseded by [ADR 0023](0023-tool-rows-return-to-host.md): tool rows are the host's own again, and the running line rides the host's row.
 
 The transcript seats every tool call as its own flow row. A turn that ran ten commands is ten rows of the same shape — a title, a chevron, an inspector — and the reader scrolls through a list that says "ran a command" ten times. The host has no grouping of its own: `dsh-client-ui-chat` renders one row per call and folds a whole *turn*, never a run inside it.
 

@@ -46,6 +46,14 @@ When documents disagree, the higher item wins. A release note does not override 
 - [adr/0018-composer-draft-memory.md](adr/0018-composer-draft-memory.md) — the New Session draft memory replays the composer's own input, not host session state.
 - [adr/0019-work-steps-fold-by-default.md](adr/0019-work-steps-fold-by-default.md) — a settled turn folds its work, and the closed line counts it.
 - [adr/0020-thinking-rows-follow-the-model.md](adr/0020-thinking-rows-follow-the-model.md) — a thinking row opens while the model reasons, closes when it settles, and draws its detail as prose.
+- [adr/0021-reply-surface-follows-claude-style.md](adr/0021-reply-surface-follows-claude-style.md) — the reply surface follows the Claude-style reference, and the transcript retires its port.
+- [adr/0022-running-thought-window.md](adr/0022-running-thought-window.md) — a running thought caps its body at the reference window, follows its end, and hands the body back when it settles.
+- [adr/0023-tool-rows-return-to-host.md](adr/0023-tool-rows-return-to-host.md) — tool rows are the host's own again, and the running line rides the host's row.
+- [adr/0024-every-work-header-counts.md](adr/0024-every-work-header-counts.md) — every work-step header carries the counted sentence, including the run the host leaves unfolded.
+- [adr/0025-actions-visible-at-rest.md](adr/0025-actions-visible-at-rest.md) — the turn's clock and action strip are painted at rest, not on hover.
+- [adr/0026-files-navigator-owns-coexistence.md](adr/0026-files-navigator-owns-coexistence.md) — on 0.2.2+, the host's preview navigator owns the Files tree/content split.
+- [adr/0027-preview-tree-leading-edge.md](adr/0027-preview-tree-leading-edge.md) — the preview tree paints on the leading edge, the Files mark is its switch, and the host keeps its state.
+- [adr/0028-windows-header-band.md](adr/0028-windows-header-band.md) — the Windows conversation header rises into the native caption row without reparenting its host nodes.
 - [gifs/README.md](gifs/README.md) — the mascot's source GIFs, state map, and asset rebuild.
 
 ## Historical documents

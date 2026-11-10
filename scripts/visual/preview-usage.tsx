@@ -43,31 +43,39 @@ const snapshot: UsageSnapshot = {
 
 const card = renderToStaticMarkup(createElement(UsageHeatmap, { snapshot, language: 'zh', now }))
 const heat = readFileSync(new URL('../../src/client/features/usage-heatmap/heatmap.css', import.meta.url), 'utf8')
-const html = (dark: boolean) => `<!doctype html>
+
+type Preview = { width: number; dark: boolean; padded: boolean }
+
+const html = ({ width, dark, padded }: Preview) => `<!doctype html>
 <html lang="zh"><head><meta charset="utf-8"><style>
 ${TOKEN_VARIABLES_CSS}
 ${heat}
-:root { --dsc-font-ui: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; --dsc-composer-width: 770px; }
+:root { --dsc-font-ui: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; --dsc-composer-width: ${width}px; }
 * { box-sizing: border-box; }
 body {
   margin: 0;
   min-height: 100vh;
-  padding: 40px;
+  padding: ${padded ? 40 : 16}px;
   background: ${dark ? '#151515' : '#f4f2ec'};
   color: var(--dsc-text);
   font-family: var(--dsc-font-ui);
 }
-.preview { width: 800px; margin: 0 auto; }
-.preview-head { margin: 0 0 14px 2px; color: ${dark ? '#a8a8a8' : '#6b6b6b'}; font-size: 12px; }
+.preview { width: ${padded ? 800 : width}px; margin: ${padded ? '0 auto' : '0'}; }
+.preview-head { margin: 0 0 ${padded ? 14 : 10}px ${padded ? 2 : 1}px; color: ${dark ? '#a8a8a8' : '#6b6b6b'}; font-size: ${padded ? 12 : 11}px; }
 </style></head>
 <body data-dsh-deepclaude${dark ? ' data-ds-dark-theme' : ''}>
   <div class="preview">
-    <div class="preview-head">Usage card · 770px Composer column${dark ? ' · dark' : ' · light'}</div>
+    <div class="preview-head">Usage card · ${width}px ${padded ? 'Composer column' : 'column'}${dark ? ' · dark' : padded ? ' · light' : ''}</div>
     <div data-dsc-usage-seat>${card}</div>
   </div>
 </body></html>`
 
 const output = new URL('../../artifacts/visual/', import.meta.url)
 mkdirSync(output, { recursive: true })
-writeFileSync(new URL('usage-light.html', output), html(false))
-writeFileSync(new URL('usage-dark.html', output), html(true))
+for (const dark of [false, true]) {
+  const name = dark ? 'usage-dark.html' : 'usage-light.html'
+  writeFileSync(new URL(name, output), html({ width: 770, dark, padded: true }))
+}
+for (const width of [320, 360, 420, 480, 560, 600, 620, 640, 680, 720, 760, 770]) {
+  writeFileSync(new URL(`usage-w${width}.html`, output), html({ width, dark: false, padded: false }))
+}

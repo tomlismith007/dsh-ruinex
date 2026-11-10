@@ -25,9 +25,11 @@
 import type { ThemeFeature } from '../../activation.ts'
 import { mountProcessFlat } from './process-flat.ts'
 import { mountReasoningFold } from './reasoning-fold.ts'
+import { mountReasoningWindow } from './reasoning-window.ts'
 import { createProcessObserver } from './observer.ts'
 import { observerAvailable } from '../../compat/dom-observer.ts'
 import processFlatCss from './process-flat.css'
+import reasoningWindowCss from './reasoning-window.css'
 
 export const conversationProcessFeature: ThemeFeature = {
   id: 'conversation-process',
@@ -40,6 +42,12 @@ export const conversationProcessFeature: ThemeFeature = {
     document.head.append(style)
     cleanup.add(() => style.remove())
 
+    const windowStyle = document.createElement('style')
+    windowStyle.setAttribute('data-dsc-reason-window', 'true')
+    windowStyle.textContent = reasoningWindowCss
+    document.head.append(windowStyle)
+    cleanup.add(() => windowStyle.remove())
+
     // The adapters observe a live document through the ambient observer API.
     if (!observerAvailable(document)) return
 
@@ -50,5 +58,6 @@ export const conversationProcessFeature: ThemeFeature = {
     cleanup.add(() => observer.dispose())
     cleanup.add(mountProcessFlat(document, report, observer))
     cleanup.add(mountReasoningFold(document, report, observer))
+    cleanup.add(mountReasoningWindow(document, report, observer))
   },
 }

@@ -1,0 +1,83 @@
+/*
+ * The Windows caption row is part of the window chrome, not a gap above the
+ * page. The host keeps a 40px top padding and a rounded centre column. Paint the
+ * two columns through that band, then let the feature's geometry lift the
+ * conversation title, actions, utilities and tabs into it.
+ */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div {
+  --dsh-windows-content-radius: 0px;
+  background: var(--dsc-canvas) !important;
+}
+
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div::before {
+  background: transparent !important;
+}
+
+/* The preload samples this hidden fill to paint the native caption buttons. A
+   transparent sample lets the columns paint under them instead of one flat
+   strip above both surfaces. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] > span[style*="--dsw-specific-sidebar-fill"] {
+  background-color: transparent !important;
+}
+
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div > div:is(
+  :has(> [data-slot="sidebar"]),
+  [class*="_sidebarCol"]
+) {
+  box-shadow: 0 calc(-1 * var(--dsh-windows-titlebar-height, 40px)) 0 0
+    var(--dsw-specific-sidebar-fill, var(--dsc-sidebar));
+}
+
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div > div:is(
+  :has(> [data-slot="main.conversation"]),
+  [class*="_centerCol"]
+) {
+  box-shadow: 0 calc(-1 * var(--dsh-windows-titlebar-height, 40px)) 0 0 var(--dsc-canvas);
+}
+
+/* With the flow pieces fixed, the header is only the line below the caption
+   row. The host's 76/48px minimum would otherwise leave an empty strip above
+   the transcript. */
+body[data-dsh-deepclaude] [data-slot="conversation.header"] > header[data-dsc-header-band] {
+  box-sizing: border-box;
+  height: 0 !important;
+  min-height: 0 !important;
+  padding-block: 0 !important;
+  border-bottom: 1px solid var(--dsc-border);
+}
+
+body[data-dsh-deepclaude] [data-dsc-header-band-title],
+body[data-dsh-deepclaude] [data-dsc-header-band-utilities],
+body[data-dsh-deepclaude] [data-dsc-header-band-corner],
+body[data-dsh-deepclaude] [data-dsc-header-band-tabs] {
+  position: fixed !important;
+  z-index: 30 !important;
+  margin: 0 !important;
+  pointer-events: auto;
+  -webkit-app-region: no-drag !important;
+  user-select: none;
+}
+
+body[data-dsh-deepclaude] [data-dsc-header-band-title] {
+  top: var(--dsc-band-top) !important;
+  left: var(--dsc-band-left) !important;
+  max-width: var(--dsc-band-max) !important;
+  transform: translateY(-50%) !important;
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+}
+
+body[data-dsh-deepclaude] [data-dsc-header-band-utilities],
+body[data-dsh-deepclaude] [data-dsc-header-band-corner] {
+  top: var(--dsc-band-top) !important;
+  right: var(--dsc-band-right) !important;
+  transform: translateY(-50%) !important;
+}
+
+body[data-dsh-deepclaude] [data-dsc-header-band-tabs] {
+  top: var(--dsc-band-top) !important;
+  left: var(--dsc-band-left) !important;
+  width: max-content !important;
+  max-width: var(--dsc-band-max) !important;
+  transform: translate(-50%, -50%) !important;
+}

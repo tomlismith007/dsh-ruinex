@@ -64,21 +64,56 @@ test('theme tokens mount under the root markers and are removed on teardown', ()
   assert.equal(document.body.hasAttribute('data-dsh-deepclaude'), false)
 })
 
-test('the transcript column is pinned to the Composer measure', () => {
+test('the transcript column keeps the host measure and the Composer follows it', () => {
   const document = createDocument()
   const harness = createHarness()
 
   apply(harness.ctx, { document, logger: harness.logger })
 
-  // The host gives the column a viewport share (clamp 680..920) and the card a
-  // cap derived from it. Pinning only one of them splits the two boxes apart at
-  // fullscreen and inverts the gap once the column hits its 680px floor.
-  const css = document.querySelector('style[data-dsc-theme-tokens]')?.textContent ?? ''
-  const rule = css.match(/body\[data-dsh-deepclaude\] \[data-conversation-content\] \{([^}]*)\}/)
-  assert.ok(rule, 'the transcript width rule is mounted')
-  const block = rule[1] ?? ''
-  assert.match(block, /--dsh-chat-content-width:\s*var\(--dsc-composer-width\)/)
-  assert.match(block, /--dsh-composer-card-max-width:\s*calc\(var\(--dsc-composer-width\) \+ 32px\)/)
+  // The host owns the column clamp and both width handles. The theme leaves the
+  // column alone and measures the Composer against it, so a resize moves one box
+  // and the other follows instead of drifting apart.
+  const css = Array.from(document.querySelectorAll('style'))
+    .map(style => style.textContent ?? '')
+    .join('\n')
+  assert.doesNotMatch(css, /--dsh-chat-content-width:\s*var\(--dsc-composer-width\)/)
+  assert.doesNotMatch(css, /--dsh-composer-card-max-width:\s*calc\(var\(--dsc-composer-width\)/)
+  assert.match(css, /var\(--dsh-chat-content-width, 770px\) \+ 32px/)
+
+  harness.dispose()
+})
+
+test('the host fullscreen right panel keeps the centre column out of its paint', () => {
+  const document = createDocument()
+  document.body.insertAdjacentHTML('beforeend', `
+    <div data-slot="root">
+      <div id="frame" data-rightbar-fullscreen>
+        <div id="centre" class="mP3x-q_centerCol"></div>
+        <div class="mP3x-q_rightbarCol">
+          <div id="panel" data-sidebar-right-panel data-sidebar-right-open></div>
+        </div>
+      </div>
+    </div>
+  `)
+  const harness = createHarness()
+
+  apply(harness.ctx, { document, logger: harness.logger })
+
+  const frame = document.querySelector<HTMLElement>('#frame')
+  const centre = document.querySelector<HTMLElement>('#centre')
+  const panel = document.querySelector<HTMLElement>('#panel')
+  assert.ok(frame)
+  assert.ok(centre)
+  assert.ok(panel)
+  assert.equal(document.defaultView?.getComputedStyle(centre).visibility, 'hidden')
+  assert.equal(document.defaultView?.getComputedStyle(centre).pointerEvents, 'none')
+
+  panel.removeAttribute('data-sidebar-right-open')
+  assert.equal(document.defaultView?.getComputedStyle(centre).visibility, 'visible')
+  panel.setAttribute('data-sidebar-right-open', '')
+
+  frame.removeAttribute('data-rightbar-fullscreen')
+  assert.equal(document.defaultView?.getComputedStyle(centre).visibility, 'visible')
 
   harness.dispose()
 })
@@ -116,12 +151,13 @@ test('the blank-session workspace row takes the Composer card\'s box, not the he
     .join('\n')
   // The host boxes the row with the hero — the Composer column plus one side
   // clearance per edge — so a row that inherits it sits in a gutter left of the
-  // card. The theme measures the row against the card and centres it on the same
-  // axis; the clearance is subtracted so a narrow window keeps both boxes equal.
+  // card. The theme measures the row against the host column and centres it on
+  // the same axis; the clearance is subtracted so a narrow window keeps both
+  // boxes equal.
   const row = css.match(/\[class\*="_heroWorkspaceRow"\] \{[^}]*\}/)?.[0] ?? ''
   assert.match(
     row,
-    /width: min\(var\(--dsc-composer-width\), calc\(100% - 2 \* var\(--dsh-composer-side-clearance, 16px\)\)\);/,
+    /width: min\(calc\(var\(--dsh-chat-content-width, 770px\) \+ 32px\), calc\(100% - 2 \* var\(--dsh-composer-side-clearance, 16px\)\)\);/,
   )
   assert.match(row, /margin: var\(--dsc-composer-row-gap\) auto 0;/)
   assert.match(row, /padding: 0;/)

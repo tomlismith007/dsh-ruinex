@@ -2,6 +2,7 @@ node_modules/
 /lib/
 .cache/
 artifacts/
+.debug/
 dsh-claude-style/
 dsh-claude-desktop-theme/
 *.log

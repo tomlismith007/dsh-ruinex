@@ -60,6 +60,17 @@ _Avoid_: "bottom panel" when the plugin-owned workbench is meant.
 The combined right sidebar + bottom workbench layout.
 _Avoid_: "workbench" alone.
 
+**预览文件导航树 (Preview Files navigator)**:
+The host-owned tree DSH 0.2.2 draws inside a file preview as `[data-files-navigator]`. It owns the preview's tree/content split, resize divider, placement mode and show/hide state; the theme may paint it on the leading edge and make the Files tab's existing mark a forwarding control, but must not float the Files tab set around it or adopt it as the Files page.
+_Avoid_: "Files tree" when the preview-owned navigator is meant.
+
+**标题栏带 (Caption band)**:
+The Windows desktop's 40px native caption row above every column. On the
+conversation page the theme places the existing session title, action, utility
+and view-tab boxes in that row with fixed geometry; it does not move those host
+nodes or take over the native menu and window controls.
+_Avoid_: "top bar" when the native caption row is meant.
+
 **使用卡 (Usage card)**:
 The theme-owned blank-session token card under the greeting: two whole-history donuts (workspace share, input/output share with cache excluded), a 26-week daily heatmap, and a seven-day bar chart. The card reads one v2 snapshot and never opens a session log itself.
 _Avoid_: "usage heatmap" when the whole card is meant.

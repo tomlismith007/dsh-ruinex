@@ -1,52 +1,30 @@
 /*
- * The running line: one blue row, at the run's own row.
+ * The running line: the host's own row, its words replaced.
  *
- * `compat/tool-call-groups.ts` marks the trailing run's disclosure with
- * `data-dsc-running-line` while the turn works through it, so the row already
- * sits where the reader is looking. This sheet paints that row the way the host
- * paints its running row — colour, type size, whale and clock — and hides the
- * host's own row so exactly one indicator is visible.
+ * The host renders one row while a turn works: a status sentence, a divider and
+ * an inline content strip holding the whale and the words. The adapter writes
+ * `data-dsc-running-phrase` and `data-dsc-running-clock` on that inner strip and
+ * `data-dsc-running-line` on the row; this sheet hides the host's words inside
+ * the strip and paints the phrase and clock from the attributes, after the whale.
  *
- * The host row is hidden, never removed: React keeps rendering it,
- * `compat/running-line.ts` reads its clock text and clones its whale, and the
- * theme never moves a host node. The hide is gated on a line actually standing
- * in for it, so a grouping failure leaves the native indicator visible.
+ * The row keeps the host's own layout: its column, its divider, its hidden live
+ * region and its clock ticks. No node is moved, cloned or replaced.
  *
- * Specificity: this sheet is installed after `tool-calls.css`, and each rule
- * here carries one attribute more than the ported rule it replaces.
+ * Gating: `data-dsc-running-active` sits on the document element only while a
+ * row is written, so a DOM without the adapter keeps the host's words visible.
  */
 
-html[data-dsc-running-active] [data-chat-running] {
-  display: none !important;
-}
-
-/* Host running-row type: 2px below body text, on the host's own 22px line. */
-body[data-dsh-deepclaude] [data-dsc-tool-group-toggle][data-dsc-running-line] {
-  gap: 6px;
-  color: var(--dsw-alias-label-deep-diving);
-  font-size: calc(var(--dsh-content-font-size, 14px) - 2px);
-  line-height: calc(22px + var(--dsh-content-font-delta, 0px));
-}
-
-/* The fold's own roll keeps the tool text for its expanded rows; the line's
-   phrase replaces it, so the roll is not painted at all. */
-body[data-dsh-deepclaude] [data-dsc-tool-group-toggle][data-dsc-running-line] [data-dsc-tool-roll] {
+html[data-dsc-running-active] [class*="_runningContent"] > [class*="_runningText"] {
   display: none;
 }
 
-/* The fold's own roll is a 24px line box; the line keeps the same height so the
-   transcript never shifts when the row flips between the line and its summary. */
-body[data-dsh-deepclaude] [data-dsc-tool-group-toggle][data-dsc-running-line] [data-dsc-running-phrase],
-body[data-dsh-deepclaude] [data-dsc-tool-group-toggle][data-dsc-running-line] [data-dsc-running-clock] {
-  line-height: 24px;
-}
-
 /* The line's own label: the activity phrase, shimmering in the host's blue. */
-body[data-dsh-deepclaude] [data-dsc-tool-group-toggle][data-dsc-running-line] [data-dsc-running-phrase] {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+[data-dsc-running-phrase]::before {
+  content: attr(data-dsc-running-phrase);
+  order: 1;
+  flex: none;
+  font-size: calc(var(--dsh-content-font-size, 14px) - 2px);
+  line-height: calc(22px + var(--dsh-content-font-delta, 0px));
   background-image: linear-gradient(90deg,
     var(--dsw-alias-label-deep-diving) 0% 40%,
     var(--dsw-alias-label-deep-diving-shimmer, var(--dsw-alias-label-deep-diving)) 50%,
@@ -58,24 +36,28 @@ body[data-dsh-deepclaude] [data-dsc-tool-group-toggle][data-dsc-running-line] [d
   animation: dsc-tool-text-shine 2400ms linear infinite;
 }
 
-body[data-dsh-deepclaude] [data-dsc-tool-group-toggle][data-dsc-running-line] [data-dsc-running-icon] {
-  width: calc(14px + var(--dsh-content-font-delta, 0px));
-  height: calc(14px + var(--dsh-content-font-delta, 0px));
+[data-dsc-running-clock]::after {
+  content: attr(data-dsc-running-clock);
+  order: 2;
   flex: none;
-}
-
-body[data-dsh-deepclaude] [data-dsc-tool-group-toggle][data-dsc-running-line] [data-dsc-running-clock] {
   color: var(--dsw-alias-label-deep-diving);
+  font-size: calc(var(--dsh-content-font-size, 14px) - 3px);
+  line-height: calc(22px + var(--dsh-content-font-delta, 0px));
   font-variant-numeric: tabular-nums;
 }
 
 /* A reopened turn can start without a duration; no clock, no gap. */
-body[data-dsh-deepclaude] [data-dsc-tool-group-toggle][data-dsc-running-line] [data-dsc-running-clock]:empty {
-  display: none;
+[data-dsc-running-clock=""]::after {
+  content: none;
+}
+
+@keyframes dsc-tool-text-shine {
+  from { background-position: 100% 0; }
+  to { background-position: 0% 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  body[data-dsh-deepclaude] [data-dsc-tool-group-toggle][data-dsc-running-line] [data-dsc-running-phrase] {
+  [data-dsc-running-phrase]::before {
     animation: none;
     background-image: none;
     -webkit-text-fill-color: currentColor;

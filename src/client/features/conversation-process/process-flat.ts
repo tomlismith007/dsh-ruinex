@@ -6,8 +6,10 @@
  * other road: once the work has settled, it folds the group through the host's
  * own disclosure button, and the header it leaves behind carries the figures the
  * host's title does not — how many thoughts, notes, calls and records the group
- * holds. While the turn is still running, or when the round ended without an
- * answer, the group stays open: the work is the only sign of what happened.
+ * holds. A run the host does not group keeps its body open and still gets those
+ * figures in the header. While the turn is still running, or when the round ended
+ * without an answer, the group stays open and the host's live words stay: the
+ * work is the only sign of what happened.
  *
  * Nothing here owns host state. The fold is a click on the host's button, kept
  * out of the reader's caret and scroll position; the reader's own click on the
@@ -230,8 +232,10 @@ export function mountProcessFlat(
     if (!group.isConnected) return
     const button = headerOf(group)
     if (button === null) return
+    // The host does not fold an ungrouped run; its body stays open. The header
+    // still gets the figures: the host's own sentence names kinds, never amounts.
     if (expandedModeOf(group)) {
-      clearSummary(group)
+      writeSummary(group, button)
       return
     }
     const phase = phaseOf(button)
@@ -259,7 +263,10 @@ export function mountProcessFlat(
     } else {
       attempts.delete(group)
     }
-    if (button.getAttribute('aria-expanded') === 'true') clearSummary(group)
+    // The counted sentence belongs to the settled group, whether the reader has
+    // it open or closed: opening the rows must not swap the header's wording.
+    // A running group keeps the host's own words, which carry the live activity.
+    if (phase === 'running') clearSummary(group)
     else writeSummary(group, button)
   }
 

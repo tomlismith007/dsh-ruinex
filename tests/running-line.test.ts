@@ -4,19 +4,18 @@ import { JSDOM } from 'jsdom'
 import { activateTheme } from '../src/client/activation.ts'
 import type { ThemeHostContext, ThemeLogger } from '../src/client/activation.ts'
 import { toolCallsFeature } from '../src/client/features/tool-calls/mount.ts'
-import { hostSelectors } from '../src/client/compat/host-dom.ts'
-import { runningActivity, runningClock, runningPhrase } from '../src/client/features/tool-calls/running-phrase.ts'
+import runningLineCss from '../src/client/features/tool-calls/running-line.css'
+import { runningClock, runningPhrase } from '../src/client/features/tool-calls/running-phrase.ts'
 
 /**
- * The grouping adapter and the running line are renderer code: they read
- * `MutationObserver` and `Element` as globals. Node has neither, so a test
- * lends the document's own globals for its duration.
+ * The running line is renderer code: it reads `MutationObserver` and `Element`
+ * as globals. Node has neither, so a test lends the document its own for its
+ * duration.
  */
 function useDomGlobals(dom: JSDOM): () => void {
   const scope = globalThis as unknown as Record<string, unknown>
   const names = ['window', 'document', 'MutationObserver', 'Element', 'HTMLElement', 'Node'] as const
   const saved = names.map(name => [name, scope[name]] as const)
-  // jsdom has no media queries; the adapters only ask whether motion is reduced.
   const view = dom.window as unknown as { matchMedia?: unknown }
   if (typeof view.matchMedia !== 'function') {
     view.matchMedia = (query: string) => ({
@@ -77,35 +76,38 @@ function flush(): Promise<void> {
 const FLOW = `<!doctype html><html lang="zh-CN"><head></head><body data-dsh-deepclaude>
   <main data-slot="main.conversation">
     <div data-slot="conversation.chat.flow" id="flow">
-      <div data-chat-flow-kind="assistant-step" data-chat-group-part="reasoning" data-chat-turn="turn-1">
-        <div data-variant="think" data-state="STATE"><div data-disclosure-row="true"><span>思考</span></div></div>
-      </div>
+      <div data-chat-flow-kind="assistant-step" data-chat-turn="turn-1"></div>
     </div>
   </main>
 </body></html>`
 
 /**
- * The host row the line borrows from: it stays in the DOM (hidden by the
- * running-line sheet) and remains the only source of the elapsed time.
+ * The host row the line writes on: the host keeps rendering it, the sheet hides
+ * the host's words inside the content strip and paints the phrase and clock
+ * from the attributes, after the whale.
  */
-function addHostRow(document: Document, text = '深度求索中 用时 3分42秒'): Element {
-  const host = hostSelectors(document)
+function addHostRow(document: Document, text = '深度求索中 用时 3分42秒'): { row: Element; content: Element } {
   const row = document.createElement('div')
+  row.className = 'icaHSq_running'
   row.setAttribute('data-chat-running', '')
-  row.className = host.chatViewRunning.slice(1)
-  const icon = document.createElement('span')
-  icon.className = host.chatViewRunningIcon.slice(1)
   const content = document.createElement('span')
-  content.textContent = text
-  row.append(icon, content)
+  content.className = 'icaHSq_runningContent'
+  const icon = document.createElement('span')
+  icon.className = 'icaHSq_runningIcon'
+  const words = document.createElement('span')
+  words.className = 'icaHSq_runningText'
+  words.textContent = text
+  content.append(icon, words)
+  row.append(content)
   document.querySelector('#flow')!.append(row)
-  return row
+  return { row, content }
 }
 
-function createDocument(state: 'running' | 'ok', withHostRow = true): JSDOM {
-  const dom = new JSDOM(FLOW.replace('STATE', state), { url: 'http://localhost/' })
-  if (withHostRow) addHostRow(dom.window.document)
-  return dom
+function createDocument(withHostRow = true): { dom: JSDOM; row: Element | null; content: Element | null } {
+  const dom = new JSDOM(FLOW, { url: 'http://localhost/' })
+  if (!withHostRow) return { dom, row: null, content: null }
+  const { row, content } = addHostRow(dom.window.document)
+  return { dom, row, content }
 }
 
 /** Mount, run the assertions, and always release the observer and its ticker. */
@@ -132,139 +134,106 @@ async function withTheme(
   }
 }
 
-test('a pure-thinking turn keeps one row, and that row is the running line', async () => {
-  const dom = createDocument('running')
+test('the line writes on the host row and its strip, and leaves both alone', async () => {
+  const { dom, row, content } = createDocument()
   const harness = createHarness()
 
-  await withTheme(dom, harness, async document => {
-    const toggle = document.querySelector<HTMLElement>('button[data-dsc-tool-group-toggle]')
-    assert.ok(toggle)
-    assert.equal(toggle.getAttribute('data-dsc-running-line'), 'thinking')
-    assert.equal(toggle.hasAttribute('data-dsc-tool-live'), true)
-    assert.equal(toggle.querySelector('[data-dsc-running-phrase]')?.textContent, '大肥鱼正在思考')
-    // The thought itself folds into the row instead of staying a second indicator.
-    const thought = document.querySelector('[data-chat-group-part="reasoning"]')
-    assert.equal(thought?.getAttribute('data-dsc-tool-group-member'), 'closed')
-    // One indicator: the host's own row is hidden by the sheet, never moved.
-    const sheet = document.querySelector('style[data-dsc-running-line-style]')
-    assert.ok(sheet)
-    assert.match(sheet.textContent ?? '', /\[data-chat-running\]\s*\{\s*display: none !important/)
-    assert.equal(document.querySelector('#flow > [data-chat-running]')?.parentElement?.id, 'flow')
-    // The hide is gated on the line existing: no line, no takeover.
+  await withTheme(dom, harness, async () => {
+    assert.ok(row)
+    assert.ok(content)
+    assert.equal(row.getAttribute('data-dsc-running-line'), 'thinking')
+    assert.equal(content.getAttribute('data-dsc-running-phrase'), '大肥鱼正在思考')
+    assert.equal(content.getAttribute('data-dsc-running-clock'), '用时 3分42秒')
+    // The host's own nodes stay: no clone, no replacement, no second row.
+    assert.equal(row.children.length, 1)
+    assert.equal(content.children.length, 2)
+    assert.equal(row.textContent, '深度求索中 用时 3分42秒')
     assert.equal(document.documentElement.hasAttribute('data-dsc-running-active'), true)
   })
 
   assert.deepEqual(harness.failures, [])
 })
 
-test('the line borrows the host icon and clock, and gives them back on dispose', async () => {
-  const dom = createDocument('running')
+test('a streaming answer renames the line, and releasing the stream gives it back', async () => {
+  const { dom, content } = createDocument()
   const harness = createHarness()
-  const host = hostSelectors(dom.window.document)
 
   await withTheme(dom, harness, async document => {
-    const toggle = document.querySelector<HTMLElement>('button[data-dsc-tool-group-toggle]')
-    assert.ok(toggle)
-    const icon = toggle.querySelector('[data-dsc-running-icon]')
-    assert.ok(icon)
-    assert.equal(icon.className, host.chatViewRunningIcon.slice(1))
-    assert.equal(icon.getAttribute('aria-hidden'), 'true')
-    assert.equal(toggle.firstElementChild, icon)
-    const clock = toggle.querySelector('[data-dsc-running-clock]')
-    assert.equal(clock?.textContent, '用时 3分42秒')
-    assert.equal(clock?.getAttribute('aria-hidden'), 'true')
-    const phrase = toggle.querySelector('[data-dsc-running-phrase]')
-    assert.equal(phrase?.getAttribute('role'), 'status')
+    const reply = document.createElement('span')
+    reply.setAttribute('data-streaming', '')
+    reply.textContent = 'hi'
+    document.querySelector('#flow > [data-chat-flow-kind]')!.append(reply)
+    await flush()
+    assert.equal(content?.getAttribute('data-dsc-running-phrase'), '大肥鱼在写回答')
+
+    reply.remove()
+    await flush()
+    assert.equal(content?.getAttribute('data-dsc-running-phrase'), '大肥鱼正在思考')
   })
 
+  assert.deepEqual(harness.failures, [])
+})
+
+test('a row without the host strip keeps the host words rather than hiding them', async () => {
+  const dom = new JSDOM(FLOW, { url: 'http://localhost/' })
   const document = dom.window.document
-  assert.equal(document.querySelector('[data-dsc-running-icon]'), null)
-  assert.equal(document.querySelector('[data-dsc-running-clock]'), null)
-  assert.equal(document.querySelector('[data-dsc-running-phrase]'), null)
-  assert.equal(document.querySelector('style[data-dsc-running-line-style]'), null)
-  assert.equal(document.documentElement.hasAttribute('data-dsc-running-active'), false)
-  assert.deepEqual(harness.failures, [])
-})
-
-const RUN_WITH_REPLY = `<!doctype html><html lang="zh-CN"><head></head><body data-dsh-deepclaude>
-  <main data-slot="main.conversation">
-    <div data-slot="conversation.chat.flow" id="flow">
-      <div data-chat-flow-kind="tool-call" data-chat-turn="turn-1">
-        <div data-chat-call-id="call-1">
-          <div data-tool="read" data-state="ok"><span class="_summary">读取 a.ts</span></div>
-        </div>
-      </div>
-      <div data-chat-flow-kind="assistant-step" data-chat-turn="turn-1">正在写回答…</div>
-    </div>
-  </main>
-</body></html>`
-
-test('reply text does not end the turn: the line stays on the run and names the reply', async () => {
-  const dom = new JSDOM(RUN_WITH_REPLY, { url: 'http://localhost/' })
-  addHostRow(dom.window.document)
+  const row = document.createElement('div')
+  row.setAttribute('data-chat-running', '')
+  row.textContent = '深度求索中'
+  document.querySelector('#flow')!.append(row)
   const harness = createHarness()
 
-  await withTheme(dom, harness, async document => {
-    const toggle = document.querySelector<HTMLElement>('button[data-dsc-tool-group-toggle]')
-    assert.ok(toggle)
-    // The run is settled and the answer is streaming, but the turn is still open:
-    // the row must not flip back to its counts summary while the turn works.
-    assert.equal(toggle.getAttribute('data-dsc-running-line'), 'reply')
-    assert.equal(toggle.querySelector('[data-dsc-running-phrase]')?.textContent, '大肥鱼在写回答')
-  })
-
-  assert.deepEqual(harness.failures, [])
-})
-
-test('a settled run with the turn still open shows the idle line', async () => {
-  const dom = createDocument('ok')
-  const harness = createHarness()
-
-  await withTheme(dom, harness, async document => {
-    const toggle = document.querySelector<HTMLElement>('button[data-dsc-tool-group-toggle]')
-    assert.ok(toggle)
-    assert.equal(toggle.getAttribute('data-dsc-running-line'), 'idle')
-    assert.equal(toggle.querySelector('[data-dsc-running-phrase]')?.textContent, '大肥鱼在吃白饭')
-  })
-
-  assert.deepEqual(harness.failures, [])
-})
-
-test('once the turn ends the thought returns to its native disclosure', async () => {
-  const dom = createDocument('ok', false)
-  const harness = createHarness()
-
-  await withTheme(dom, harness, async document => {
-    assert.equal(document.querySelector('button[data-dsc-tool-group-toggle]'), null)
-    const thought = document.querySelector('[data-chat-group-part="reasoning"]')
-    assert.equal(thought?.hasAttribute('data-dsc-tool-group-member'), false)
+  await withTheme(dom, harness, async () => {
+    assert.equal(row.hasAttribute('data-dsc-running-line'), false)
     assert.equal(document.documentElement.hasAttribute('data-dsc-running-active'), false)
   })
 
   assert.deepEqual(harness.failures, [])
 })
 
-test('the activity names what the fish is doing', () => {
-  assert.equal(runningActivity('reasoning', undefined, true), 'thinking')
-  assert.equal(runningActivity('read', undefined, true), 'read')
-  assert.equal(runningActivity('command', undefined, true), 'command')
-  assert.equal(runningActivity('tool', undefined, true), 'tool')
-  assert.equal(runningActivity('tool', { action: 'write', name: 'notes.txt' }, true), 'write')
-  assert.equal(runningActivity('tool', { action: 'edit', name: 'notes.txt' }, true), 'edit')
-  assert.equal(runningActivity('tool', { action: 'edit', name: 'src/client/index.ts' }, true), 'code')
-  assert.equal(runningActivity('tool', undefined, false), 'idle')
+test('dispose takes the attributes back and leaves the host row as it was', async () => {
+  const { dom, row, content } = createDocument()
+  const harness = createHarness()
+
+  await withTheme(dom, harness, async () => {
+    assert.equal(row?.hasAttribute('data-dsc-running-line'), true)
+  })
+
+  assert.equal(row?.isConnected, true)
+  assert.equal(row?.hasAttribute('data-dsc-running-line'), false)
+  assert.equal(content?.hasAttribute('data-dsc-running-phrase'), false)
+  assert.equal(content?.hasAttribute('data-dsc-running-clock'), false)
+  assert.equal(dom.window.document.documentElement.hasAttribute('data-dsc-running-active'), false)
+  assert.deepEqual(harness.failures, [])
+})
+
+test('without a host row nothing is written and nothing is hidden', async () => {
+  const { dom } = createDocument(false)
+  const harness = createHarness()
+
+  await withTheme(dom, harness, async document => {
+    assert.equal(document.documentElement.hasAttribute('data-dsc-running-active'), false)
+    assert.equal(document.querySelector('[data-dsc-running-line]'), null)
+  })
+
+  assert.deepEqual(harness.failures, [])
+})
+
+test('the sheet paints the line inside the host strip, only while a row is written', () => {
+  assert.match(
+    runningLineCss,
+    /html\[data-dsc-running-active\] \[class\*="_runningContent"\] > \[class\*="_runningText"\]\s*\{\s*display:\s*none/u,
+  )
+  assert.match(runningLineCss, /content:\s*attr\(data-dsc-running-phrase\)/u)
+  assert.match(runningLineCss, /content:\s*attr\(data-dsc-running-clock\)/u)
+  // The row keeps the host's own layout: no column squeeze, no hidden row.
+  assert.doesNotMatch(runningLineCss, /\[data-chat-running\]\s*\{[^}]*display/u)
+  assert.doesNotMatch(runningLineCss, /\[data-chat-running\]\s*\{\s*display:\s*none/u)
 })
 
 test('every activity has a phrase, and the clock reads the host duration', () => {
   assert.equal(runningPhrase('thinking', 'zh'), '大肥鱼正在思考')
-  assert.equal(runningPhrase('read', 'zh'), '大肥鱼在读文件')
-  assert.equal(runningPhrase('write', 'zh'), '大肥鱼在写文件')
-  assert.equal(runningPhrase('edit', 'zh'), '大肥鱼在改文件')
-  assert.equal(runningPhrase('code', 'zh'), '大肥鱼在改代码')
-  assert.equal(runningPhrase('command', 'zh'), '大肥鱼在运行命令')
-  assert.equal(runningPhrase('tool', 'zh'), '大肥鱼在调用工具')
   assert.equal(runningPhrase('reply', 'zh'), '大肥鱼在写回答')
-  assert.equal(runningPhrase('idle', 'zh'), '大肥鱼在吃白饭')
   assert.equal(runningPhrase('thinking', 'en'), 'The big fat fish is thinking')
   assert.equal(runningClock('3分42秒', 'zh'), '用时 3分42秒')
   assert.equal(runningClock('1m 20s', 'en'), 'for 1m 20s')

@@ -1,5 +1,14 @@
 export type Disposer = () => void
 
+/** Mount one bundled style sheet as a `<style>` element owned by the scope. */
+export function mountStyle(document: Document, marker: string, css: string): Disposer {
+  const style = document.createElement('style')
+  style.setAttribute(marker, 'true')
+  style.textContent = css
+  document.head.append(style)
+  return () => style.remove()
+}
+
 /** Owns the teardown of one feature or one activation. Release is reverse-order and failure-isolated. */
 export class CleanupScope {
   private readonly cleanups: Disposer[] = []

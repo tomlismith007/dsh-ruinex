@@ -6,7 +6,13 @@ import type { ThemeLogger } from '../src/client/activation.ts'
 import { rightPanelFeature } from '../src/client/features/right-panel/mount.ts'
 import { mountPanelSeam } from '../src/client/features/right-panel/panel-seam.ts'
 import { FIELD_ATTRIBUTE, HEADER_ATTRIBUTE, NOMATCH_ATTRIBUTE, ROW_ATTRIBUTE, TOGGLE_ATTRIBUTE, TREE_ATTRIBUTE, mountFilesPane } from '../src/client/features/right-panel/files-pane.ts'
+import { mountPaneChrome } from '../src/client/features/right-panel/pane-chrome.ts'
 import { mountRightPanes } from '../src/client/features/right-panel/right-panes.ts'
+import {
+  PREVIEW_TREE_SOURCE_ATTRIBUTE,
+  PREVIEW_TREE_SWITCH_ATTRIBUTE,
+  mountPreviewTreeSide,
+} from '../src/client/features/right-panel/preview-tree-side.ts'
 import type { SidebarRightPort } from '../src/client/contracts/right-panel.ts'
 
 const logger: ThemeLogger = { error() {} }
@@ -22,7 +28,7 @@ function panelDocument() {
           </div>
           <div data-dockkit-content="files">
             <div data-files-root>
-              <div class="header"><span>Files</span></div>
+              <div class="header"><span data-files-path>Files</span></div>
               <div data-files-body>
                 <div data-files-entry="file" data-files-path="src/app.ts"><button>app.ts</button></div>
                 <div data-files-entry="file" data-files-path="README.md"><button>README.md</button></div>
@@ -54,6 +60,269 @@ test('the right panel mounts the card, chrome and Files page-header sheets and r
   assert.equal(document.querySelector('style[data-dsc-right-panel-frame]'), null)
   assert.equal(document.querySelector('style[data-dsc-right-panel-style]'), null)
   assert.equal(document.querySelector('style[data-dsc-right-panel-files-header]'), null)
+})
+
+test('the preview navigator is dressed on the leading edge in host and theme modes', () => {
+  const dom = panelDocument()
+  const document = dom.window.document
+  const dispose = activateTheme({ effect() {} }, { document, logger, features: [rightPanelFeature], host: {} })
+
+  const css = document.querySelector('style[data-dsc-right-panel-files-header]')?.textContent ?? ''
+  assert.match(css, /\[data-sidebar-right-panel\] \[data-textpreview-content\] > \[data-files-navigator\]/u)
+  assert.match(css, /order: -1/u)
+  assert.match(css, /border-right: 1px solid var\(--dsc-rp-border\)/u)
+  assert.match(css, /\[data-files-navigator-mode="push"\],[\s\S]*position: relative/u)
+  assert.match(css, /\[data-dsc-preview-tree-switch\]/u)
+  assert.doesNotMatch(css, /\[data-dsc-preview-tree-toggle\]/u)
+  assert.doesNotMatch(css, /\[data-dsc-files-navigator="theme"\]/u)
+
+  dispose()
+})
+
+test('the Files tree leaves the host file-type artwork alone', () => {
+  const dom = panelDocument()
+  const document = dom.window.document
+  const dispose = activateTheme({ effect() {} }, { document, logger, features: [rightPanelFeature], host: {} })
+
+  const css = document.querySelector('style[data-dsc-right-panel-style]')?.textContent ?? ''
+  assert.doesNotMatch(css, /\[data-files-entry="file"\][\s\S]*?> svg \{[^}]*display: none/u)
+  assert.doesNotMatch(css, /\[data-files-entry="directory"\][\s\S]*?::before \{[^}]*mask:/u)
+  assert.doesNotMatch(css, /--dsc-rp-icon-file(?:-code)?:/u)
+
+  dispose()
+})
+
+test('the leading preview tree keeps the host resize direction', () => {
+  const dom = new JSDOM(`<!doctype html><html lang="en"><body>
+    <div data-sidebar-right-panel="push" data-sidebar-right-open>
+      <div data-textpreview-content>
+        <div data-textpreview-document></div>
+        <aside data-files-navigator="pane" data-files-navigator-mode="push" data-files-root="D:\\repo">
+          <div data-files-navigator-resize></div>
+          <div data-files-body></div>
+        </aside>
+      </div>
+    </div>
+  </body></html>`)
+  const document = dom.window.document
+  const seam = document.querySelector<HTMLElement>('[data-files-navigator-resize]')
+  assert.notEqual(seam, null)
+  if (seam === null) return
+
+  let width = 260
+  let origin = 0
+  seam.addEventListener('pointerdown', event => { origin = (event as PointerEvent).clientX })
+  seam.addEventListener('pointermove', event => { width = width + origin - (event as PointerEvent).clientX })
+  seam.addEventListener('keydown', event => {
+    if (event.key === 'ArrowRight') width += 20
+    else if (event.key === 'ArrowLeft') width -= 20
+  })
+
+  const dispose = mountPreviewTreeSide(document)
+  const pointer = (type: string, clientX: number) => {
+    const event = new dom.window.MouseEvent(type, { bubbles: true, cancelable: true, clientX })
+    Object.defineProperty(event, 'pointerId', { value: 1 })
+    return event
+  }
+
+  seam.dispatchEvent(pointer('pointerdown', 300))
+  seam.dispatchEvent(pointer('pointermove', 340))
+  assert.equal(width, 300, 'dragging the leading tree right widens it through the host handler')
+
+  seam.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }))
+  assert.equal(width, 320, 'the left arrow is mirrored to the host right arrow on a leading tree')
+
+  assert.doesNotThrow(() => {
+    document.body.dispatchEvent(pointer('pointerdown', 200))
+    document.body.dispatchEvent(pointer('pointermove', 240))
+  }, 'a pointer stream outside the navigator seam is left alone')
+
+  dispose()
+})
+
+test('the Files tab mark is the persistent preview-tree switch', async () => {
+  const dom = new JSDOM(`<!doctype html><html lang="en"><head></head><body data-dsh-deepclaude="true">
+    <div data-sidebar-right-panel="push" data-sidebar-right-open>
+      <div data-dockkit-pane>
+        <div data-dockkit-strip>
+          <div data-dockkit-tab data-dsc-files-tab aria-selected="true"><span data-dockkit-tab-title><span data-dsc-files-mark></span>Files</span></div>
+          <div data-dockkit-tab><span data-dockkit-tab-title>AGENTS.md</span></div>
+        </div>
+        <div data-dockkit-content="preview">
+          <button type="button" data-files-navigator-toggle aria-expanded="true">Hide file tree</button>
+          <div data-textpreview-content>
+            <div data-textpreview-document></div>
+            <aside data-files-navigator="pane" data-files-navigator-mode="overlay" data-files-root="D:\\repo">
+              <div data-files-navigator-resize></div>
+              <div data-files-body></div>
+            </aside>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body></html>`)
+  const document = dom.window.document
+  const tab = document.querySelector<HTMLElement>('[data-dsc-files-tab]')
+  const mark = document.querySelector<HTMLElement>('[data-dsc-files-mark]')
+  const source = document.querySelector<HTMLButtonElement>('[data-files-navigator-toggle]')
+  const navigator = document.querySelector<HTMLElement>('[data-files-navigator]')
+  assert.ok(tab)
+  assert.ok(mark)
+  assert.ok(source)
+  assert.ok(navigator)
+  if (tab === null || mark === null || source === null || navigator === null) return
+  let tabClicks = 0
+  tab.addEventListener('click', () => { tabClicks += 1 })
+  source.addEventListener('click', () => {
+    const open = source.getAttribute('aria-expanded') !== 'true';
+    source.setAttribute('aria-expanded', String(open));
+    navigator.hidden = !open;
+  });
+  navigator.hidden = false;
+
+  const dispose = mountPreviewTreeSide(document, report)
+  assert.equal(mark.getAttribute(PREVIEW_TREE_SWITCH_ATTRIBUTE), '')
+  assert.equal(mark.getAttribute('aria-expanded'), 'true')
+  assert.equal(mark.title, 'Hide file tree')
+  assert.equal(document.querySelector('[data-dsc-preview-tree-toggle]'), null)
+  assert.equal(source.getAttribute(PREVIEW_TREE_SOURCE_ATTRIBUTE), '')
+
+  mark.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, cancelable: true }))
+  assert.equal(source.getAttribute('aria-expanded'), 'false')
+  assert.equal(navigator.hidden, true)
+  assert.equal(mark.getAttribute('aria-expanded'), 'false')
+  assert.equal(mark.title, 'Show file tree')
+  assert.equal(tabClicks, 0, 'the mark toggles without activating its tab')
+
+  mark.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, cancelable: true }))
+  assert.equal(source.getAttribute('aria-expanded'), 'true')
+  assert.equal(navigator.hidden, false)
+  assert.equal(mark.getAttribute('aria-expanded'), 'true')
+
+  document.querySelector('[data-dockkit-content="preview"]')?.remove()
+  await new Promise(resolve => setTimeout(resolve, 10))
+  assert.equal(mark.hasAttribute(PREVIEW_TREE_SWITCH_ATTRIBUTE), false)
+
+  dispose()
+  assert.equal(source.hasAttribute(PREVIEW_TREE_SOURCE_ATTRIBUTE), false)
+})
+
+test('opening a file from the Files page brings the preview tree up with it', async () => {
+  const dom = new JSDOM(`<!doctype html><html lang="en"><head></head><body data-dsh-deepclaude="true">
+    <div data-sidebar-right-panel="push" data-sidebar-right-open>
+      <div data-dockkit-pane>
+        <div data-dockkit-strip>
+          <div data-dockkit-tab data-dsc-files-tab aria-selected="true"><span data-dockkit-tab-title><span data-dsc-files-mark></span>Files</span></div>
+        </div>
+        <div data-dockkit-content="files">
+          <div data-files-root>
+            <div data-files-body>
+              <div data-files-entry="file" data-files-path="AGENTS.md"><button>AGENTS.md</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body></html>`)
+  const document = dom.window.document
+  const panel = document.querySelector<HTMLElement>('[data-sidebar-right-panel]')
+  const pane = document.querySelector<HTMLElement>('[data-dockkit-pane]')
+  const row = document.querySelector<HTMLElement>('[data-files-entry="file"]')
+  assert.ok(panel)
+  assert.ok(pane)
+  assert.ok(row)
+  if (panel === null || pane === null || row === null) return
+  const dispose = mountPreviewTreeSide(document, report)
+
+  row.querySelector('button')?.click()
+  const preview = document.createElement('div')
+  preview.setAttribute('data-dockkit-content', 'preview')
+  preview.innerHTML = `
+    <button type="button" data-files-navigator-toggle aria-expanded="false">Show file tree</button>
+    <div data-textpreview-content>
+      <div data-textpreview-document></div>
+      <aside data-files-navigator="pane" data-files-navigator-mode="overlay" data-files-root="D:\\repo" hidden>
+        <div data-files-navigator-resize></div>
+        <div data-files-body></div>
+      </aside>
+    </div>`
+  pane.append(preview)
+  const source = preview.querySelector<HTMLButtonElement>('[data-files-navigator-toggle]')
+  const navigator = preview.querySelector<HTMLElement>('[data-files-navigator]')
+  assert.ok(source)
+  assert.ok(navigator)
+  if (source === null || navigator === null) return
+  source.addEventListener('click', () => {
+    const open = source.getAttribute('aria-expanded') !== 'true'
+    source.setAttribute('aria-expanded', String(open))
+    navigator.hidden = !open
+  })
+
+  await new Promise(resolve => setTimeout(resolve, 20))
+  assert.equal(source.getAttribute('aria-expanded'), 'true', 'the host navigator opens once for the selected file')
+  assert.equal(navigator.hidden, false)
+  const mark = document.querySelector<HTMLElement>('[data-dsc-files-mark]')
+  assert.equal(mark?.getAttribute('aria-expanded'), 'true')
+
+  mark?.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, cancelable: true }))
+  await new Promise(resolve => setTimeout(resolve, 20))
+  assert.equal(source.getAttribute('aria-expanded'), 'false')
+  assert.equal(navigator.hidden, true, 'a reader close is not forced open again')
+
+  document.body.append(document.createElement('div'))
+  await new Promise(resolve => setTimeout(resolve, 20))
+  assert.equal(navigator.hidden, true)
+
+  row.querySelector('button')?.click()
+  document.body.append(document.createElement('div'))
+  await new Promise(resolve => setTimeout(resolve, 60))
+  assert.equal(navigator.hidden, false, 'choosing another file from the Files page reopens the tree')
+
+  dispose()
+})
+
+test('the Files page is adopted while the preview navigator is left to the host', () => {
+  const dom = new JSDOM(`<!doctype html><html lang="en"><head></head><body data-dsh-deepclaude="true">
+    <div data-sidebar-right-panel="push" data-sidebar-right-open>
+      <div data-files-page>
+        <div class="header"><span data-files-path="D:\\repo">D:\\repo</span></div>
+        <div data-files-content>
+          <div data-files-root>
+            <div data-files-body>
+              <div data-files-entry="file" data-files-path="README.md"><button>README.md</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div data-dockkit-content="preview">
+        <div data-textpreview-content>
+          <aside data-files-navigator="preview" data-files-navigator-mode="push" data-files-root="D:\\repo">
+            <div data-files-navigator-resize></div>
+            <div data-files-body>
+              <div data-files-entry="file" data-files-path="src/app.ts"><button>app.ts</button></div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </div>
+  </body></html>`)
+  const document = dom.window.document
+  const dispose = mountFilesPane(document, report)
+
+  const page = document.querySelector<HTMLElement>('[data-files-page] [data-files-root]')
+  const navigator = document.querySelector<HTMLElement>('[data-files-navigator]')
+  assert.ok(page)
+  assert.ok(navigator)
+  const pageHeader = page.closest('[data-files-page]')?.querySelector<HTMLElement>(`[${HEADER_ATTRIBUTE}]`)
+  assert.notEqual(pageHeader?.querySelector(`[${FIELD_ATTRIBUTE}]`), null)
+  assert.notEqual(pageHeader?.querySelector(`[${TOGGLE_ATTRIBUTE}]`), null)
+  assert.equal(navigator.querySelector(`[${FIELD_ATTRIBUTE}]`), null)
+  assert.equal(navigator.querySelector(`[${TOGGLE_ATTRIBUTE}]`), null)
+  assert.equal(navigator.querySelector('[data-dsc-files-landing]'), null)
+  assert.equal(navigator.querySelector(`[${HEADER_ATTRIBUTE}]`), null)
+  assert.equal(navigator.querySelector('[data-files-navigator-resize]')?.getAttribute(HEADER_ATTRIBUTE), null)
+
+  dispose()
 })
 
 test('a rendered document reads with the reply typography, not the host defaults', () => {
@@ -271,6 +540,60 @@ test('the Files pane adds the reference filter field and narrows the tree', () =
   assert.equal(rows[1]?.hasAttribute(ROW_ATTRIBUTE), false)
 })
 
+test('a file click never opens or closes the preview navigator itself', async () => {
+  const dom = new JSDOM(`<!doctype html><html lang="en"><body>
+    <div data-sidebar-right-panel="push" data-sidebar-right-open>
+      <div data-dockkit-content="preview">
+        <button type="button" data-files-navigator-toggle aria-expanded="true"></button>
+        <button type="button" data-files-navigator-toggle aria-expanded="false"></button>
+      </div>
+      <div data-files-body>
+        <div data-files-entry="file" data-files-path="README.md"><button type="button">README.md</button></div>
+      </div>
+    </div>
+  </body></html>`)
+  const document = dom.window.document
+  const toggle = document.querySelectorAll<HTMLButtonElement>('[data-files-navigator-toggle]')[1]
+  assert.ok(toggle)
+  if (toggle === undefined) return
+  toggle.addEventListener('click', () => toggle.setAttribute('aria-expanded', 'true'))
+
+  const dispose = mountFilesPane(document, report)
+  document.querySelector<HTMLButtonElement>('[data-files-entry="file"] button')?.click()
+  await new Promise(resolve => setTimeout(resolve, 20))
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false', 'the host owns the navigator state')
+
+  dispose()
+})
+
+test('a tree hidden by the reader is not forced open by an unrelated pass', async () => {
+  const dom = new JSDOM(`<!doctype html><html lang="en"><body>
+    <div data-sidebar-right-panel="push" data-sidebar-right-open>
+      <div data-dockkit-content="preview">
+        <aside data-files-navigator="pane" data-files-navigator-mode="push" data-files-root="D:\\repo">
+          <div data-files-body></div>
+        </aside>
+        <button type="button" data-files-navigator-toggle aria-expanded="true"></button>
+      </div>
+    </div>
+  </body></html>`)
+  const document = dom.window.document
+  const toggle = document.querySelector<HTMLButtonElement>('[data-files-navigator-toggle]')
+  assert.notEqual(toggle, null)
+  if (toggle === null) return
+  toggle.addEventListener('click', () => {
+    toggle.setAttribute('aria-expanded', toggle.getAttribute('aria-expanded') === 'true' ? 'false' : 'true')
+  })
+
+  const dispose = mountFilesPane(document, report)
+  toggle.click()
+  document.body.append(document.createElement('div'))
+  await new Promise(resolve => setTimeout(resolve, 20))
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false')
+
+  dispose()
+})
+
 test('the pane layer floats host tabs into tiles, then docks them on teardown', async () => {
   const dom = new JSDOM(`<!doctype html><html lang="en"><head></head><body data-dsh-deepclaude="true">
     <div data-slot="root"><div class="frame">
@@ -374,6 +697,353 @@ test('the pane layer floats host tabs into tiles, then docks them on teardown', 
 
   assert.deepEqual(docked.sort(), ['pane-files', 'pane-t1'])
   assert.equal(surface.hasAttribute('data-dsc-panes'), false)
+})
+
+test('a pane keeps the host sidebar collapse control reachable', () => {
+  const dom = new JSDOM(`<!doctype html><html lang="en"><body>
+    <div data-sidebar-right-panel>
+      <button type="button" data-sidebar-right-toggle aria-label="Hide sidebar"></button>
+    </div>
+    <section data-dockkit-content="preview">
+      <div data-dockkit-float-grip>
+        <span data-dockkit-float-title>app.ts</span>
+        <button type="button" data-dockkit-float-close></button>
+      </div>
+      <div data-textpreview-tool="reload"></div>
+    </section>
+  </body></html>`)
+  const document = dom.window.document
+  const node = document.querySelector<HTMLElement>('[data-dockkit-content="preview"]')
+  const panel = document.querySelector<HTMLElement>('[data-sidebar-right-panel]')
+  const toggle = document.querySelector<HTMLButtonElement>('[data-sidebar-right-toggle]')
+  assert.ok(node)
+  assert.ok(panel)
+  assert.ok(toggle)
+  let collapses = 0
+  toggle.addEventListener('click', () => { collapses += 1 })
+
+  const scope = globalThis as unknown as Record<string, unknown>
+  const globals = ['HTMLElement', 'MutationObserver', 'Element', 'Node'] as const
+  const saved = globals.map(name => [name, scope[name]] as const)
+  scope.HTMLElement = dom.window.HTMLElement
+  scope.MutationObserver = dom.window.MutationObserver
+  scope.Element = dom.window.Element
+  scope.Node = dom.window.Node
+  try {
+    const chrome = mountPaneChrome(node)
+    assert.ok(chrome)
+    chrome.update({
+      kind: 'text',
+      title: 'app.ts',
+      filesRoot: null,
+      zoomed: false,
+      onZoom() {},
+      onNew() {},
+      onSelect() {},
+      onClose() {},
+      closeTabs: ['preview'],
+      terminals: [],
+      browsers: [],
+      files: [],
+      panel,
+    })
+
+    const collapse = node.querySelector<HTMLButtonElement>('[data-dsc-pane-collapse]')
+    assert.ok(collapse)
+    assert.equal(collapse.getAttribute('aria-label'), 'Hide sidebar')
+    collapse.click()
+    assert.equal(collapses, 1)
+    chrome.release()
+  } finally {
+    for (const [name, value] of saved) scope[name] = value
+  }
+})
+
+test('all Files records and previews share one card', async () => {
+  const dom = new JSDOM(`<!doctype html><html lang="en"><head></head><body data-dsh-deepclaude="true">
+    <div data-slot="root"><div class="frame">
+      <aside class="x_sidebarCol"></aside>
+      <main class="x_centerCol"></main>
+      <div data-sidebar-right-session="s1">
+        <div data-sidebar-right-panel="push" data-sidebar-right-open>
+          <div data-dockkit-surface>
+            <div data-dockkit-strip><div data-dockkit-tab><span data-dockkit-tab-title>Files</span></div></div>
+            <div data-dockkit-host>
+              <div data-dockkit-content="files1"><div data-files-root><div data-files-body></div></div></div>
+              <div data-dockkit-content="preview"><div data-textpreview-path>AGENTS.md</div></div>
+              <div data-dockkit-content="files2"><div data-files-root><div data-files-body></div></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  </body></html>`)
+  const document = dom.window.document
+  const surface = document.querySelector<HTMLElement>('[data-dockkit-surface]')
+  assert.ok(surface)
+  const box = { x: 600, y: 40, width: 600, height: 800, top: 40, left: 600, right: 1200, bottom: 840 }
+  surface.getBoundingClientRect = (() => ({ ...box, toJSON: () => box })) as unknown as () => DOMRect
+  const records = [
+    { sessionId: 's1', tabId: 'files1', kind: 'files' },
+    { sessionId: 's1', tabId: 'preview', kind: 'text', contentId: 'dsh-resource://file/session/s1/AGENTS.md' },
+    { sessionId: 's1', tabId: 'files2', kind: 'files' },
+  ] as const
+  const port: SidebarRightPort = {
+    openTabs: { getSnapshot: () => records },
+    openTab() {},
+    focus() {},
+    float(tab) {
+      document.querySelector<HTMLElement>(`[data-dockkit-content="${tab}"]`)?.setAttribute('data-dockkit-float', `pane-${tab}`)
+    },
+    dock() {},
+  }
+  const scope = globalThis as unknown as Record<string, unknown>
+  const globals = ['window', 'document', 'MutationObserver', 'Element', 'HTMLElement', 'Node'] as const
+  const saved = globals.map(name => [name, scope[name]] as const)
+  scope.window = dom.window
+  scope.document = document
+  scope.MutationObserver = dom.window.MutationObserver
+  scope.Element = dom.window.Element
+  scope.HTMLElement = dom.window.HTMLElement
+  scope.Node = dom.window.Node
+  let dispose = () => {}
+  try {
+    dispose = mountRightPanes(port, document, report)
+    await new Promise(resolve => setTimeout(resolve, 30))
+    const trees = [...document.querySelectorAll<HTMLElement>('[data-dockkit-content="files1"], [data-dockkit-content="files2"]')]
+    assert.ok(trees.length === 2)
+    assert.ok(trees.every(tree => tree.getAttribute('data-dsc-pane') === 'files'))
+    assert.equal(document.querySelectorAll('[data-dsc-pane-preview]').length, 1)
+    assert.equal(document.querySelector('[data-dockkit-content="preview"]')?.getAttribute('data-dsc-pane'), 'files')
+  } finally {
+    dispose()
+    for (const [name, value] of saved) scope[name] = value
+  }
+})
+
+test('a preview carrying the host navigator stays docked and is never floated', async () => {
+  const dom = new JSDOM(`<!doctype html><html lang="en"><head></head><body data-dsh-deepclaude="true">
+    <div data-slot="root"><div class="frame">
+      <aside class="x_sidebarCol"></aside>
+      <main class="x_centerCol"></main>
+      <div data-sidebar-right-session="s2">
+        <div data-sidebar-right-panel="push" data-sidebar-right-open>
+          <div data-dockkit-surface>
+            <div data-dockkit-strip><div data-dockkit-tab><span data-dockkit-tab-title>app.ts</span></div></div>
+            <div data-dockkit-host>
+              <div data-dockkit-content="preview">
+                <aside data-files-navigator="pane-s2" data-files-navigator-mode="push" data-files-root="D:\\dsh">
+                  <div data-files-navigator-resize></div>
+                  <div data-files-body></div>
+                </aside>
+                <div data-textpreview-tool="reload"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  </body></html>`)
+  const document = dom.window.document
+  const surface = document.querySelector<HTMLElement>('[data-dockkit-surface]')
+  const navigator = document.querySelector<HTMLElement>('[data-files-navigator]')
+  assert.notEqual(surface, null)
+  assert.notEqual(navigator, null)
+  if (surface === null || navigator === null) return
+  const box = { x: 600, y: 40, width: 600, height: 800, top: 40, left: 600, right: 1200, bottom: 840 }
+  surface.getBoundingClientRect = (() => ({ ...box, toJSON: () => box })) as unknown as () => DOMRect
+  navigator.getBoundingClientRect = (() => ({ x: 600, y: 80, width: 200, height: 760, top: 80, left: 600, right: 800, bottom: 840, toJSON: () => ({}) })) as unknown as () => DOMRect
+
+  const records = [
+    { sessionId: 's2', tabId: 'preview', kind: 'text', contentId: 'dsh-resource://file/D:/dsh/app.ts' },
+  ] as const
+  const opened: string[] = []
+  const floated: string[] = []
+  const port: SidebarRightPort = {
+    openTabs: { getSnapshot: () => records },
+    openTab(tab) { opened.push(tab) },
+    focus() {},
+    float(tab, rect) {
+      floated.push(tab)
+      const node = document.querySelector<HTMLElement>(`[data-dockkit-content="${tab}"]`)
+      node?.setAttribute('data-dockkit-float', `pane-${tab}`)
+      node?.setAttribute('data-dockkit-pane-rect', JSON.stringify(rect ?? {}))
+    },
+    dock() {},
+  }
+
+  const scope = globalThis as unknown as Record<string, unknown>
+  const globals = ['window', 'document', 'MutationObserver', 'Element', 'HTMLElement', 'Node'] as const
+  const saved = globals.map(name => [name, scope[name]] as const)
+  const failures: unknown[] = []
+  const capture = (error: unknown) => { failures.push(error) }
+  scope.window = dom.window
+  scope.document = document
+  scope.MutationObserver = dom.window.MutationObserver
+  scope.Element = dom.window.Element
+  scope.HTMLElement = dom.window.HTMLElement
+  scope.Node = dom.window.Node
+  let dispose = () => {}
+  try {
+    dispose = mountRightPanes(port, document, capture)
+    await new Promise(resolve => setTimeout(resolve, 30))
+
+    assert.deepEqual(failures, [])
+    // The host draws the tree inside the preview: opening a Files tab here is
+    // what replaced the content and took the tree with it.
+    assert.deepEqual(opened, [], 'no second Files tab is opened beside the navigator')
+    assert.deepEqual(floated, [], 'the host navigator means the Files family stays docked')
+    assert.equal(navigator.style.getPropertyValue('--dsc-rp-files-tree-width'), '')
+    assert.equal(navigator.hasAttribute('data-dsc-files-combined'), false)
+    assert.equal(document.querySelector('[data-dsc-pane-tree]'), null)
+    assert.equal(document.querySelector('[data-dsc-panes]'), null)
+    assert.equal(document.querySelector('[data-sidebar-right-panel]')?.getAttribute('data-dsc-files-navigator'), 'host')
+
+    const seams = [...document.querySelectorAll<HTMLElement>('[data-dsc-pane-seam]')]
+    assert.equal(seams.length, 0)
+  } finally {
+    dispose()
+    for (const [name, value] of saved) scope[name] = value
+  }
+})
+
+test('the known 0.2.2 build keeps Files docked before a navigator has rendered', async () => {
+  const dom = new JSDOM(`<!doctype html><html lang="en"><head></head><body data-dsh-deepclaude="true">
+    <div data-slot="root"><div class="mP3x-q_frame">
+      <aside class="x_sidebarCol"></aside>
+      <main class="x_centerCol"></main>
+      <div data-sidebar-right-session="s3">
+        <div data-sidebar-right-panel="push" data-sidebar-right-open>
+          <div data-dockkit-surface>
+            <div data-dockkit-strip><div data-dockkit-tab><span data-dockkit-tab-title>Files</span></div></div>
+            <div data-dockkit-host>
+              <div data-dockkit-content="files"><div data-files-root><div data-files-body></div></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  </body></html>`)
+  const document = dom.window.document
+  const surface = document.querySelector<HTMLElement>('[data-dockkit-surface]')
+  assert.ok(surface)
+  const box = { x: 600, y: 40, width: 600, height: 800, top: 40, left: 600, right: 1200, bottom: 840 }
+  surface.getBoundingClientRect = (() => ({ ...box, toJSON: () => box })) as unknown as () => DOMRect
+  const records = [{ sessionId: 's3', tabId: 'files', kind: 'files' }] as const
+  const floated: string[] = []
+  const port: SidebarRightPort = {
+    openTabs: { getSnapshot: () => records },
+    openTab() {},
+    focus() {},
+    float(tab) { floated.push(tab) },
+    dock() {},
+  }
+
+  const scope = globalThis as unknown as Record<string, unknown>
+  const globals = ['window', 'document', 'MutationObserver', 'Element', 'HTMLElement', 'Node'] as const
+  const saved = globals.map(name => [name, scope[name]] as const)
+  scope.window = dom.window
+  scope.document = document
+  scope.MutationObserver = dom.window.MutationObserver
+  scope.Element = dom.window.Element
+  scope.HTMLElement = dom.window.HTMLElement
+  scope.Node = dom.window.Node
+  let dispose = () => {}
+  try {
+    dispose = mountRightPanes(port, document, report)
+    await new Promise(resolve => setTimeout(resolve, 30))
+    assert.deepEqual(floated, [])
+    assert.equal(document.querySelector('[data-sidebar-right-panel]')?.getAttribute('data-dsc-files-navigator'), 'host')
+    assert.equal(document.querySelector('[data-dsc-panes]'), null)
+    assert.equal(document.querySelector('[data-dsc-pane]'), null)
+    assert.equal(document.querySelector('[data-dsc-pane-seam]'), null)
+  } finally {
+    dispose()
+    for (const [name, value] of saved) scope[name] = value
+  }
+})
+
+test('a later host navigator docks the theme floats once and clears its markers', async () => {
+  const dom = new JSDOM(`<!doctype html><html lang="en"><head></head><body data-dsh-deepclaude="true">
+    <div data-slot="root"><div class="frame">
+      <aside class="x_sidebarCol"></aside>
+      <main class="x_centerCol"></main>
+      <div data-sidebar-right-session="s4">
+        <div data-sidebar-right-panel="push" data-sidebar-right-open>
+          <div data-dockkit-surface>
+            <div data-dockkit-strip><div data-dockkit-tab><span data-dockkit-tab-title>Files</span></div></div>
+            <div data-dockkit-host>
+              <div data-dockkit-content="files"><div data-files-root><div data-files-body></div></div></div>
+              <div data-dockkit-content="preview"><div data-textpreview-content></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  </body></html>`)
+  const document = dom.window.document
+  const surface = document.querySelector<HTMLElement>('[data-dockkit-surface]')
+  assert.ok(surface)
+  const box = { x: 600, y: 40, width: 600, height: 800, top: 40, left: 600, right: 1200, bottom: 840 }
+  surface.getBoundingClientRect = (() => ({ ...box, toJSON: () => box })) as unknown as () => DOMRect
+  const records = [
+    { sessionId: 's4', tabId: 'files', kind: 'files' },
+    { sessionId: 's4', tabId: 'preview', kind: 'text', contentId: 'dsh-resource://file/session/s4/a.ts' },
+  ] as const
+  const docked: string[] = []
+  const floats = new Map<string, string>()
+  const port: SidebarRightPort = {
+    openTabs: { getSnapshot: () => records },
+    openTab() {},
+    focus() {},
+    float(tab) {
+      const pane = `pane-${tab}`
+      floats.set(tab, pane)
+      document.querySelector<HTMLElement>(`[data-dockkit-content="${tab}"]`)?.setAttribute('data-dockkit-float', pane)
+    },
+    dock(pane) {
+      docked.push(pane)
+      for (const [tab, id] of floats) {
+        if (id !== pane) continue
+        document.querySelector<HTMLElement>(`[data-dockkit-content="${tab}"]`)?.removeAttribute('data-dockkit-float')
+        floats.delete(tab)
+      }
+    },
+  }
+
+  const scope = globalThis as unknown as Record<string, unknown>
+  const globals = ['window', 'document', 'MutationObserver', 'Element', 'HTMLElement', 'Node'] as const
+  const saved = globals.map(name => [name, scope[name]] as const)
+  scope.window = dom.window
+  scope.document = document
+  scope.MutationObserver = dom.window.MutationObserver
+  scope.Element = dom.window.Element
+  scope.HTMLElement = dom.window.HTMLElement
+  scope.Node = dom.window.Node
+  let dispose = () => {}
+  try {
+    dispose = mountRightPanes(port, document, report)
+    await new Promise(resolve => setTimeout(resolve, 30))
+    assert.ok(floats.size > 0, 'the old host builds the two-card layout first')
+    assert.equal(document.querySelector('[data-sidebar-right-panel]')?.getAttribute('data-dsc-files-navigator'), 'theme')
+
+    const preview = document.querySelector<HTMLElement>('[data-dockkit-content="preview"] [data-textpreview-content]')
+    const navigator = document.createElement('aside')
+    navigator.setAttribute('data-files-navigator', 'preview')
+    navigator.innerHTML = '<div data-files-navigator-resize></div><div data-files-body></div>'
+    preview?.append(navigator)
+    await new Promise(resolve => setTimeout(resolve, 30))
+
+    assert.deepEqual(docked.sort(), ['pane-files', 'pane-preview'])
+    assert.equal(document.querySelector('[data-sidebar-right-panel]')?.getAttribute('data-dsc-files-navigator'), 'host')
+    assert.equal(document.querySelector('[data-dsc-panes]'), null)
+    assert.equal(document.querySelector('[data-dockkit-float]'), null)
+    assert.equal(document.querySelector('[data-dsc-pane]'), null)
+    assert.equal(navigator.style.getPropertyValue('--dsc-rp-files-tree-width'), '')
+  } finally {
+    dispose()
+    for (const [name, value] of saved) scope[name] = value
+  }
 })
 
 test('the tree control hides the tree and its label follows the state', () => {

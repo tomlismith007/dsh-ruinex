@@ -7,13 +7,10 @@
  * sits below it as one compact line. No host node is moved or replaced.
  */
 export const COMPOSER_CSS = `
-/* The transcript column follows the Composer card instead of the host's
-   viewport share, so the reply column and the input share one edge. The host
-   derives the card cap from this same variable, so both boxes move together. */
-body[data-dsh-deepclaude] [data-conversation-content] {
-  --dsh-chat-content-width: var(--dsc-composer-width);
-  --dsh-composer-card-max-width: calc(var(--dsc-composer-width) + 32px);
-}
+/* The transcript column keeps the host's own width: its clamp, and the user's
+   drag through the two width handles. The Composer box below follows that
+   column instead of pinning a width of its own, so the reply column and the
+   input still share one edge after the host resizes. */
 
 body[data-dsh-deepclaude] [data-slot="main.conversation"] div:has(> [data-composer-card]) {
   padding-bottom: var(--dsc-composer-bottom-gap);
@@ -24,7 +21,6 @@ body[data-dsh-deepclaude] [data-composer-card] {
   position: relative;
   box-sizing: border-box;
   width: 100%;
-  max-width: min(var(--dsc-composer-width), 100%);
   margin-inline: auto;
   gap: 0;
   padding: 0;
@@ -372,7 +368,7 @@ body[data-dsh-deepclaude] [data-composer-dock] {
   z-index: 2;
   box-sizing: border-box;
   display: flex;
-  width: min(var(--dsc-composer-width), calc(100% - 32px));
+  width: min(calc(var(--dsh-chat-content-width, 770px) + 32px), calc(100% - 32px));
   max-width: none;
   height: var(--dsc-control-row-height);
   margin: 0;
@@ -471,7 +467,7 @@ body[data-dsh-deepclaude] [data-slot="main.conversation"] [class*="_heroWorkspac
   box-sizing: border-box;
   align-items: center;
   gap: 2px;
-  width: min(var(--dsc-composer-width), calc(100% - 2 * var(--dsh-composer-side-clearance, 16px)));
+  width: min(calc(var(--dsh-chat-content-width, 770px) + 32px), calc(100% - 2 * var(--dsh-composer-side-clearance, 16px)));
   max-width: 100%;
   min-width: 0;
   margin: var(--dsc-composer-row-gap) auto 0;

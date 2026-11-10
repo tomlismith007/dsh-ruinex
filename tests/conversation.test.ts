@@ -139,10 +139,18 @@ test('the stylesheet keeps the reference values that differ from the host', () =
     const css = document.querySelector<HTMLStyleElement>('style[data-dsc-conversation-style]')?.textContent ?? ''
     assert.notEqual(css, '')
 
-    // The host stacks a 36px language banner over a full-width block; the port
-    // turns the block into a row-reversed card so the code reads first.
-    assert.match(css, /\[data-code-wrap\]\s*\{[^}]*flex-direction:\s*row-reverse/u)
-    assert.match(css, /\[data-code-block-banner\] > :first-child\s*\{[^}]*display:\s*none/u)
+    // The host stacks a 36px language banner over the code; the reference keeps
+    // that order and redraws the card around it, so the block is never reversed.
+    // The card hangs on the literal `md-code-block` class: the host emits
+    // `data-code-wrap` only when a labels config is passed, which chat does not.
+    assert.match(css, /\.md-code-block\s*\{[^}]*border-radius:\s*var\(--dsc-tx-code-radius\)/u)
+    assert.doesNotMatch(css, /\[data-code-wrap\]/u)
+    assert.doesNotMatch(css, /flex-direction:\s*row-reverse/u)
+    assert.doesNotMatch(css, /\[data-code-block-banner\] > :first-child\s*\{[^}]*display:\s*none/u)
+    // The copy action keeps its localized label for the accessible name and
+    // paints the reference's glyph instead of the words.
+    assert.match(css, /\[data-code-block-banner\] button\s*\{[^}]*font-size:\s*0/u)
+    assert.match(css, /mask:\s*var\(--dsc-copy-glyph\)/u)
     // The host hashes its frontend classes per build; the port must not pin one
     // build's hash or the whole transcript sheet goes dead again.
     assert.match(css, /\[class\*="_markdown_"\]/u)
@@ -151,10 +159,10 @@ test('the stylesheet keeps the reference values that differ from the host', () =
     assert.doesNotMatch(css, /_markdown_1ypvv_5|_fileMention_1ypvv_85|_linkIcon_1ypvv_94/u)
     // Inline code: the host's relaxed padding, but with a hairline border back.
     assert.match(css, /var\(--dsc-tx-inline-code-border\)/u)
-    // Prose rhythm: headings 8/6, paragraphs 10, a 4px quote rule.
-    assert.match(css, /:is\(h1, h2, h3\)\s*\{[^}]*margin:\s*8px 0 6px/u)
-    assert.match(css, /p:not\(li p\)\s*\{[^}]*margin:\s*10px 0/u)
-    assert.match(css, /blockquote\s*\{[^}]*border-left:\s*4px solid/u)
+    // Prose rhythm: headings 24/12, paragraphs 12, a 2px quote rule.
+    assert.match(css, /:is\(h1, h2, h3\)\s*\{[^}]*margin-block:\s*24px 12px/u)
+    assert.match(css, /:not\(\[data-markdown-variant="compact"\]\) p\s*\{[^}]*margin:\s*12px 0/u)
+    assert.match(css, /blockquote\s*\{[^}]*border-left:\s*2px solid/u)
     assert.deepEqual(harness.failures, [])
     dispose()
   } finally {
@@ -224,6 +232,9 @@ test('a reply ends with the host turn tail, with no mark of the theme’s own', 
     const css = document.querySelector<HTMLStyleElement>('style[data-dsc-conversation-style]')?.textContent ?? ''
     assert.equal(css.includes('dsc-reply-signature'), false, 'the port carries no mark rules')
     assert.equal(css.includes('claude-coral'), false, 'nor the starburst palette')
+    // The strip is painted at rest: no hover gate hides the clock or the actions.
+    assert.match(css, /\[data-clock\]\s*\{[^}]*opacity:\s*1\s*!important;/)
+    assert.equal(/\[data-clock\]\s*\{[^}]*opacity:\s*0;/.test(css), false, 'nothing hides the strip')
     assert.deepEqual(harness.failures, [])
 
     dispose()

@@ -10,7 +10,7 @@ import { mountReasoningFold } from '../src/client/features/conversation-process/
 import { createProcessObserver } from '../src/client/features/conversation-process/observer.ts'
 import conversationCss from '../src/client/features/conversation/conversation.css'
 import processFlatCss from '../src/client/features/conversation-process/process-flat.css'
-import toolCallsCss from '../src/client/features/tool-calls/tool-calls.css'
+import reasoningWindowCss from '../src/client/features/conversation-process/reasoning-window.css'
 
 function useDomGlobals(dom: JSDOM): () => void {
   const scope = globalThis as unknown as Record<string, unknown>
@@ -577,9 +577,9 @@ test('the thinking body is flat and the host scroll cap stays', () => {
   ]) {
     assert.match(processFlatCss, rule)
   }
-  assert.match(toolCallsCss, /max-height:\s*min\(320px,\s*50vh\)/)
-  assert.match(toolCallsCss, /overflow:\s*auto/)
-  assert.match(toolCallsCss, /overscroll-behavior:\s*contain/)
+  assert.match(reasoningWindowCss, /max-height:\s*var\(--dsc-reason-window,\s*400px\)/u)
+  assert.match(reasoningWindowCss, /overflow:\s*hidden/u)
+  assert.match(reasoningWindowCss, /mask-image:/u)
 })
 
 test('the theme never frames an assistant message', () => {

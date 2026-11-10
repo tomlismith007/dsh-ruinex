@@ -42,6 +42,7 @@ test('a recognized macOS build is reported as best-effort', () => {
 
   assert.equal(document.body.getAttribute('data-dsc-host-build'), 'identified')
   assert.equal(document.body.getAttribute('data-dsc-host-support'), 'best-effort')
+  assert.equal(detectHostBuild(document).filesNavigator, false)
   assert.equal(document.querySelector('[data-dsc-host-diagnostic]'), null)
   harness.dispose()
 })
@@ -55,6 +56,7 @@ test('a recognized Windows 0.2.2-rc.1 build is reported as supported', () => {
   assert.equal(document.body.getAttribute('data-dsc-host-build'), 'identified')
   assert.equal(document.body.getAttribute('data-dsc-host-support'), 'supported')
   assert.equal(detectHostBuild(document).buildId, 'dsh-0.2.2-rc.1-win32')
+  assert.equal(detectHostBuild(document).filesNavigator, true)
   assert.equal(hostPrefixBuild(document), 'windows')
   assert.equal(document.querySelector('[data-dsc-host-diagnostic]'), null)
   assert.ok(document.querySelector('style[data-dsc-theme-tokens]'))

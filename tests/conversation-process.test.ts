@@ -206,7 +206,7 @@ test('a running group stays open and keeps the host wording', async () => {
   assert.deepEqual(harness.failures, [])
 })
 
-test('a detailed group is left entirely alone', async () => {
+test('an ungrouped run keeps its body open, and its header counts the work', async () => {
   const dom = createDocument(page({ detailed: true }))
   const restore = useDomGlobals(dom)
   const harness = createHarness()
@@ -219,9 +219,16 @@ test('a detailed group is left entirely alone', async () => {
   const dispose = mount(document, harness)
   await flush()
 
+  // The host left this run ungrouped, so there is no fold to press: the body
+  // stays as the host painted it, and only the header wording is replaced.
   assert.equal(button.getAttribute('aria-expanded'), 'true')
-  assert.equal(group.hasAttribute(SUMMARY_ATTRIBUTE), false)
   assert.equal(clicks.get(button), undefined)
+  assert.equal(group.hasAttribute(SUMMARY_ATTRIBUTE), true)
+  assert.equal(
+    group.querySelector(`[${SUMMARY_WORDS_ATTRIBUTE}]`)?.textContent,
+    '执行 1 次思考，输出 1 段文字，调用 1 次工具',
+  )
+  assert.equal(document.querySelector('[data-dsc-test-words]')?.getAttribute(WORDS_ATTRIBUTE), '')
 
   dispose()
   harness.dispose()
@@ -243,7 +250,9 @@ test('a round without an answer stays open, so the work is not the only thing hi
   await flush()
 
   assert.equal(button.getAttribute('aria-expanded'), 'true')
-  assert.equal(group.hasAttribute(SUMMARY_ATTRIBUTE), false)
+  // Open or closed, a settled header carries the same counted sentence; only the
+  // running phase keeps the host's live wording.
+  assert.equal(group.hasAttribute(SUMMARY_ATTRIBUTE), true)
 
   dispose()
   harness.dispose()
@@ -268,7 +277,8 @@ test('a reader who opens the folded group keeps it open for that stretch', async
   button.click()
   await flush()
   assert.equal(button.getAttribute('aria-expanded'), 'true')
-  assert.equal(group.hasAttribute(SUMMARY_ATTRIBUTE), false)
+  // Opening the rows does not swap the header back to the host's wording.
+  assert.equal(group.hasAttribute(SUMMARY_ATTRIBUTE), true)
 
   // A later flow row re-reads the transcript, and the reader's choice holds.
   const row = document.createElement('div')
@@ -509,7 +519,7 @@ test('the note shares the answer prose, with no selector of its own', () => {
   // The note is an assistant step row; the answer prose is keyed on the host's
   // markdown root, so both hit the same paragraph rule and the same line-height.
   assert.ok(conversationCss.includes('.gKv1-q_root'))
-  assert.ok(conversationCss.includes('p:not(li p)'))
+  assert.ok(conversationCss.includes('li > p'))
   assert.equal(conversationCss.includes('data-chat-group-part'), false)
   assert.equal(processFlatCss.includes('data-chat-group-part'), false)
   assert.equal(processFlatCss.includes('assistant-step'), false)
@@ -527,6 +537,8 @@ test('a document without a browsing context still gets the sheet', () => {
 
   assert.ok(document.querySelector('style[data-dsc-process-flat]'))
   assert.equal(button.getAttribute('aria-expanded'), 'true')
+  // Without the ambient observer API the adapters never mount, so the group is
+  // the host's: no sentence, and no click either.
   assert.equal(group.hasAttribute(SUMMARY_ATTRIBUTE), false)
   dispose()
   harness.dispose()

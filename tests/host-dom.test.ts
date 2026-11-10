@@ -31,5 +31,4 @@ test('the markdown selectors follow the host hash instead of pinning a build', (
   assert.equal(preview.matches(host.markdownBody), false)
 
   assert.equal(element(document, '_fileMention_rve47_92').matches(host.markdownFileMention), true)
-  assert.equal(element(document, '_linkIcon_rve47_101').matches(host.markdownLinkIcon), true)
 })

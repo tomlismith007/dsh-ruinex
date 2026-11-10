@@ -1,0 +1,25 @@
+/*
+ * A running thought's window.
+ *
+ * `reasoning-window.ts` marks the host's disclosure body while a thought runs
+ * and writes its height as a custom property; this sheet is the window itself.
+ * The body stops at that height, keeps its newest lines in view, and fades the
+ * cut edge so the text reads as continuing rather than as ending.
+ *
+ * Hidden overflow keeps the body from opening its own scrollbar: the host's
+ * process group already owns that axis, and a second scrollbar inside a row
+ * would read as two answers to the same gesture.
+ */
+
+body[data-dsh-deepclaude] [data-dsc-reason-window] [data-dsc-reason-text] {
+  max-height: var(--dsc-reason-window, 400px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  scroll-behavior: smooth;
+}
+
+body[data-dsh-deepclaude] [data-dsc-reason-window][data-dsc-reason-capped] [data-dsc-reason-text] {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+}

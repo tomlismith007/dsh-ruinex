@@ -5,7 +5,6 @@ export const THEME_TOKENS_ATTRIBUTE = 'data-dsc-theme-tokens'
 export const BASE_TOKENS_ATTRIBUTE = 'data-dsc-base-tokens'
 export const DEFAULT_ACCENT = '#4d6bfe'
 export const DEFAULT_RADIUS = 8
-export const DEFAULT_FONT = ''
 
 /**
  * The only source of theme color literals. The variable sheet stays installed
@@ -109,8 +108,6 @@ body[data-dsh-deepclaude] {
   --dsc-rp-font-ui: var(--dsc-font-ui);
   --dsc-rp-hover: #f0f0ee;
   --dsc-rp-icon-chevron-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M6 12L9.29289 8.70711C9.68342 8.31658 9.68342 7.68342 9.29289 7.29289L6 4' stroke='black'/%3E%3C/svg%3E");
-  --dsc-rp-icon-file: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M5.5 4.5H10.5C11.0523 4.5 11.5 4.94772 11.5 5.5V8.5L8.5 11.5H5.5C4.94772 11.5 4.5 11.0523 4.5 10.5V5.5C4.5 4.94772 4.94772 4.5 5.5 4.5Z' stroke='black'/%3E%3Cpath d='M8.5 8.5H11.5L8.5 11.5' stroke='black'/%3E%3C/svg%3E");
-  --dsc-rp-icon-file-code: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M6.2 5.2L4.2 8.05L6.2 10.9' stroke='black' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M9.8 5.2L11.8 8.05L9.8 10.9' stroke='black' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M9.4 4.6L6.6 11.4' stroke='black' stroke-linecap='round'/%3E%3C/svg%3E");
   --dsc-rp-icon-files-list: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='black'%3E%3Crect x='6' y='6.5' width='2' height='2' rx='.5'/%3E%3Crect x='9.5' y='6.5' width='8' height='2' rx='.5'/%3E%3Crect x='6' y='11' width='2' height='2' rx='.5'/%3E%3Crect x='9.5' y='11' width='8' height='2' rx='.5'/%3E%3Crect x='6' y='15.5' width='2' height='2' rx='.5'/%3E%3Crect x='9.5' y='15.5' width='8' height='2' rx='.5'/%3E%3C/g%3E%3C/svg%3E");
   --dsc-rp-icon-folder: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M1.50439 3.11059C1.50439 2.55831 1.95211 2.1106 2.50439 2.1106H5.43389C5.67773 2.1106 5.91318 2.19969 6.09593 2.36113L7.71649 3.79265C7.89924 3.95409 8.1347 4.04319 8.3785 4.04319H13.4958C14.0481 4.04319 14.4958 4.4909 14.4958 5.04319V12.8894C14.4958 13.4417 14.0481 13.8894 13.4958 13.8894H2.50439C1.95211 13.8894 1.50439 13.4417 1.50439 12.8894V4.04319V3.11059Z' stroke='black'/%3E%3C/svg%3E");
   --dsc-rp-icon-more: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M8 4C8.55228 4 9 3.55228 9 3C9 2.44772 8.55228 2 8 2C7.44772 2 7 2.44772 7 3C7 3.55228 7.44772 4 8 4Z' fill='black'/%3E%3Cpath d='M8 9C8.55228 9 9 8.55228 9 8C9 7.44772 8.55228 7 8 7C7.44772 7 7 7.44772 7 8C7 8.55228 7.44772 9 8 9Z' fill='black'/%3E%3Cpath d='M8 14C8.55228 14 9 13.55228 9 13C9 12.44772 8.55228 12 8 12C7.44772 12 7 12.44772 7 13C7 13.55228 7.44772 14 8 14Z' fill='black'/%3E%3C/svg%3E");
@@ -141,7 +138,7 @@ body[data-dsh-deepclaude] {
   --dsc-tx-border: #e3e3e1;
   --dsc-tx-canvas: #fcfcfb;
   --dsc-tx-card: #ffffff;
-  --dsc-tx-code-radius: 6px;
+  --dsc-tx-code-radius: 12px;
   /* Command tone: the command's own name and its arguments, as the reference paints them. */
   --dsc-tx-command-argument: #159d36;
   --dsc-tx-command-name: #087cff;
@@ -152,28 +149,29 @@ body[data-dsh-deepclaude] {
   --dsc-tx-font-code: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
   --dsc-tx-font-size-body: 14px;
   --dsc-tx-font-size-h1: 19px;
-  --dsc-tx-font-size-h2: 16px;
-  --dsc-tx-font-size-h3: 15px;
+  --dsc-tx-font-size-h2: 18px;
+  --dsc-tx-font-size-h3: 16px;
   --dsc-tx-font-size-muted: 13px;
+  --dsc-tx-font-prose: "Source Serif 4", "Iowan Old Style", Palatino, Georgia, "PingFang SC", "Microsoft YaHei", sans-serif;
   --dsc-tx-font-ui: Geist, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue",
     "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --dsc-tx-font-weight-strong: 600;
   --dsc-tx-hover: #f0f0ee;
-  --dsc-tx-inline-code-border: #e2e2e0;
+  --dsc-tx-inline-code-border: #e6e6e4;
   --dsc-tx-inline-code-fill: #f1f1f0;
-  --dsc-tx-inline-code-text: #a8322d;
+  --dsc-tx-inline-code-text: #0f1115;
   --dsc-tx-link: #2b61b5;
   --dsc-tx-link-underline: #a7badd;
   --dsc-tx-raised: #f0f0ef;
   --dsc-tx-table-head-line: #d9d9d8;
-  --dsc-tx-table-radius: 6px;
+  --dsc-tx-table-radius: 12px;
   --dsc-tx-text: #1f1f1d;
   --dsc-tx-text-inverse: #ffffff;
   --dsc-tx-text-muted: #8f8f8a;
   --dsc-tx-text-secondary: #6f6f6a;
   --dsc-tx-text-strong: #000000;
   --dsc-tx-to-bottom-size: 22px;
-  --dsc-tx-transcript-line-height: 20px;
+  --dsc-tx-transcript-line-height: 23px;
   --dsc-tx-view-menu-border: #d7d7d6;
   --dsc-tx-view-menu-shadow: 0 1px 3px rgba(0, 0, 0, .08), 0 8px 20px rgba(0, 0, 0, .12), 0 16px 32px rgba(0, 0, 0, .06);
 
@@ -286,9 +284,9 @@ body[data-dsh-deepclaude][data-ds-dark-theme] {
   --dsc-tx-command-name: #7db3ff;
   --dsc-tx-dialog-shadow: 0 12px 24px rgba(0, 0, 0, .4), 0 2px 6px rgba(0, 0, 0, .25);
   --dsc-tx-hover: #303030;
-  --dsc-tx-inline-code-border: #454239;
+  --dsc-tx-inline-code-border: #34383f;
   --dsc-tx-inline-code-fill: #35332f;
-  --dsc-tx-inline-code-text: #f0918a;
+  --dsc-tx-inline-code-text: #eef1f8;
   --dsc-tx-link: #86b0e8;
   --dsc-tx-link-underline: #4a5c76;
   --dsc-tx-raised: #2c2c2c;
@@ -350,6 +348,19 @@ body[data-dsh-deepclaude] [data-slot="main"],
 body[data-dsh-deepclaude] [data-slot="main.conversation"] {
   background: var(--dsc-canvas);
   color: var(--dsc-text);
+}
+
+/*
+ * The host's fullscreen right panel is an overlay: it keeps the wide-screen
+ * centre track in place so closing the panel does not reflow the conversation.
+ * The Composer seat is a promoted sticky layer, so the centre can otherwise
+ * keep painting above the overlay after the fullscreen switch. Hide only its
+ * paint and hit testing while the host's marker is present; visibility keeps
+ * the conversation's layout and scroll state for the return.
+ */
+body[data-dsh-deepclaude] [data-rightbar-fullscreen]:has([data-sidebar-right-panel][data-sidebar-right-open]) > [class*="_centerCol"] {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 /*

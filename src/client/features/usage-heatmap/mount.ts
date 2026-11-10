@@ -2,19 +2,10 @@ import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { ThemeFeature } from '../../activation.ts'
 import { mountUsageSeat } from './usage-seat.ts'
-import type { Disposer } from '../../core/cleanup.ts'
+import { mountStyle } from '../../core/cleanup.ts'
 import usageHeatmapCss from './heatmap.css'
 import { createUsageSource } from './source.ts'
 import { UsageCard } from './UsageCard.tsx'
-
-/** Mount one bundled style sheet as a `<style>` element owned by the scope. */
-function mountStyle(document: Document, marker: string, css: string): Disposer {
-  const style = document.createElement('style')
-  style.setAttribute(marker, 'true')
-  style.textContent = css
-  document.head.append(style)
-  return () => style.remove()
-}
 
 /**
  * The blank session's usage heatmap: the card the seat adapter keeps under the

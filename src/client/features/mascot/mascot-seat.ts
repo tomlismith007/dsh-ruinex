@@ -104,6 +104,11 @@ export function mountMascotSeat(
         announce(null)
         return
       }
+      const cardStyle = view?.getComputedStyle(card)
+      if (cardStyle?.display === 'none' || cardStyle?.visibility === 'hidden') {
+        announce(null)
+        return
+      }
 
       /* The hero's workspace row is the composer's real top edge in a new
          session; the card itself starts below that row. Measure the row while

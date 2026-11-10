@@ -5,6 +5,7 @@ import { mountPaneChrome, type PaneChrome } from './pane-chrome.ts';
 import { relativeFilePath } from './relative-file-path.ts';
 import { paneLabels, paneLanguage } from './pane-labels.ts';
 import { hostSelectors } from '../../compat/host-dom.ts';
+import { detectHostBuild } from '../../compat/host-build.ts';
 import { EMPTY_LAYOUT, reconcilePanes, resizePanes, tilePanes, type PaneLayout, type PaneRect, type PaneSeam } from './pane-tiles.ts';
 
 /** DockLayout can only render two horizontal dock panes. Its floating leaves
@@ -42,6 +43,8 @@ const TERMINAL_GROUP = 'terminals';
 const BROWSER_GROUP = 'browsers';
 const EXPANDED = 'data-dsc-pane-expanded';
 const CLOSING = 'data-dsc-panes-closing';
+export const NAVIGATOR_MODE_ATTRIBUTE = 'data-dsc-files-navigator';
+type NavigatorMode = 'host' | 'theme' | 'absent';
 
 interface SessionState {
   layout: PaneLayout;
@@ -126,6 +129,34 @@ function createRightPanes(document: Document, sidebar: SidebarRightPort, report:
   let queued = false;
   const zh = () => themeLanguageOf(document) === 'zh';
 
+  /**
+   * 0.2.2 owns the Files tree inside a preview. The build table says so before
+   * the first preview exists; a live navigator is the fallback for an unknown
+   * build. In host mode this layer must not float Files at all: a floating pane
+   * holds one tab, so opening a file there replaces its own tree.
+   */
+  const navigatorMode = (panel: HTMLElement | null, records: readonly SidebarTabRecord[]): NavigatorMode => {
+    if (panel === null) return 'absent';
+    const hasFiles = records.some(record => record.kind === 'files' || isFile(record));
+    if (panel.querySelector(host.filesNavigator) !== null) return 'host';
+    if (!hasFiles) return 'absent';
+    return detectHostBuild(document).filesNavigator ? 'host' : 'theme';
+  };
+
+  /** Dock only the tabs this layer floated, exactly once per mode switch. */
+  const dockThemeFloats = (session: string, panel: HTMLElement) => {
+    const sessionFloats = floated.get(session);
+    if (sessionFloats === undefined) return;
+    for (const tab of [...sessionFloats]) {
+      sessionFloats.delete(tab);
+      const node = [...panel.querySelectorAll<HTMLElement>(host.dockFloat)]
+        .find(candidate => candidate.getAttribute('data-dockkit-content') === tab);
+      const paneId = node?.getAttribute('data-dockkit-float');
+      if (!paneId) continue;
+      try { sidebar.dock?.(paneId); } catch (error) { report(error); }
+    }
+  };
+
   const stateOf = (session: string): SessionState => {
     let state = sessions.get(session);
     if (state === undefined) {
@@ -202,6 +233,7 @@ function createRightPanes(document: Document, sidebar: SidebarRightPort, report:
     opened: boolean,
   ): void => {
     if (previews.length === 0) state.requestedFiles = false;
+    if (panel.querySelector('[data-files-navigator-toggle], [data-files-navigator]') !== null) return;
     if (!opened || state.requestedFiles || records.some(record => record.kind === 'files')) return;
     state.requestedFiles = true;
     window.setTimeout(() => {
@@ -209,14 +241,16 @@ function createRightPanes(document: Document, sidebar: SidebarRightPort, report:
       /* Re-read the tab set: the host may have opened the tree by another path,
          or dropped the preview that asked for it, since this pass. */
       const live = (sidebar.openTabs?.getSnapshot?.() ?? []).filter(record => record.sessionId === session);
+      if (panel.querySelector('[data-files-navigator-toggle], [data-files-navigator]') !== null) return;
       if (live.some(record => record.kind === 'files') || !live.some(isFile)) return;
       try { sidebar.openTab('files'); } catch (error) { report(error); }
     }, 0);
   };
 
   const groupsOf = (records: readonly SidebarTabRecord[], state: SessionState, active: string | null): Group[] => {
-    const tree = records.find(record => record.kind === 'files');
-    const previews = records.filter(isFile).map(record => record.tabId);
+    const trees = records.filter(record => record.kind === 'files');
+    const tree = trees.find(record => record.tabId === active) ?? trees[0];
+    const previews = [...new Set(records.filter(isFile).map(record => record.tabId))];
     const newest = previews.filter(id => !state.previews.has(id)).at(-1);
     if (newest !== undefined) state.preview = newest;
     else if (active !== null && active !== state.active && previews.includes(active)) state.preview = active;
@@ -244,9 +278,10 @@ function createRightPanes(document: Document, sidebar: SidebarRightPort, report:
         if (!terminalsAdded) { groups.push({ id: TERMINAL_GROUP, tabs: terminalIds, ...(state.terminal === null ? {} : { terminal: state.terminal }) }); terminalsAdded = true; }
       } else if (record.kind === 'browser') {
         if (!browsersAdded) { groups.push({ id: BROWSER_GROUP, tabs: browserIds, ...(state.browser === null ? {} : { browser: state.browser }) }); browsersAdded = true; }
-      } else if (tree !== undefined && (record.tabId === tree.tabId || isFile(record))) {
+      } else if (record.kind === 'files' || isFile(record)) {
         if (!filesAdded) {
-          groups.push({ id: FILE_GROUP, tabs: [tree.tabId, ...previews], tree: tree.tabId,
+          groups.push({ id: FILE_GROUP, tabs: [...trees.map(record => record.tabId), ...previews],
+            ...(tree === undefined ? {} : { tree: tree.tabId }),
             ...(state.preview === null ? {} : { preview: state.preview }) });
           filesAdded = true;
         }
@@ -297,7 +332,8 @@ function createRightPanes(document: Document, sidebar: SidebarRightPort, report:
       controls.set(node, chrome);
     }
     const record = records.find(record => record.tabId === node.getAttribute('data-dockkit-content'));
-    const filesRoot = group.tree === undefined ? null : root.querySelector<HTMLElement>(`[data-dockkit-content="${group.tree}"] [data-files-root]`);
+    const filesRoot = node.querySelector<HTMLElement>('[data-files-navigator]')
+      ?? (node.querySelector('[data-files-navigator-toggle]') !== null || group.tree === undefined ? null : root.querySelector<HTMLElement>(`[data-dockkit-content="${group.tree}"] [data-files-root]`));
     const filepath = (id: string) => {
       const source = root.querySelector<HTMLElement>(`[data-dockkit-content="${id}"] [data-textpreview-path]`);
       let path = source?.title || records.find(record => record.tabId === id)?.contentId || id;
@@ -402,6 +438,8 @@ function createRightPanes(document: Document, sidebar: SidebarRightPort, report:
     const root = panel?.querySelector<HTMLElement>(host.dockSurface) ?? null;
     const session = panel === null ? null : sessionOf(panel);
     const records = (sidebar.openTabs?.getSnapshot?.() ?? []).filter(record => record.sessionId === session);
+    const mode = navigatorMode(panel, records);
+    if (panel !== null) setAttribute(panel, NAVIGATOR_MODE_ATTRIBUTE, mode);
     /* Built once per pass, not once per pane: the chrome's signature compares it
        on every tab of every group, and the list is the same for all of them. */
     const recordsSignature = records.map(record => `${record.tabId}:${record.kind}:${record.contentId ?? ''}`).join(',');
@@ -440,6 +478,16 @@ function createRightPanes(document: Document, sidebar: SidebarRightPort, report:
     if (root === null || panel === null || session === null) return;
     if (!panel.hasAttribute('data-sidebar-right-open')) panel.removeAttribute(CLOSING);
     const state = stateOf(session);
+    if (mode === 'host') {
+      dockThemeFloats(session, panel);
+      clear();
+      panel.removeAttribute(CLOSING);
+      state.layout = EMPTY_LAYOUT;
+      state.maximized = null;
+      state.hadViews = false;
+      state.requestedFiles = false;
+      return;
+    }
     const active = root.querySelector<HTMLElement>('[data-dockkit-float-active]')?.getAttribute('data-dockkit-content') ?? null;
     /* Read before `groupsOf` consumes it: what this pass holds that the last one
        did not is a tab the reader opened, while a smaller set is the host
@@ -523,7 +571,8 @@ function createRightPanes(document: Document, sidebar: SidebarRightPort, report:
       const tree = group.tree === undefined ? undefined : nodes.get(group.tree);
       const preview = group.preview === undefined ? undefined : nodes.get(group.preview);
       // Leave the tree usable while React is committing the preview's float.
-      const combined = tree !== undefined && preview?.hasAttribute('data-dockkit-float') === true;
+      const embedded = (preview?.querySelector('[data-files-navigator-toggle], [data-files-navigator]') ?? null) !== null;
+      const combined = !embedded && tree !== undefined && preview?.hasAttribute('data-dockkit-float') === true;
       const treeRoot = tree?.querySelector<HTMLElement>('[data-files-root]') ?? null;
       const treeHidden = treeRoot?.getAttribute('data-dsc-files-tree') === 'hidden';
       /* Read the flip before the boxes move: the mark and the new widths have to
@@ -531,6 +580,12 @@ function createRightPanes(document: Document, sidebar: SidebarRightPort, report:
       const wasHidden = collapsed.get(group.id);
       collapsed.set(group.id, treeHidden);
       if (wasHidden !== undefined && wasHidden !== treeHidden) holdMotion(root);
+      /* DSH 0.2.2 draws the navigator inside the preview. Side by side
+         (`push`/`overlay`) it is moved to the card's leading edge, where the
+         host's own separator would resize backwards, so its width follows
+         this plugin's `fileShare` seam instead. */
+      const navigator = embedded ? preview?.querySelector<HTMLElement>('[data-files-navigator]:is([data-files-navigator-mode="push"], [data-files-navigator-mode="overlay"])') ?? null : null;
+      const navigatorTop = navigator?.getBoundingClientRect().top;
       const compact = !combined && rect.width < 420;
       const width = treeHidden ? 0 : compact ? rect.width : Math.min(Math.max(140, rect.width * state.fileShare), Math.max(0, rect.width - 140));
       const groupSignature = group.tabs.join(',');
@@ -552,16 +607,17 @@ function createRightPanes(document: Document, sidebar: SidebarRightPort, report:
         liveNodes.add(node);
         place(node, group.id, paneRect);
         if (paneRect.x === area.x && paneRect.y === area.y) setAttribute(node, LEADING, ''); else node.removeAttribute(LEADING);
-        const inactive = hiddenGroup || (treeNode && treeHidden) || (group.tree !== undefined && tabId !== group.tree && tabId !== group.preview) || (group.terminal !== undefined && tabId !== group.terminal) || (group.browser !== undefined && tabId !== group.browser);
+        const inactive = hiddenGroup || (embedded && tabId === group.tree) || (treeNode && treeHidden) || (group.tree !== undefined && tabId !== group.tree && tabId !== group.preview) || (group.terminal !== undefined && tabId !== group.terminal) || (group.browser !== undefined && tabId !== group.browser);
         if (inactive) setAttribute(node, INACTIVE, ''); else node.removeAttribute(INACTIVE);
         if (treeNode) setAttribute(node, TREE, ''); else node.removeAttribute(TREE);
         if (combined && tabId === group.preview) {
           setAttribute(node, PREVIEW, '');
           setProperty(node, TREE_WIDTH, `${width}px`);
         } else { node.removeAttribute(PREVIEW); node.style.removeProperty(TREE_WIDTH); }
-        /* Only the tree's card holds a files root: asking every preview card for
-           one was a query per tab on every pass. */
-        const filesRoot = tabId === group.tree ? treeRoot : null;
+        /* The tree card holds the Files root, and in 0.2.2 the preview's
+           host-drawn navigator is one too; asking every other card was a
+           query per tab on every pass. */
+        const filesRoot = tabId === group.tree ? treeRoot : embedded && tabId === group.preview ? node.querySelector<HTMLElement>('[data-files-navigator]') : null;
         if (filesRoot !== null) {
           if (combined) setAttribute(filesRoot, JOINED, ''); else filesRoot.removeAttribute(JOINED);
           if (compact) setAttribute(filesRoot, COMPACT, ''); else filesRoot.removeAttribute(COMPACT);
@@ -586,10 +642,15 @@ function createRightPanes(document: Document, sidebar: SidebarRightPort, report:
           chromeSignatures.delete(node);
         }
       }
-      if (tree !== undefined && !compact && !treeHidden && !hiddenGroup && width > 0) {
+      if (!embedded && tree !== undefined && !compact && !treeHidden && !hiddenGroup && width > 0) {
         boundaries.push({ key: 'files:tree', seam: { axis: 'column', column: 0, index: 0,
           rect: { x: rect.x + width - GAP / 2, y: rect.y + HEADER, width: GAP, height: Math.max(0, rect.height - HEADER) } },
           extent: rect.width, minimum: Math.min(0.4, 140 / rect.width), files: true, tree, value: width / rect.width });
+      }
+      if (navigatorTop !== undefined && !compact && !hiddenGroup && width > 0) {
+        boundaries.push({ key: 'files:tree', seam: { axis: 'column', column: 0, index: 0,
+          rect: { x: rect.x + width - GAP / 2, y: navigatorTop, width: GAP, height: Math.max(0, rect.y + rect.height - navigatorTop) } },
+          extent: rect.width, minimum: Math.min(0.4, 140 / rect.width), files: true, value: width / rect.width });
       }
     }
     for (const node of [...owned]) {
@@ -741,6 +802,7 @@ function createRightPanes(document: Document, sidebar: SidebarRightPort, report:
     clear();
     for (const button of document.querySelectorAll('[data-dsc-header-view]')) button.removeAttribute('aria-pressed');
     for (const node of document.querySelectorAll(`[${CLOSING}]`)) node.removeAttribute(CLOSING);
+    for (const panel of document.querySelectorAll(host.rightbarPanel)) panel.removeAttribute(NAVIGATOR_MODE_ATTRIBUTE);
     // dock() addresses the on-screen session. Never send another session's ids.
     if (panel !== null && session !== null) {
       for (const tab of floated.get(session) ?? []) {
@@ -765,6 +827,9 @@ function createRightPanes(document: Document, sidebar: SidebarRightPort, report:
           && (node.matches('[data-dsc-header-view]') || node.querySelector('[data-dsc-header-view]') !== null))) return true;
         if (mutation.type === 'attributes' && mutation.attributeName === 'hidden') return target.matches(host.rightbarSession);
         if (target.closest(host.rightbarPanel) !== null) {
+          if (target.matches('[data-files-navigator-toggle]')) return true;
+          if (mutation.type === 'childList' && [...mutation.addedNodes, ...mutation.removedNodes].some(node =>
+            node instanceof Element && (node.matches('[data-files-navigator]') || node.querySelector('[data-files-navigator]')))) return true;
           if (target.closest(host.dockFloatGrip) !== null) return true;
           const body = target.closest(host.dockContent);
           return body === null || body === target || (mutation.type === 'attributes' && mutation.attributeName === 'data-dsc-files-tree');
@@ -776,7 +841,7 @@ function createRightPanes(document: Document, sidebar: SidebarRightPort, report:
       if (relevant) schedule();
     });
     observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true,
-      attributeFilter: ['hidden', 'data-conversation-session', 'data-rightbar-collapsed', 'data-sidebar-right-open', 'data-sidebar-right-panel', 'data-sidebar-right-session',
+      attributeFilter: ['aria-expanded', 'hidden', 'data-conversation-session', 'data-rightbar-collapsed', 'data-sidebar-right-open', 'data-sidebar-right-panel', 'data-sidebar-right-session',
         'data-dockkit-content', 'data-dockkit-float', 'data-dockkit-float-active', 'data-dockkit-pane', 'data-dockkit-host', 'data-dsc-files-tree'] });
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
     if (typeof ResizeObserver === 'function') resize = new ResizeObserver(schedule);

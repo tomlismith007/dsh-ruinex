@@ -10,18 +10,21 @@ export interface HostBuildInfo {
   readonly platform: string
   readonly buildId: string | null
   readonly frameClass: string | null
+  /** The host draws the Files navigator inside a preview of its own. */
+  readonly filesNavigator: boolean
 }
 
 interface KnownBuild {
   readonly id: string
   readonly frameClass: string
   readonly support: HostSupport
+  readonly filesNavigator: boolean
 }
 
 /** Frame classes verified from the shipped host builds. Windows 0.2.2-rc.1 keeps the rc.5 frame class and prefix table; macOS still needs an app.asar check. */
 const KNOWN_BUILDS: readonly KnownBuild[] = [
-  { id: 'dsh-0.2.2-rc.1-win32', frameClass: 'mP3x-q_frame', support: 'supported' },
-  { id: 'dsh-0.2.1-rc.3-darwin', frameClass: 'PIRFFq_frame', support: 'best-effort' },
+  { id: 'dsh-0.2.2-rc.1-win32', frameClass: 'mP3x-q_frame', support: 'supported', filesNavigator: true },
+  { id: 'dsh-0.2.1-rc.3-darwin', frameClass: 'PIRFFq_frame', support: 'best-effort', filesNavigator: false },
 ]
 
 const HOST_BUILD_ATTR = 'data-dsc-host-build'
@@ -51,17 +54,17 @@ export function detectHostBuild(document: Document): HostBuildInfo {
     ?? 'unknown'
   const frameClass = frameClassOf(frameElement(document))
   if (frameClass === null) {
-    return { state: 'pending', support: 'unknown', platform, buildId: null, frameClass: null }
+    return { state: 'pending', support: 'unknown', platform, buildId: null, frameClass: null, filesNavigator: false }
   }
   // DSH Web is out of scope; a colliding frame class must not claim desktop support.
   if (platform === 'web') {
-    return { state: 'unknown', support: 'unknown', platform, buildId: null, frameClass }
+    return { state: 'unknown', support: 'unknown', platform, buildId: null, frameClass, filesNavigator: false }
   }
   const build = KNOWN_BUILDS.find(candidate => candidate.frameClass === frameClass)
   if (build === undefined) {
-    return { state: 'unknown', support: 'unknown', platform, buildId: null, frameClass }
+    return { state: 'unknown', support: 'unknown', platform, buildId: null, frameClass, filesNavigator: false }
   }
-  return { state: 'identified', support: build.support, platform, buildId: build.id, frameClass }
+  return { state: 'identified', support: build.support, platform, buildId: build.id, frameClass, filesNavigator: build.filesNavigator }
 }
 
 function diagnosticElement(document: Document): HTMLElement {

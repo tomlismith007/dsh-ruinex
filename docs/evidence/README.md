@@ -40,8 +40,7 @@ Screenshots were captured from Chromium against the local fixtures. They record 
 - `scripts/bench/bench-warm.mjs` — cold vs warm `/api/dsc-usage` timing and cache size.
 - `scripts/bench/bench-real-warm.mjs` — read the real seeded cache and print the snapshot summary.
 - `scripts/bench/bench-persistence.mjs` — cold `list()` / `open()` / `read()` cost against the real session store.
-- `scripts/visual/preview-usage.tsx` — render the 770px light/dark card previews to `artifacts/visual/usage-*.html`.
-- `scripts/visual/preview-usage-widths.tsx` — render the 320–770px width sweep to `artifacts/visual/usage-w*.html`.
+- `scripts/visual/preview-usage.tsx` — render the 770px light/dark card previews and the 320–770px width sweep to `artifacts/visual/usage-*.html`.
 
 Run benchmark scripts with the Electron binary in Node mode, for example:
 
@@ -50,7 +49,7 @@ $env:ELECTRON_RUN_AS_NODE = '1'
 & 'D:\dsh\DeepSeek Harness.exe' scripts\bench\bench-persistence.mjs
 ```
 
-The preview generators write into `artifacts/visual/` by design; the generated HTML is disposable and is not part of the package or the acceptance gate.
+The preview generator writes into `artifacts/visual/` by design; the generated HTML is disposable and is not part of the package or the acceptance gate.
 
 ## Rules
 

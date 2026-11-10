@@ -4,7 +4,7 @@ import { mountFilesMenu } from './files-menu.ts'
 import { mountFilesPane } from './files-pane.ts'
 import { aliasHostClasses, hostPrefixBuild } from '../../compat/host-prefixes.ts'
 import { mountRightPanes } from './right-panes.ts'
-import type { Disposer } from '../../core/cleanup.ts'
+import { mountStyle } from '../../core/cleanup.ts'
 import documentMarkdownCss from './document-markdown.css'
 import filesHeaderCss from './files-header.css'
 import filesMotionCss from './files-motion.css'
@@ -12,16 +12,8 @@ import filesPopoverCss from './files-popover.css'
 import filesTreeCss from './files-tree.css'
 import frameCss from './frame.css'
 import { mountPanelSeam } from './panel-seam.ts'
+import { mountPreviewTreeSide } from './preview-tree-side.ts'
 import rightPanelCss from './right-panel.css'
-
-/** Mount one bundled style sheet as a `<style>` element owned by the scope. */
-function mountStyle(document: Document, marker: string, css: string): Disposer {
-  const style = document.createElement('style')
-  style.setAttribute(marker, 'true')
-  style.textContent = css
-  document.head.append(style)
-  return () => style.remove()
-}
 
 /**
  * The right panel: the floating card frame, the DockKit chrome, the pane layer
@@ -59,6 +51,7 @@ export const rightPanelFeature: ThemeFeature = {
       mountFilesMenu(document, host.fileActions, error => logger.error('right panel: files menu failed', error)),
     )
     cleanup.add(mountRightPanes(host.rightPanel, document, error => logger.error('right panel: pane layer failed', error)))
+    cleanup.add(mountPreviewTreeSide(document, error => logger.error('right panel: preview tree failed', error)))
     cleanup.add(mountPanelSeam(document, error => logger.error('right panel: edge seam failed', error)))
   },
 }

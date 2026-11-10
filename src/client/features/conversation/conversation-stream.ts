@@ -21,6 +21,14 @@ interface Batch {
 
 let instance = 0;
 
+/**
+ * Entrance of newly streamed text: the reference reveals each character from a
+ * third of the ink across roughly a second, so the words arrive dark and settle.
+ * A batch keeps that length and starting tint without one range per character.
+ */
+const FADE_MS = 1000;
+const FADE_FROM = 35;
+
 /** Only append-only visible text gets an entrance; reparsing is already visible. */
 export function streamingAppendStart(previous: string, text: string): number | null {
   if (text.length <= previous.length || !text.startsWith(previous)) return null;
@@ -93,7 +101,7 @@ export function mountConversationStream(document: Document, report: (error: unkn
     for (const root of previous.keys()) if (!live(root)) previous.delete(root);
     for (let index = batches.length - 1; index >= 0; index--) {
       const batch = batches[index]!;
-      if (media.matches || !live(batch.root) || now - batch.born >= 700) {
+      if (media.matches || !live(batch.root) || now - batch.born >= FADE_MS) {
         remove(batch);
         batches.splice(index, 1);
       }
@@ -101,7 +109,7 @@ export function mountConversationStream(document: Document, report: (error: unkn
     // CSSOM changes generate no DOM mutations. Each batch fades independently
     // without waking the host's observers or restarting older words.
     for (const batch of batches) {
-      const opacity = Math.round(100 - 55 * (1 - (now - batch.born) / 700) ** 2);
+      const opacity = Math.round(100 - (100 - FADE_FROM) * (1 - (now - batch.born) / FADE_MS) ** 2);
       batch.rule.style.color = `color-mix(in srgb,var(--dsc-tx-text) ${opacity}%,transparent)`;
     }
     if (batches.length) frame = view.requestAnimationFrame(paint);
@@ -129,7 +137,7 @@ export function mountConversationStream(document: Document, report: (error: unkn
         const name = `${prefix}${++serial}`;
         const highlight = new Highlight();
         bind(highlight, nodes, start, text.length);
-        const index = sheet.insertRule(`body[data-dsh-deepclaude]::highlight(${name}){color:color-mix(in srgb,var(--dsc-tx-text) 45%,transparent);}`);
+        const index = sheet.insertRule(`body[data-dsh-deepclaude]::highlight(${name}){color:color-mix(in srgb,var(--dsc-tx-text) ${FADE_FROM}%,transparent);}`);
         const rule = sheet.cssRules[index] as CSSStyleRule;
         registry.set(name, highlight);
         batches.push({ root, name, highlight, rule, born: view.performance.now(), start, end: text.length });

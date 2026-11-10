@@ -30,18 +30,10 @@ export interface HostSelectors {
   readonly assistantMarkdown: string
   readonly markdownBody: string
   readonly markdownFileMention: string
-  readonly markdownLinkIcon: string
-  /** ChatView.module.css: the transcript's own scroll column, and the floating
-   *  jump-to-bottom control the host renders below it while the reader is off
-   *  the tail. `compat/tool-call-groups.ts` presses that control when a fold
-   *  leaves the reader on the floor. */
-  readonly chatViewScroll: string
-  readonly chatViewToBottomSlot: string
-  readonly chatViewToBottom: string
-  /** ChatView's own running row and its whale: the theme reads the row's clock
-   *  and clones the icon, and never edits or moves either node. */
-  readonly chatViewRunning: string
-  readonly chatViewRunningIcon: string
+  /** ChatView's running content strip. The theme writes the line's phrase and
+   *  clock onto it as attributes and leaves every node alone; the strip is
+   *  found by its class suffix so the same selector holds across host builds. */
+  readonly chatViewRunningContent: string
   readonly rightbarPanel: string
   readonly rightbarSession: string
   readonly dockSurface: string
@@ -52,6 +44,8 @@ export interface HostSelectors {
   readonly dockFloatGrip: string
   readonly filesRoot: string
   readonly filesBody: string
+  /** 0.2.2's preview-owned Files navigator and the divider the host owns. */
+  readonly filesNavigator: string
 }
 
 /** The authored (macOS `0.2.0-rc.2`) spellings; prefixes are rewritten per build. */
@@ -68,12 +62,7 @@ const SELECTORS: HostSelectors = {
   assistantMarkdown: '.gKv1-q_root',
   markdownBody: '[class*="_markdown_"]:not([data-markdown-variant="compact"])',
   markdownFileMention: '[class*="_fileMention"]',
-  markdownLinkIcon: '[class*="_linkIcon"]',
-  chatViewScroll: '.icaHSq_scroll',
-  chatViewToBottomSlot: '.icaHSq_toBottomSlot',
-  chatViewToBottom: '.icaHSq_toBottom',
-  chatViewRunning: '.icaHSq_running',
-  chatViewRunningIcon: '.icaHSq_runningIcon',
+  chatViewRunningContent: '[class*="_runningContent"]',
   rightbarPanel: '[data-sidebar-right-panel]',
   rightbarSession: '[data-sidebar-right-session]',
   dockSurface: '[data-dockkit-surface]',
@@ -84,6 +73,7 @@ const SELECTORS: HostSelectors = {
   dockFloatGrip: '[data-dockkit-float-grip]',
   filesRoot: '[data-files-root]',
   filesBody: '[data-files-body]',
+  filesNavigator: '[data-files-navigator]',
 }
 
 const cache = new Map<HostPrefixBuild, HostSelectors>()
@@ -113,14 +103,6 @@ export function hostSelectors(document?: Document): HostSelectors {
 export const ANCHOR = {
   chatFlowItem: '[data-chat-flow-kind]',
   /**
-   * ChatNodeSeat / ToolCallTree: an atomic tool call's own seat, and the flow
-   * row that holds it. `data-chat-call-id` is the host's identity for the call,
-   * so a nested subcall is a different seat from the row around it.
-   */
-  toolFlow: '[data-chat-flow-kind="tool-call"]',
-  reasoningFlow: '[data-chat-group-part="reasoning"]',
-  toolCall: '[data-chat-call-id]',
-  /**
    * ui-chat's thinking row. The host publishes the model phase on `data-state`
    * (`running` while it reasons, `ok` once it stops) and the disclosure state on
    * `data-expanded` (present while open). The reference adapter reads the same
@@ -130,14 +112,6 @@ export const ANCHOR = {
   thinkRowControl: '[data-disclosure-row], [role="button"], button',
   conversationScroll: '[data-conversation-scroll]',
   composerSeat: '[data-composer-seat]',
-  /**
-   * ui-chat's TurnProcessNodeView and ChatGroupSeat disclosures: the turn's
-   * "worked for 24m51s" header and one step group's activity row. Both are the
-   * host's own buttons, so `compat/conversation-process.ts` opens them by
-   * clicking rather than by restyling what the host collapsed.
-   */
-  turnProcess: 'button[data-turn-process]',
-  stepProcessToggle: '[data-step-process] > div > button[data-process-activity]',
   /**
    * The same group read from a row that may not sit directly under the body:
    * the group element, its header button wherever the host wraps it, the list

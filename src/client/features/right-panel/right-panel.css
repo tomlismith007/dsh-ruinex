@@ -68,11 +68,11 @@ body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-tab-title] > 
    square with the glyph. So its seat is taken by a plugin node
    (`compat/files-pane.ts` marks the tab and inserts it): the square is that
    node's background and the ink a masked pseudo-element. */
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-tab] [data-dockkit-tab-title] svg {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-dsc-files-tab] [data-dockkit-tab-title] svg {
   display: none;
 }
 
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-mark] {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-dsc-files-mark] {
   box-sizing: border-box;
   flex: none;
   width: var(--dsc-rp-right-panel-glyph-size);
@@ -81,7 +81,7 @@ body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-mark] {
   background: var(--dsc-rp-right-panel-glyph-bg);
 }
 
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-mark]::before {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-dsc-files-mark]::before {
   content: "";
   display: block;
   width: var(--dsc-rp-right-panel-glyph-size);
@@ -91,11 +91,11 @@ body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-mark]::befo
   mask: var(--dsc-rp-icon-files-list) center / var(--dsc-rp-right-panel-glyph-size) var(--dsc-rp-right-panel-glyph-size) no-repeat;
 }
 
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-switch][aria-expanded="false"] {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-dsc-files-switch][aria-expanded="false"] {
   background: transparent;
 }
 
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-switch][aria-expanded="false"]::before {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-dsc-files-switch][aria-expanded="false"]::before {
   color: var(--dsc-rp-right-panel-tab-ink);
 }
 
@@ -150,8 +150,11 @@ body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-divider]::bef
    in the reference. The host's own root path is not drawn: the filter field
    takes its seat, while its reload and open-in-app controls keep theirs at the
    row's end. */
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-files-root] > div:not([data-files-body]):not([data-dsc-files-landing]) {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-files-root] > [data-dsc-files-header] {
   box-sizing: border-box;
+  display: flex;
+  flex: none;
+  align-items: center;
   height: var(--dsc-rp-right-panel-strip-height);
   margin: 0;
   padding: 0 var(--dsc-rp-right-panel-gutter);
@@ -159,7 +162,7 @@ body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-files-root] > div:not
   border-bottom: 0;
 }
 
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-files-root] > div:not([data-files-body]):not([data-dsc-files-landing]) > [data-files-path] {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-files-root] > [data-dsc-files-header] > [data-files-path] {
   display: none;
 }
 
@@ -167,7 +170,7 @@ body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-files-root] > div:not
    reload / open-in-app actions out left to right, and the reference's row leads
    with its field and trails its affordances. The plugin's own two controls lead
    the row instead, so they are kept out of this seat. */
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-files-root] > div:not([data-files-body]):not([data-dsc-files-landing]) > :last-child:not([data-dsc-files-filter]):not([data-dsc-files-toggle]) {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-files-root] > [data-dsc-files-header] > :last-child:not([data-dsc-files-filter]):not([data-dsc-files-toggle]) {
   margin-left: auto;
 }
 
@@ -177,7 +180,7 @@ body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-files-root] > div:not
    reference's own pane hides the tree from a control on the divider between its
    two columns; this pane has no second column, so the control lives in the
    header line where the reference's own leading seat is. */
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-toggle] {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-dsc-files-toggle] {
   box-sizing: border-box;
   flex: none;
   display: inline-flex;
@@ -193,11 +196,11 @@ body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-toggle] {
   cursor: pointer;
 }
 
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-toggle]:hover {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-dsc-files-toggle]:hover {
   background: var(--dsc-rp-hover);
 }
 
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-toggle]::before {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-dsc-files-toggle]::before {
   content: "";
   width: var(--dsc-rp-files-glyph-size);
   height: var(--dsc-rp-files-glyph-size);
@@ -208,12 +211,12 @@ body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-toggle]::be
   transition: transform 0.15s var(--ds-ease-in-out, ease-in-out);
 }
 
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-files-root][data-dsc-files-tree="hidden"] [data-dsc-files-toggle]::before {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-files-root][data-dsc-files-tree="hidden"] [data-dsc-files-toggle]::before {
   transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-toggle]::before {
+  body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-dsc-files-toggle]::before {
     transition: none;
   }
 }
@@ -222,7 +225,7 @@ body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-files-root][data-dsc-
    the magnifier leading the words. It is the row's one interactive box, so the
    reference's focused state — the accent's hairline and its soft halo — is what
    it shows while the input holds focus. */
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-filter] {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-dsc-files-filter] {
   box-sizing: border-box;
   flex: 1 1 auto;
   min-width: 0;
@@ -236,12 +239,12 @@ body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-filter] {
   background: var(--dsc-rp-card);
 }
 
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-filter]:focus-within {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-dsc-files-filter]:focus-within {
   border-color: var(--dsc-rp-accent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsc-rp-accent) 11%, transparent);
 }
 
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-filter]::before {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-dsc-files-filter]::before {
   content: "";
   flex: none;
   width: var(--dsc-rp-files-glyph-size);
@@ -251,7 +254,7 @@ body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-filter]::be
   mask: var(--dsc-rp-icon-search) center / var(--dsc-rp-files-glyph-size) var(--dsc-rp-files-glyph-size) no-repeat;
 }
 
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-filter] > input {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-dsc-files-filter] > input {
   flex: 1 1 auto;
   min-width: 0;
   height: 100%;
@@ -264,11 +267,11 @@ body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-filter] > i
   font-size: 13px;
 }
 
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-filter] > input::placeholder {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-dsc-files-filter] > input::placeholder {
   color: var(--dsc-rp-text-placeholder);
 }
 
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-clear] {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-dsc-files-clear] {
   box-sizing: border-box;
   flex: none;
   display: inline-flex;
@@ -284,11 +287,11 @@ body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-clear] {
   cursor: pointer;
 }
 
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-clear]:hover {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-dsc-files-clear]:hover {
   color: var(--dsc-rp-files-ink);
 }
 
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-clear]::before {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-dsc-files-clear]::before {
   content: "";
   width: 12px;
   height: 12px;
@@ -298,7 +301,7 @@ body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-clear]::bef
   transform: rotate(45deg);
 }
 
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-clear][hidden] {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-dsc-files-clear][hidden] {
   display: none;
 }
 
@@ -306,12 +309,12 @@ body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-clear][hidd
    the body's 8px side gutter is what puts the first row's mark 16px in from the
    card's edge; the 28px above the first row is the reference's own band between
    its field and its first entry. */
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-files-body] {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-files-body] {
   padding: 8px var(--dsc-rp-right-panel-gutter) 8px;
 }
 
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-files-body] [data-files-entry] > button,
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-files-body] [data-files-entry] > span {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-files-body] :is([data-files-entry] > button, [data-files-entry] > div > button),
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-files-body] :is([data-files-entry] > span, [data-files-entry] > div > span) {
   box-sizing: border-box;
   min-height: var(--dsc-rp-files-row-height);
   /* The reference puts the mark's box 3px into the row and the name 5px after
@@ -325,100 +328,22 @@ body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-files-body] [data-fil
   line-height: 20px;
 }
 
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-files-body] [data-files-entry] > button:hover {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-files-body] :is([data-files-entry] > button, [data-files-entry] > div > button):hover {
   background: var(--dsc-rp-hover);
-}
-
-/* A directory is its name and a disclosure mark: the host's folder glyph is
-   replaced by the shared chevron (the same geometry the sidebar's rows draw),
-   turned a quarter when the directory is open — the host's `aria-expanded` on
-   the row is the state, so the mark needs no observer. */
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-files-entry="directory"] > button > svg {
-  display: none;
-}
-
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-files-entry="directory"] > button::before {
-  content: "";
-  flex: none;
-  width: var(--dsc-rp-files-glyph-size);
-  height: var(--dsc-rp-files-glyph-size);
-  color: var(--dsc-rp-text-muted);
-  background-color: currentColor;
-  mask: var(--dsc-rp-icon-chevron-right) center / var(--dsc-rp-files-glyph-size) var(--dsc-rp-files-glyph-size) no-repeat;
-  transition: transform 0.15s var(--ds-ease-in-out, ease-in-out);
-}
-
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-files-entry="directory"] > button[aria-expanded="true"]::before {
-  transform: rotate(90deg);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-files-entry="directory"] > button::before {
-    transition: none;
-  }
-}
-
-/* A file keeps neither the host's category artwork nor its colours. The
-   reference draws one of two marks in the muted ink — a page for prose and
-   configuration-free files, an angle-bracket pair for code — and both are drawn
-   8–9px wide in the 16px seat the host's glyphs occupied, so the name after them
-   keeps its measured position. */
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-files-entry="file"] > button > svg {
-  display: none;
-}
-
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-files-entry="file"] > button::before {
-  content: "";
-  flex: none;
-  width: var(--dsc-rp-files-glyph-size);
-  height: var(--dsc-rp-files-glyph-size);
-  color: var(--dsc-rp-text-muted);
-  background-color: currentColor;
-  mask: var(--dsc-rp-icon-file) center / var(--dsc-rp-files-glyph-size) var(--dsc-rp-files-glyph-size) no-repeat;
-}
-
-/* Which files are code is the reference's own split, read off its tree: prose
-   and licence files keep the page, everything with a programming or
-   configuration extension takes the brackets. The host's classifier is a
-   different set (it reads `.gitignore` as git, `LICENSE` as plain text), so the
-   list is stated here rather than inherited from the icon the host would draw. */
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-files-entry="file"]:is(
-  [data-files-path$=".c"], [data-files-path$=".cc"], [data-files-path$=".clj"],
-  [data-files-path$=".cpp"], [data-files-path$=".cs"], [data-files-path$=".css"],
-  [data-files-path$=".dart"], [data-files-path$=".ex"], [data-files-path$=".exs"],
-  [data-files-path$=".go"], [data-files-path$=".gradle"], [data-files-path$=".graphql"],
-  [data-files-path$=".h"], [data-files-path$=".hpp"], [data-files-path$=".hs"],
-  [data-files-path$=".html"], [data-files-path$=".ini"], [data-files-path$=".java"],
-  [data-files-path$=".js"], [data-files-path$=".json"], [data-files-path$=".json5"],
-  [data-files-path$=".jsonc"], [data-files-path$=".jsx"], [data-files-path$=".kt"],
-  [data-files-path$=".kts"], [data-files-path$=".less"], [data-files-path$=".lua"],
-  [data-files-path$=".mjs"], [data-files-path$=".ml"], [data-files-path$=".php"],
-  [data-files-path$=".pl"], [data-files-path$=".proto"], [data-files-path$=".ps1"],
-  [data-files-path$=".py"], [data-files-path$=".r"], [data-files-path$=".rb"],
-  [data-files-path$=".rs"], [data-files-path$=".sass"], [data-files-path$=".scala"],
-  [data-files-path$=".scss"], [data-files-path$=".sh"], [data-files-path$=".sql"],
-  [data-files-path$=".svelte"], [data-files-path$=".swift"], [data-files-path$=".tf"],
-  [data-files-path$=".toml"], [data-files-path$=".ts"], [data-files-path$=".tsx"],
-  [data-files-path$=".vue"], [data-files-path$=".wasm"], [data-files-path$=".xml"],
-  [data-files-path$=".yaml"], [data-files-path$=".yml"], [data-files-path$=".zig"],
-  [data-files-path$=".cjs"], [data-files-path$=".mts"], [data-files-path$=".cts"],
-  [data-files-path$="/Dockerfile"], [data-files-path$="/Makefile"]
-) > button::before {
-  mask-image: var(--dsc-rp-icon-file-code);
 }
 
 /* The tree put away: the rows are not drawn and the pane keeps an affordance of
    its own for bringing them back — a row of the same 24px pitch under the
    header, its chevron facing the list it would open. */
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-files-root][data-dsc-files-tree="hidden"] [data-files-body] {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-files-root][data-dsc-files-tree="hidden"] [data-files-body] {
   display: none;
 }
 
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-expand] {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-dsc-files-expand] {
   display: none;
 }
 
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-files-root][data-dsc-files-tree="hidden"] [data-dsc-files-expand] {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-files-root][data-dsc-files-tree="hidden"] [data-dsc-files-expand] {
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -437,11 +362,11 @@ body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-files-root][data-dsc-
   cursor: pointer;
 }
 
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-expand]:hover {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-dsc-files-expand]:hover {
   background: var(--dsc-rp-hover);
 }
 
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-expand]::before {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-dsc-files-expand]::before {
   content: "";
   flex: none;
   width: var(--dsc-rp-files-glyph-size);
@@ -453,18 +378,18 @@ body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-expand]::be
 
 /* A row the filter excludes is not drawn, and its descendants leave with it;
    the line under the list answers for a query that matched nothing. */
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-files-body] [data-files-entry][data-dsc-files-hidden] {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-files-body] [data-files-entry][data-dsc-files-hidden] {
   display: none;
 }
 
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-nomatch] {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-dsc-files-nomatch] {
   padding: 0 8px;
   color: var(--dsc-rp-text-muted);
   font-size: 13px;
   line-height: 20px;
 }
 
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-nomatch][hidden] {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-dsc-files-nomatch][hidden] {
   display: none;
 }
 
@@ -487,7 +412,7 @@ body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-empty] [data-
   text-align: center;
 }
 
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-empty-mark] {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-dsc-files-empty-mark] {
   width: 28px;
   height: 28px;
   color: var(--dsc-rp-text-muted);
@@ -495,7 +420,7 @@ body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-empty-mark]
   mask: var(--dsc-rp-icon-folder) center / 28px 28px no-repeat;
 }
 
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-empty-title] {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-dsc-files-empty-title] {
   margin: 12px 0 0;
   color: var(--dsc-rp-files-ink);
   font-size: 13px;
@@ -503,7 +428,7 @@ body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-empty-title
   line-height: 19px;
 }
 
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-files-empty-body] {
+body[data-dsh-deepclaude] :is([data-sidebar-right-panel], [data-files-page]) [data-dsc-files-empty-body] {
   margin: 4px 0 0;
   color: var(--dsc-rp-text-muted);
   font-size: 12px;
@@ -677,13 +602,45 @@ body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dsc-pane-preview] > :
   padding-left: var(--dsc-rp-files-tree-width);
 }
 
+/* DSH 0.2.2 embeds the Files navigator in the preview and, beside it, floats
+   it as a raised card on the trailing edge. Here it keeps the joined layout of
+   the separate tree: flush on the leading edge under the card's header, one
+   divider, no card of its own. The width comes from the plugin's seam
+   (`compat/right-panes.ts`), so the host's trailing-edge separator — whose
+   drag math assumes that edge — is hidden. The host's own small-window layout
+   (a full-card navigator below 768px) is left as it is. */
+@media (width >= 768px) {
+  body[data-dsh-deepclaude] [data-dsc-pane] [data-files-navigator]:is([data-files-navigator-mode="push"], [data-files-navigator-mode="overlay"]) {
+    order: -1;
+    width: var(--dsc-rp-files-tree-width, var(--files-navigator-width));
+    height: auto;
+    margin: 0;
+    border: 0;
+    border-right: 1px solid var(--dsc-rp-border);
+    border-radius: 0 0 0 var(--dsc-rp-right-panel-radius);
+    background: var(--dsc-rp-card);
+    box-shadow: none;
+  }
+
+  body[data-dsh-deepclaude] [data-dsc-pane] [data-files-navigator][data-files-navigator-mode="overlay"] {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: auto;
+  }
+
+  body[data-dsh-deepclaude] [data-dsc-pane] [data-files-navigator]:is([data-files-navigator-mode="push"], [data-files-navigator-mode="overlay"]) > [data-files-navigator-resize] {
+    display: none;
+  }
+}
+
 /* The empty preview half remains part of Files even before a file is opened.
    Restrict the grid to tiled leaves: native DockKit fixtures keep their layout. */
 body[data-dsh-deepclaude] [data-dsc-files-landing] {
   display: none;
 }
 
-body[data-dsh-deepclaude] [data-dsc-pane]:not([data-dsc-pane-tree]) [data-files-root]:not([data-dsc-files-combined]) {
+body[data-dsh-deepclaude] [data-dsc-pane]:not([data-dsc-pane-tree]) [data-files-root]:not([data-files-navigator]):not([data-dsc-files-combined]) {
   position: relative;
   display: grid;
   grid-template-columns: var(--dsc-rp-files-tree-width, 34%) minmax(0, 1fr);
@@ -691,7 +648,7 @@ body[data-dsh-deepclaude] [data-dsc-pane]:not([data-dsc-pane-tree]) [data-files-
 }
 
 /* One divider spans both grid rows, independent of the host body's margins. */
-body[data-dsh-deepclaude] [data-dsc-pane]:not([data-dsc-pane-tree]) [data-files-root]:not([data-dsc-files-combined]):not([data-dsc-files-compact]):not([data-dsc-files-tree="hidden"])::after {
+body[data-dsh-deepclaude] [data-dsc-pane]:not([data-dsc-pane-tree]) [data-files-root]:not([data-files-navigator]):not([data-dsc-files-combined]):not([data-dsc-files-compact]):not([data-dsc-files-tree="hidden"])::after {
   content: "";
   position: absolute;
   top: 0;
@@ -702,19 +659,19 @@ body[data-dsh-deepclaude] [data-dsc-pane]:not([data-dsc-pane-tree]) [data-files-
   pointer-events: none;
 }
 
-body[data-dsh-deepclaude] [data-dsc-pane]:not([data-dsc-pane-tree]) [data-files-root] > div:not([data-files-body]):not([data-dsc-files-landing]) {
+body[data-dsh-deepclaude] [data-dsc-pane]:not([data-dsc-pane-tree]) [data-files-root]:not([data-files-navigator]) > [data-dsc-files-header] {
   grid-column: 1;
   grid-row: 1;
   border-right: 0;
 }
 
-body[data-dsh-deepclaude] [data-dsc-pane]:not([data-dsc-pane-tree]) [data-files-root] > [data-files-body] {
+body[data-dsh-deepclaude] [data-dsc-pane]:not([data-dsc-pane-tree]) [data-files-root]:not([data-files-navigator]) > [data-files-body] {
   grid-column: 1;
   grid-row: 2;
   border-right: 0;
 }
 
-body[data-dsh-deepclaude] [data-dsc-pane]:not([data-dsc-pane-tree]) [data-files-root]:not([data-dsc-files-combined]) > [data-dsc-files-landing] {
+body[data-dsh-deepclaude] [data-dsc-pane]:not([data-dsc-pane-tree]) [data-files-root]:not([data-files-navigator]):not([data-dsc-files-combined]) > [data-dsc-files-landing] {
   display: flex;
   grid-column: 2;
   grid-row: 1 / 3;
@@ -727,12 +684,12 @@ body[data-dsh-deepclaude] [data-dsc-pane]:not([data-dsc-pane-tree]) [data-files-
   text-align: center;
 }
 
-body[data-dsh-deepclaude] [data-dsc-pane] [data-files-root][data-dsc-files-tree="hidden"] > div:not([data-dsc-files-landing]),
+body[data-dsh-deepclaude] [data-dsc-pane] [data-files-root]:not([data-files-navigator])[data-dsc-files-tree="hidden"] > div:not([data-dsc-files-landing]),
 body[data-dsh-deepclaude] [data-dsc-pane-tree] [data-dsc-files-landing] {
   display: none;
 }
 
-body[data-dsh-deepclaude] [data-dsc-pane] [data-files-root][data-dsc-files-tree="hidden"] > [data-dsc-files-expand] {
+body[data-dsh-deepclaude] [data-dsc-pane] [data-files-root]:not([data-files-navigator])[data-dsc-files-tree="hidden"] > [data-dsc-files-expand] {
   grid-column: 1;
   grid-row: 1;
   width: 26px;
@@ -781,17 +738,17 @@ body[data-dsh-deepclaude] [data-dsc-pane] [data-dsc-files-toggle] {
 
 /* A narrow Files card prioritizes the list; an empty preview would leave both
    halves too narrow to use. Widening/zooming the card reveals that empty half. */
-body[data-dsh-deepclaude] [data-dsc-pane] [data-files-root][data-dsc-files-compact]:not([data-dsc-files-tree="hidden"]) {
+body[data-dsh-deepclaude] [data-dsc-pane] [data-files-root]:not([data-files-navigator])[data-dsc-files-compact]:not([data-dsc-files-tree="hidden"]) {
   display: flex;
   flex-direction: column;
 }
 
-body[data-dsh-deepclaude] [data-dsc-pane] [data-files-root][data-dsc-files-compact]:not([data-dsc-files-tree="hidden"]) > [data-dsc-files-landing] {
+body[data-dsh-deepclaude] [data-dsc-pane] [data-files-root]:not([data-files-navigator])[data-dsc-files-compact]:not([data-dsc-files-tree="hidden"]) > [data-dsc-files-landing] {
   display: none;
 }
 
-body[data-dsh-deepclaude] [data-dsc-pane] [data-files-root][data-dsc-files-compact] > [data-files-body],
-body[data-dsh-deepclaude] [data-dsc-pane] [data-files-root][data-dsc-files-compact] > div:not([data-files-body]):not([data-dsc-files-landing]) {
+body[data-dsh-deepclaude] [data-dsc-pane] [data-files-root]:not([data-files-navigator])[data-dsc-files-compact] > [data-files-body],
+body[data-dsh-deepclaude] [data-dsc-pane] [data-files-root]:not([data-files-navigator])[data-dsc-files-compact] > [data-dsc-files-header] {
   border-right: 0;
 }
 
@@ -860,7 +817,7 @@ body[data-dsh-deepclaude] [data-dsc-pane-controls] > button:disabled {
   cursor: default;
 }
 /* The native directory actions live in More; the filter has the whole row. */
-body[data-dsh-deepclaude] [data-dsc-pane] [data-files-root] > div:not([data-files-body]):not([data-dsc-files-landing]) > :not([data-dsc-files-filter]) {
+body[data-dsh-deepclaude] [data-dsc-pane] [data-files-root]:not([data-files-navigator]) > [data-dsc-files-header] > :not([data-dsc-files-filter]) {
   display: none;
 }
 body[data-dsh-deepclaude] [data-dsc-pane-menu] {
@@ -1132,7 +1089,7 @@ body[data-dsh-deepclaude] [data-sidebar-right-panel][data-dsc-pane-expanded] [da
   padding-inline: 8px 4px;
 }
 
-body[data-dsh-deepclaude] [data-dsc-pane] [data-files-root][data-dsc-files-tree="hidden"] > [data-dsc-files-expand] {
+body[data-dsh-deepclaude] [data-dsc-pane] [data-files-root]:not([data-files-navigator])[data-dsc-files-tree="hidden"] > [data-dsc-files-expand] {
   display: none;
 }
 

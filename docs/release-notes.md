@@ -2,6 +2,11 @@
 
 Date: 2026-11-03. Host baseline: DSH Desktop `0.2.1-rc.5`. Status: v1 implemented; the header real-host pass is complete; the right-panel and transcript ports are code- and harness-verified. Windows Supported, macOS Best-effort/unverified, DSH Web out of scope.
 
+## Windows header band (2026-11-11)
+
+- **Caption row** — on Windows the existing session title, agent/mode controls, utilities and view tabs now rise into the native 40px caption row ([ADR 0028](adr/0028-windows-header-band.md)). The title clears the native File/Edit menu, the right clusters stop before the window buttons, and the tabs use the free middle. The original header closes to its divider, while the sidebar and workbench fills run to the window's top edge.
+- **Host ownership** — the adapter stamps and fixes the host's own wrappers without changing their parent or handlers; a narrow window hands the pieces back to the stock row. The setting is `header-band` ("Header in title bar" / "标题进入顶栏"), on by default and Windows-only.
+
 ## Post-v1 audit fixes (2026-11-09)
 
 - **Settings writes** — a toggle write now persists the merged features map instead of only the changed keys, so a host that replaces the whole object cannot drop the other flags. `write()` resolves `false` when the host rejects a field, the section shows an inline failure message and leaves the control at its persisted value, and one throwing listener no longer silences the rest.

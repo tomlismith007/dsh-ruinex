@@ -383,6 +383,3 @@ export function mountUsage(ctx: HostContext, options: UsageMountOptions = {}): v
     ctx.effect(() => () => aggregator.dispose(), 'usage: aggregation')
   })
 }
-
-/** The wire version this build serves; the card refuses anything else. */
-export const USAGE_SERVED_VERSION = USAGE_VERSION

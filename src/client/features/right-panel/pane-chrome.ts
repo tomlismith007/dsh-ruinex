@@ -44,6 +44,7 @@ export function mountPaneChrome(node: HTMLElement): PaneChrome | null {
   if (!grip || !title || !close) return null;
   let options: PaneChromeOptions;
   let signature = '';
+  let searchObserver: MutationObserver | undefined;
   /** This pane's own words, in the document's language (`pane-labels.ts`). */
   let labels = paneLabels(paneLanguage(document));
   let menu: HTMLElement | null = null;
@@ -77,7 +78,7 @@ export function mountPaneChrome(node: HTMLElement): PaneChrome | null {
     if (close.hasAttribute('data-dsc-close-tab') || !options) return;
     // Files owns both its tree and every retained preview. Closing the card
     // must remove the whole group, otherwise the previous file resurfaces.
-    if (!options.filesRoot && options.kind !== 'browser' && (options.kind !== 'terminal' || options.terminals.length < 2)) return;
+    if (!options.filesRoot && !node.querySelector('[data-files-navigator-toggle]') && options.kind !== 'browser' && (options.kind !== 'terminal' || options.terminals.length < 2)) return;
     event.preventDefault(); event.stopImmediatePropagation();
     if (options.onCloseGroup) { options.onCloseGroup(); return; }
     const { closeTabs, onClose } = options;
@@ -149,8 +150,9 @@ export function mountPaneChrome(node: HTMLElement): PaneChrome | null {
       row.addEventListener('click', () => { dismiss(); action(); }); content.append(row);
     };
     const files = options.filesRoot;
-    if (files) {
-      item(files.hasAttribute('data-dsc-files-tree') ? labels.files.show : labels.files.hide, () => filesQuery<HTMLButtonElement>(files, '[data-dsc-files-toggle]')?.click());
+    const nativeToggle = node.querySelector<HTMLButtonElement>('[data-files-navigator-toggle]');
+    if (files || nativeToggle) {
+      item((nativeToggle ? nativeToggle.getAttribute('aria-expanded') !== 'true' : files?.hasAttribute('data-dsc-files-tree')) ? labels.files.show : labels.files.hide, () => (nativeToggle ?? filesQuery<HTMLButtonElement>(files, '[data-dsc-files-toggle]'))?.click());
       item(labels.chrome.refresh, () => filesQuery<HTMLButtonElement>(files, '[data-files-reload]')?.click());
       const open = filesQuery<HTMLButtonElement>(files, '[data-slot="sidebar.right.tab.files.actions"] button');
       if (open) item(open.getAttribute('aria-label') ?? labels.chrome.openFolder, () => open.click());
@@ -389,12 +391,13 @@ export function mountPaneChrome(node: HTMLElement): PaneChrome | null {
   const update = (next: PaneChromeOptions) => {
     options = next;
     labels = paneLabels(paneLanguage(document));
-    const hidden = next.filesRoot?.hasAttribute('data-dsc-files-tree') ?? false;
+    const nativeToggle = node.querySelector<HTMLButtonElement>('[data-files-navigator-toggle]');
+    const hidden = nativeToggle ? nativeToggle.getAttribute('aria-expanded') !== 'true' : next.filesRoot?.hasAttribute('data-dsc-files-tree') ?? false;
     /* Only the chrome's shape is in the signature. A tab's selection or name
        and the card's own title are rewritten in place by the cells that hold
        them, so a group of T cards does not rebuild T tabs each time one is
        selected. */
-    const value = `${paneLanguage(document)}|${next.kind}|${next.zoomed}|${hidden}|${next.filesRoot === null}|${next.terminals.length > 1}|${next.terminals.map(tab => tab.id).join(',')}|${next.files.map(file => file.id).join(',')}|${next.browsers.map(tab => tab.id).join(',')}`;
+    const value = `${paneLanguage(document)}|${next.kind}|${next.zoomed}|${hidden}|${next.filesRoot === null && nativeToggle === null}|${next.terminals.length > 1}|${next.terminals.map(tab => tab.id).join(',')}|${next.files.map(file => file.id).join(',')}|${next.browsers.map(tab => tab.id).join(',')}`;
     if (value === signature) { updateTabs(next.kind === 'browser' ? next.browsers : next.kind === 'terminal' ? next.terminals : next.files); updateName(next); refreshNative(); return; }
     signature = value;
     dismiss(); addressResize?.disconnect(); navigation?.remove(); navigation = null; addressSlot = null; caption.replaceChildren(); controls.replaceChildren();
@@ -419,8 +422,8 @@ export function mountPaneChrome(node: HTMLElement): PaneChrome | null {
       navigation.append(addressSlot);
       addressResize?.observe(addressSlot);
     } else {
-      if (next.filesRoot) {
-        const toggle = button(caption, hidden ? labels.files.show : labels.files.hide, 'data-dsc-files-switch', 'Files', () => filesQuery<HTMLButtonElement>(next.filesRoot, '[data-dsc-files-toggle]')?.click());
+      if (next.filesRoot || nativeToggle) {
+        const toggle = button(caption, hidden ? labels.files.show : labels.files.hide, 'data-dsc-files-switch', 'Files', () => (nativeToggle ?? filesQuery<HTMLButtonElement>(next.filesRoot, '[data-dsc-files-toggle]'))?.click());
         toggle.setAttribute('data-dsc-files-mark', '');
         toggle.setAttribute('aria-expanded', String(!hidden));
       }
@@ -438,12 +441,26 @@ export function mountPaneChrome(node: HTMLElement): PaneChrome | null {
       }
       if (next.kind === 'terminal') button(caption, labels.chrome.newTerminal, 'data-dsc-terminal-add', 'Add', next.onNew);
       else if (next.filesRoot || next.kind === 'text') button(controls, labels.chrome.search, 'data-dsc-pane-search', 'Search', () => {
-        const toggle = filesQuery<HTMLButtonElement>(next.filesRoot, '[data-dsc-files-toggle]');
-        if (hidden) toggle?.click();
-        filesQuery<HTMLInputElement>(next.filesRoot, '[data-dsc-files-filter] input')?.focus();
+        searchObserver?.disconnect();
+        const focus = () => {
+          const input = node.querySelector<HTMLInputElement>('[data-dsc-files-filter] input')
+            ?? (nativeToggle ? null : filesQuery<HTMLInputElement>(next.filesRoot, '[data-dsc-files-filter] input'));
+          if (!input) return;
+          input.focus(); searchObserver?.disconnect(); searchObserver = undefined;
+        };
+        if (nativeToggle && hidden) {
+          // Opening mounts a new React navigator. Wait for its owned filter,
+          // rather than holding the root from the previous, now unmounted tree.
+          searchObserver = new MutationObserver(focus);
+          searchObserver.observe(node, {childList: true, subtree: true});
+          nativeToggle.click();
+        } else if (hidden) filesQuery<HTMLButtonElement>(next.filesRoot, '[data-dsc-files-toggle]')?.click();
+        focus();
       });
       if (next.kind === 'text') button(controls, labels.chrome.reload, 'data-dsc-preview-reload', 'ArrowClockwise', () => node.querySelector<HTMLButtonElement>('[data-textpreview-tool="reload"]')?.click());
     }
+    const collapse = options.panel.querySelector<HTMLButtonElement>('[data-sidebar-right-toggle]');
+    if (collapse) button(controls, labels.chrome.hideSidebar, 'data-dsc-pane-collapse', 'SidebarClose', () => collapse.click());
     const more = button(controls, labels.chrome.more, 'data-dsc-pane-more', 'DotsVertical', next.kind === 'browser' ? browserMenus.more : openMenu);
     more.setAttribute('aria-haspopup', 'menu'); more.setAttribute('aria-expanded', 'false');
     button(controls, next.zoomed ? labels.chrome.restore : labels.chrome.expand, 'data-dsc-pane-zoom', next.zoomed ? 'Collapse' : 'Expand', next.onZoom);
@@ -451,6 +468,7 @@ export function mountPaneChrome(node: HTMLElement): PaneChrome | null {
   };
   return { update, release() {
     close.removeEventListener('click', closeGroup, true);
+    searchObserver?.disconnect();
     observer.disconnect(); addressResize?.disconnect(); browserMenus.release(); dismiss(); wait?.remove(); caption.remove(); controls.remove(); navigation?.remove(); closeIcon.remove();
     waitText = null;
     for (const [input, held] of placeholders) if (input.placeholder === held.drawn) input.placeholder = held.original;
