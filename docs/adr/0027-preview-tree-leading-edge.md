@@ -16,6 +16,8 @@ The first preview in a pane opens its navigator by itself, after React has mount
 
 The host also remains the width and keyboard owner. Because its separator and arrow-key handlers were written for a trailing tree (`width + origin - clientX`), the adapter mirrors horizontal pointer movement and the two horizontal arrow keys around the leading edge. Escape still closes the tree through the host; after that commit, focus returns to the leading button rather than the visually hidden source.
 
+The host's 180 px floor is not the visual end of the tree: below it, the adapter continues the same drag with a theme-owned width down to 120 px, then plays the cover transition when the leading edge is carried 2 px below that floor and presses the native toggle, so the document takes the card ([ADR 0029](0029-preview-tree-collapse-at-floor.md)).
+
 The theme still does not float the Files tab set, call `openTab('files')`, adopt `[data-files-navigator]` as the Files page, or add the page filter/landing state to the preview navigator. Those are the boundaries of [ADR 0026](0026-files-navigator-owns-coexistence.md); this decision changes presentation only.
 
 ## Consequences
@@ -23,6 +25,7 @@ The theme still does not float the Files tab set, call `openTab('files')`, adopt
 - The right panel reads tree first in the same way as the reference, including at 400–560 px where the host would otherwise overlay the tree on the trailing side.
 - Opening a file keeps the Files tab's mark in place as the tree switch; no theme button appears only in preview mode. One mutation observer re-marks the tab after React replaces it.
 - A preview opens its tree once after mount unless the reader closed it in this session. The host still owns the actual open state and the width.
+- A leftward pull below the host floor continues into the theme's 120 px band; only 2 px below that theme floor closes the tree through the native toggle. After it closes, the whole Files tab is also a reopen control, not only its yellow mark.
 - The tree's `push`/`overlay` state still comes from the host. Its overlay layout becomes in-flow visually, while `fill` stays native.
 - The adapter depends on `data-files-navigator`, `data-files-navigator-toggle`, `data-files-navigator-resize`, `data-textpreview-content`, the Files tab mark and the DockKit tab hooks, not host class hashes. A host that renames them degrades to the native tree; it does not lose file-open or resize behavior.
 - If a future host draws the navigator on the leading edge itself, the CSS still paints the same box and the adapter's mirror becomes redundant; removing the adapter and its sheet restores the host behavior.

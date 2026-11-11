@@ -9,6 +9,7 @@ import { FIELD_ATTRIBUTE, HEADER_ATTRIBUTE, NOMATCH_ATTRIBUTE, ROW_ATTRIBUTE, TO
 import { mountPaneChrome } from '../src/client/features/right-panel/pane-chrome.ts'
 import { mountRightPanes } from '../src/client/features/right-panel/right-panes.ts'
 import {
+  PREVIEW_TREE_MOTION_ATTRIBUTE,
   PREVIEW_TREE_SOURCE_ATTRIBUTE,
   PREVIEW_TREE_SWITCH_ATTRIBUTE,
   mountPreviewTreeSide,
@@ -72,7 +73,10 @@ test('the preview navigator is dressed on the leading edge in host and theme mod
   assert.match(css, /order: -1/u)
   assert.match(css, /border-right: 1px solid var\(--dsc-rp-border\)/u)
   assert.match(css, /\[data-files-navigator-mode="push"\],[\s\S]*position: relative/u)
+  assert.match(css, /width: var\(--dsc-preview-tree-width, var\(--files-navigator-width\)\)/u)
   assert.match(css, /\[data-dsc-preview-tree-switch\]/u)
+  assert.match(css, /\[data-dsc-preview-tree-motion="closing"\]/u)
+  assert.match(css, /dsc-preview-tree-cover-in 280ms/u)
   assert.doesNotMatch(css, /\[data-dsc-preview-tree-toggle\]/u)
   assert.doesNotMatch(css, /\[data-dsc-files-navigator="theme"\]/u)
 
@@ -138,6 +142,115 @@ test('the leading preview tree keeps the host resize direction', () => {
   }, 'a pointer stream outside the navigator seam is left alone')
 
   dispose()
+})
+
+test('the preview tree narrows to 120px before animating the cover, and the Files tab reopens it', async () => {
+  const dom = new JSDOM(`<!doctype html><html lang="en"><head></head><body data-dsh-deepclaude="true">
+    <div data-sidebar-right-panel="push" data-sidebar-right-open>
+      <div data-dockkit-pane>
+        <div data-dockkit-strip>
+          <div data-dockkit-tab data-dsc-files-tab aria-selected="true"><span data-dockkit-tab-title><span data-dsc-files-mark></span>Files</span></div>
+        </div>
+        <div data-dockkit-content="preview">
+          <button type="button" data-files-navigator-toggle aria-expanded="true">Hide file tree</button>
+          <div data-textpreview-content>
+            <div data-textpreview-document></div>
+            <aside data-files-navigator="pane" data-files-navigator-mode="push" data-files-root="D:\\repo">
+              <div data-files-navigator-resize role="separator" aria-valuemin="180" aria-valuemax="400" aria-valuenow="260"></div>
+              <div data-files-body></div>
+            </aside>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body></html>`)
+  const document = dom.window.document
+  const source = document.querySelector<HTMLButtonElement>('[data-files-navigator-toggle]')
+  const navigator = document.querySelector<HTMLElement>('[data-files-navigator]')
+  const seam = document.querySelector<HTMLElement>('[data-files-navigator-resize]')
+  const mark = document.querySelector<HTMLElement>('[data-dsc-files-mark]')
+  const panel = document.querySelector<HTMLElement>('[data-sidebar-right-panel]')
+  const tab = document.querySelector<HTMLElement>('[data-dsc-files-tab]')
+  const content = document.querySelector<HTMLElement>('[data-dockkit-content="preview"]')
+  assert.ok(source)
+  assert.ok(navigator)
+  assert.ok(seam)
+  assert.ok(mark)
+  assert.ok(panel)
+  assert.ok(tab)
+  assert.ok(content)
+  if (source === null || navigator === null || seam === null || mark === null || panel === null || tab === null || content === null) return
+
+  let width = 260
+  let origin = 0
+  seam.addEventListener('pointerdown', event => { origin = (event as PointerEvent).clientX })
+  seam.addEventListener('pointermove', event => {
+    width = Math.max(180, Math.min(400, width + origin - (event as PointerEvent).clientX))
+    seam.setAttribute('aria-valuenow', String(width))
+  })
+  source.addEventListener('click', () => {
+    const open = source.getAttribute('aria-expanded') !== 'true'
+    source.setAttribute('aria-expanded', String(open))
+    navigator.hidden = !open
+  })
+
+  const dispose = mountPreviewTreeSide(document, report)
+  const pointer = (type: string, clientX: number) => {
+    const event = new dom.window.MouseEvent(type, { bubbles: true, cancelable: true, clientX })
+    Object.defineProperty(event, 'pointerId', { value: 1 })
+    return event
+  }
+
+  seam.dispatchEvent(pointer('pointerdown', 400))
+  seam.dispatchEvent(pointer('pointermove', 330))
+  assert.equal(width, 190, 'travel inside the host range still resizes')
+  assert.equal(navigator.hidden, false)
+  assert.equal(navigator.style.getPropertyValue('--dsc-preview-tree-width'), '', 'above the host floor the host owns the width')
+
+  seam.dispatchEvent(pointer('pointermove', 319))
+  assert.equal(source.getAttribute('aria-expanded'), 'true', 'the theme can carry the tree below the host floor')
+  assert.equal(panel.hasAttribute(PREVIEW_TREE_MOTION_ATTRIBUTE), false)
+  assert.equal(navigator.style.getPropertyValue('--dsc-preview-tree-width'), '179px')
+  assert.equal(content.style.getPropertyValue('--dsc-preview-tree-width'), '179px', 'the content carries the width across a navigator remount')
+  assert.equal(width, 190, 'the host stops receiving moves once the theme takes the narrow band')
+
+  seam.dispatchEvent(pointer('pointermove', 261))
+  assert.equal(navigator.style.getPropertyValue('--dsc-preview-tree-width'), '121px')
+  assert.equal(panel.hasAttribute(PREVIEW_TREE_MOTION_ATTRIBUTE), false)
+
+  seam.dispatchEvent(pointer('pointermove', 260))
+  assert.equal(navigator.style.getPropertyValue('--dsc-preview-tree-width'), '120px')
+  assert.equal(panel.hasAttribute(PREVIEW_TREE_MOTION_ATTRIBUTE), false)
+
+  seam.dispatchEvent(pointer('pointermove', 258))
+  assert.equal(source.getAttribute('aria-expanded'), 'true', 'the host waits for the closing motion at the theme floor')
+  assert.equal(navigator.hidden, false)
+  assert.equal(panel.getAttribute(PREVIEW_TREE_MOTION_ATTRIBUTE), 'closing')
+  assert.equal(width, 190, 'the closing move is not replayed as another width')
+
+  await new Promise(resolve => setTimeout(resolve, 320))
+  assert.equal(source.getAttribute('aria-expanded'), 'false', 'the host toggle closes the tree after the motion')
+  assert.equal(navigator.hidden, true)
+  assert.equal(mark.getAttribute('aria-expanded'), 'false')
+  assert.equal(navigator.hidden, true, 'the automatic open does not undo the drag close')
+  assert.equal(panel.hasAttribute(PREVIEW_TREE_MOTION_ATTRIBUTE), false)
+
+  tab.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, cancelable: true }))
+  assert.equal(source.getAttribute('aria-expanded'), 'true', 'the whole Files tab brings the tree back')
+  assert.equal(navigator.hidden, false)
+  assert.equal(mark.getAttribute('aria-expanded'), 'true')
+  assert.equal(panel.getAttribute(PREVIEW_TREE_MOTION_ATTRIBUTE), 'opening')
+  assert.equal(navigator.style.getPropertyValue('--dsc-preview-tree-width'), '120px')
+
+  await new Promise(resolve => setTimeout(resolve, 320))
+  assert.equal(panel.hasAttribute(PREVIEW_TREE_MOTION_ATTRIBUTE), false)
+
+  seam.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+  assert.equal(navigator.style.getPropertyValue('--dsc-preview-tree-width'), '140px', 'keyboard resize continues from the theme width')
+
+  dispose()
+  assert.equal(navigator.style.getPropertyValue('--dsc-preview-tree-width'), '', 'teardown hands the width back to the host')
+  assert.equal(content.style.getPropertyValue('--dsc-preview-tree-width'), '')
 })
 
 test('the Files tab mark is the persistent preview-tree switch', async () => {

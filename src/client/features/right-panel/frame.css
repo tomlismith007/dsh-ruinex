@@ -39,6 +39,20 @@ body[data-dsh-deepclaude] [data-sidebar-right-panel] {
   padding: var(--dsc-rp-right-panel-inset);
 }
 
+/*
+ * The host draws its drag handle as an 8px band centred on the column edge,
+ * but the card's leading border is one inset inside that edge. Extend the
+ * handle's hit band to the line a reader sees and lift it over the card, so
+ * both the resize cursor and a native press belong to the drawn border rather
+ * than to the canvas immediately to its left. The host still owns the drag.
+ */
+body[data-dsh-deepclaude] [data-side="rightbar"] {
+  width: calc(4px + var(--dsc-rp-right-panel-inset, 8px) + 1px);
+  margin-left: -4px;
+  z-index: calc(var(--dsh-dockkit-float-layer, 60) + 2);
+  cursor: col-resize;
+}
+
 body[data-dsh-deepclaude] [data-sidebar-right-panel][data-sidebar-right-open] [data-dockkit-surface] {
   background: var(--dsc-rp-card);
   border: 1px solid var(--dsc-rp-right-panel-border);

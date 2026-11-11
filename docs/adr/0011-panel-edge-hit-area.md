@@ -35,3 +35,16 @@ The cost is the host's column commit: `setRightbar` rewrites `grid-template-colu
 - Keeping the `ResizeObserver` on a frame and accepting the extra frame (rejected: it is free to remove, and a drag is exactly when the extra frame shows).
 
 Cost: one new module and one new sheet, both outside the port lists; `compat/right-panes.ts` drops the deviation that moved the observer onto a frame and now carries eighteen.
+
+## Amendment (2026-11-11)
+
+The replay above made a press on the drawn border start a drag, but it did not
+give the border a hover state: the host handle remained an 8px band centred on
+the column edge, while the card border stayed one 8px inset inside it. Hovering
+the line therefore still missed the host's `col-resize` cursor, and the reader
+had to aim at the blank canvas to its left.
+
+`frame.css` now widens the rightbar handle to `4px + inset + 1px` and lifts it
+above the card, which puts the native hover and pointer-down band on the drawn
+border itself. `panel-seam.ts` remains as a fallback for a host whose handle is
+covered or cannot be restyled.

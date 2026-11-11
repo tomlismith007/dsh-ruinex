@@ -96,7 +96,7 @@ body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-files-page]:has([data
     inset: auto;
     z-index: auto;
     align-self: stretch;
-    width: var(--files-navigator-width);
+    width: var(--dsc-preview-tree-width, var(--files-navigator-width));
     height: auto;
     margin: 0;
     flex: none;
@@ -111,6 +111,52 @@ body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-files-page]:has([data
   body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-textpreview-content] > [data-files-navigator] > [data-files-navigator-resize] {
     left: auto;
     right: -4px;
+  }
+
+  /* The drag threshold closes the host navigator by pressing its own toggle.
+     Let the strip first travel to zero so the document grows into the tree
+     instead of replacing it in one frame. The panel attribute is written only
+     for this gesture, so a normal seam drag still follows the pointer directly. */
+  body[data-dsh-deepclaude] [data-sidebar-right-panel][data-dsc-preview-tree-motion="closing"] [data-textpreview-content] > [data-files-navigator]:is(
+    [data-files-navigator-mode="push"],
+    [data-files-navigator-mode="overlay"]
+  ) {
+    width: 0 !important;
+    overflow: clip;
+    opacity: 0;
+    border-right-color: transparent;
+    pointer-events: none;
+    transition:
+      width 280ms cubic-bezier(0.4, 0, 0.2, 1),
+      opacity 280ms cubic-bezier(0.4, 0, 0.2, 1),
+      border-color 280ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  body[data-dsh-deepclaude] [data-sidebar-right-panel][data-dsc-preview-tree-motion="opening"] [data-textpreview-content] > [data-files-navigator]:is(
+    [data-files-navigator-mode="push"],
+    [data-files-navigator-mode="overlay"]
+  ) {
+    overflow: clip;
+    animation: dsc-preview-tree-cover-in 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+}
+
+@keyframes dsc-preview-tree-cover-in {
+  from {
+    width: 0;
+    opacity: 0;
+  }
+
+  to {
+    width: var(--dsc-preview-tree-width, var(--files-navigator-width));
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-dsh-deepclaude] [data-sidebar-right-panel][data-dsc-preview-tree-motion] [data-textpreview-content] > [data-files-navigator] {
+    animation: none;
+    transition: none;
   }
 }
 

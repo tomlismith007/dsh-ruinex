@@ -54,6 +54,7 @@ When documents disagree, the higher item wins. A release note does not override 
 - [adr/0026-files-navigator-owns-coexistence.md](adr/0026-files-navigator-owns-coexistence.md) — on 0.2.2+, the host's preview navigator owns the Files tree/content split.
 - [adr/0027-preview-tree-leading-edge.md](adr/0027-preview-tree-leading-edge.md) — the preview tree paints on the leading edge, the Files mark is its switch, and the host keeps its state.
 - [adr/0028-windows-header-band.md](adr/0028-windows-header-band.md) — the Windows conversation header rises into the native caption row without reparenting its host nodes.
+- [adr/0029-preview-tree-collapse-at-floor.md](adr/0029-preview-tree-collapse-at-floor.md) — a pull past the host preview tree's floor closes it through the native toggle.
 - [gifs/README.md](gifs/README.md) — the mascot's source GIFs, state map, and asset rebuild.
 
 ## Historical documents

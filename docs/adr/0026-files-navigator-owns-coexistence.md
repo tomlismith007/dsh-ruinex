@@ -4,7 +4,7 @@ status: accepted
 
 # Files workbench: the host navigator owns tree/content coexistence
 
-**Amendment (2026-11-11):** the host still owns the preview navigator's state, width and resize behavior. [ADR 0027](0027-preview-tree-leading-edge.md) moves only its painted side: the open tree sits before the document, and the Files tab's existing mark forwards the host's own toggle. The theme still does not float the Files set or adopt the navigator as the Files page.
+**Amendment (2026-11-11):** the host still owns the preview navigator's state, width and resize behavior. [ADR 0027](0027-preview-tree-leading-edge.md) moves only its painted side: the open tree sits before the document, and the Files tab's existing mark forwards the host's own toggle. [ADR 0029](0029-preview-tree-collapse-at-floor.md) adds one presentation-only exception below the host's floor: the theme paints a 120 px narrow band with `--dsc-preview-tree-width` but never writes the host's width store. The theme still does not float the Files set or adopt the navigator as the Files page.
 
 DSH 0.2.2 draws its Files navigator inside a preview (`[data-files-navigator]`) and opens a preview into the panel that holds the clicked Files tree. A floating pane holds one tab, so the old theme model — float the Files record and the preview as two synchronized cards — cannot survive that open. The preview replaces the tab the tree was using, and the theme's second-card geometry becomes an overlay on content that no longer exists.
 

@@ -8,6 +8,9 @@ export const PREVIEW_TREE_SWITCH_ATTRIBUTE = 'data-dsc-preview-tree-switch';
 /** The host's own tree control, moved out of the preview header visually. */
 export const PREVIEW_TREE_SOURCE_ATTRIBUTE = 'data-dsc-preview-tree-source';
 
+/** The panel carries this while the tree's cover transition is running. */
+export const PREVIEW_TREE_MOTION_ATTRIBUTE = 'data-dsc-preview-tree-motion';
+
 const PANEL_SELECTOR = '[data-sidebar-right-panel]';
 const PREVIEW_SELECTOR = '[data-textpreview-content]';
 const NAVIGATOR_SELECTOR = '[data-files-navigator]';
@@ -18,11 +21,27 @@ const FILES_MARK_SELECTOR = '[data-dsc-files-mark]';
 const FILE_ROW_SELECTOR = '[data-files-entry="file"]';
 const TAB_SELECTOR = '[data-dockkit-tab]';
 const SESSION_SELECTOR = '[data-sidebar-right-session]';
+/** How far the pointer must pass the host's floor before the tree closes. */
+const COLLAPSE_PULL = 2;
+/** The cover transition; CSS uses the same duration for its own animation. */
+const TREE_MOTION_MS = 280;
+/** The narrowest tree the theme lets the reader hold before the cover. */
+const PREVIEW_TREE_MINIMUM = 120;
+/** A width in this range overrides the host's own minimum for presentation. */
+const PREVIEW_TREE_WIDTH = '--dsc-preview-tree-width';
 
 interface Drag {
   readonly pointer: number;
   readonly seam: HTMLElement;
   readonly x: number;
+  readonly width: number | undefined;
+  readonly minimum: number | undefined;
+  readonly maximum: number | undefined;
+  readonly visual: number | undefined;
+  readonly navigator: HTMLElement | null;
+  readonly key: string | null;
+  readonly source: HTMLButtonElement | null;
+  managed: boolean;
 }
 
 /**
@@ -46,6 +65,13 @@ interface Drag {
  * assumption, so the two horizontal arrows are mirrored there as well. The host
  * remains the width owner and records the final preference in its own store.
  *
+ * The host also clamps the width at the minimum published on the separator.
+ * Below that floor the adapter paints a narrower theme-owned width down to
+ * 120 px, without moving the host's own store past its legal value. Two pixels
+ * below the theme floor start the cover: the navigator shrinks over 280 ms,
+ * then the host's own toggle closes it, so the document grows into the card.
+ * The whole Files tab reopens the tree at the last width, with reverse motion.
+ *
  * @param document - renderer document carrying the right panel.
  * @param report - sink for observer failures; the native tree remains usable.
  * @returns disposer that removes the button, markers, observer and listeners.
@@ -61,10 +87,85 @@ export function mountPreviewTreeSide(document: Document, report: (error: unknown
   const switches = new Set<Element>();
   const closedByReader = new Set<string>();
   const attemptedOpen = new Set<string>();
+  const motionTimers = new Map<HTMLElement, number>();
+  const widthOverrides = new Map<string, number>();
   let forwarding = false;
   let regions: HTMLElement[] = [];
 
   const sessionKeyOf = (element: Element): string => element.closest(SESSION_SELECTOR)?.getAttribute('data-sidebar-right-session') ?? '';
+  const numberAttribute = (element: Element, name: string): number | undefined => {
+    const value = Number.parseFloat(element.getAttribute(name) ?? '');
+    return Number.isFinite(value) ? value : undefined;
+  };
+  const widthKeyOf = (navigator: HTMLElement): string => `${sessionKeyOf(navigator)}:${navigator.getAttribute('data-files-navigator') ?? ''}`;
+  const setWidthOverride = (navigator: HTMLElement, key: string, width: number) => {
+    widthOverrides.set(key, width);
+    const value = `${Math.round(width)}px`;
+    if (navigator.style.getPropertyValue(PREVIEW_TREE_WIDTH) !== value) navigator.style.setProperty(PREVIEW_TREE_WIDTH, value);
+    const content = navigator.closest<HTMLElement>('[data-dockkit-content]');
+    if (content !== null && content.style.getPropertyValue(PREVIEW_TREE_WIDTH) !== value) content.style.setProperty(PREVIEW_TREE_WIDTH, value);
+  };
+  const clampWidthOverride = (navigator: HTMLElement, key: string) => {
+    const width = widthOverrides.get(key);
+    if (width === undefined) return;
+    const seam = navigator.querySelector<HTMLElement>('[data-files-navigator-resize]');
+    const maximum = seam === null ? undefined : numberAttribute(seam, 'aria-valuemax');
+    const minimum = seam === null ? undefined : numberAttribute(seam, 'aria-valuemin');
+    const floor = Math.min(PREVIEW_TREE_MINIMUM, minimum ?? PREVIEW_TREE_MINIMUM, maximum ?? PREVIEW_TREE_MINIMUM);
+    const next = Math.min(maximum ?? width, Math.max(floor, width));
+    setWidthOverride(navigator, key, next);
+  };
+  const previewMinimum = (held: Drag): number => Math.min(
+    PREVIEW_TREE_MINIMUM,
+    held.minimum ?? PREVIEW_TREE_MINIMUM,
+    held.maximum ?? PREVIEW_TREE_MINIMUM,
+  );
+  const motionDuration = (): number => view.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true ? 0 : TREE_MOTION_MS;
+  const press = (source: HTMLButtonElement) => {
+    forwarding = true;
+    try { source.click(); } finally { forwarding = false; }
+  };
+  const stopMotion = (panel: HTMLElement) => {
+    const timer = motionTimers.get(panel);
+    if (timer !== undefined) view.clearTimeout(timer);
+    motionTimers.delete(panel);
+    panel.removeAttribute(PREVIEW_TREE_MOTION_ATTRIBUTE);
+  };
+  const startOpening = (panel: HTMLElement) => {
+    stopMotion(panel);
+    panel.setAttribute(PREVIEW_TREE_MOTION_ATTRIBUTE, 'opening');
+    const timer = view.setTimeout(() => {
+      motionTimers.delete(panel);
+      if (panel.getAttribute(PREVIEW_TREE_MOTION_ATTRIBUTE) === 'opening') panel.removeAttribute(PREVIEW_TREE_MOTION_ATTRIBUTE);
+    }, motionDuration());
+    motionTimers.set(panel, timer);
+  };
+  const startClosing = (panel: HTMLElement, source: HTMLButtonElement, navigator: HTMLElement | null) => {
+    stopMotion(panel);
+    panel.setAttribute(PREVIEW_TREE_MOTION_ATTRIBUTE, 'closing');
+    const timer = view.setTimeout(() => {
+      motionTimers.delete(panel);
+      if (disposed) return;
+      const expanded = source.getAttribute('aria-expanded') !== 'false';
+      const visible = navigator?.isConnected === true && navigator.hidden !== true;
+      if (expanded && visible) press(source);
+      const clear = () => {
+        if (panel.getAttribute(PREVIEW_TREE_MOTION_ATTRIBUTE) === 'closing') panel.removeAttribute(PREVIEW_TREE_MOTION_ATTRIBUTE);
+      };
+      if (view.requestAnimationFrame !== undefined) view.requestAnimationFrame(clear);
+      else view.setTimeout(clear, 0);
+    }, motionDuration());
+    motionTimers.set(panel, timer);
+  };
+  const reopen = (panel: HTMLElement, source: HTMLButtonElement) => {
+    const key = sessionKeyOf(panel);
+    closedByReader.delete(key);
+    attemptedOpen.delete(key);
+    startOpening(panel);
+    press(source);
+    sync();
+    afterCommit();
+  };
 
   /** The Files tab keeps its host icon when its page body is replaced by a preview. */
   const filesTabOf = (panel: HTMLElement): HTMLElement | null => {
@@ -105,11 +206,65 @@ export function mountPreviewTreeSide(document: Document, report: (error: unknown
     }
     const seam = targetOf(event);
     if (seam === null) return;
-    drag = { pointer: event.pointerId, seam, x: event.clientX };
+    const pane = seam.closest<HTMLElement>(PANE_SELECTOR) ?? seam.closest<HTMLElement>(PANEL_SELECTOR);
+    const navigator = seam.closest<HTMLElement>(NAVIGATOR_SELECTOR);
+    const key = navigator === null ? null : widthKeyOf(navigator);
+    drag = {
+      pointer: event.pointerId,
+      seam,
+      x: event.clientX,
+      width: numberAttribute(seam, 'aria-valuenow'),
+      minimum: numberAttribute(seam, 'aria-valuemin'),
+      maximum: numberAttribute(seam, 'aria-valuemax'),
+      visual: navigator === null ? undefined : widthOverrides.get(widthKeyOf(navigator)) ?? numberAttribute(seam, 'aria-valuenow'),
+      navigator,
+      key,
+      source: pane?.querySelector<HTMLButtonElement>(TOGGLE_SELECTOR) ?? null,
+      managed: key !== null && widthOverrides.has(key),
+    };
+  };
+
+  /** Close the tree when the same drag carries its edge past the theme floor. */
+  const collapsePastFloor = (held: Drag, event: PointerEvent, requested: number): boolean => {
+    if (held.source === null || held.width === undefined || held.minimum === undefined || held.visual === undefined) return false;
+    if (held.source.getAttribute('aria-expanded') === 'false') return false;
+    if (requested > previewMinimum(held) - COLLAPSE_PULL) return false;
+    event.stopImmediatePropagation();
+    event.preventDefault();
+    const panel = held.seam.closest<HTMLElement>(PANEL_SELECTOR);
+    if (panel !== null) {
+      const key = sessionKeyOf(panel);
+      closedByReader.add(key);
+      attemptedOpen.delete(key);
+    }
+    drag = null;
+    try { held.seam.releasePointerCapture?.(event.pointerId); } catch { /* The host may already hold it. */ }
+    const navigator = held.seam.closest<HTMLElement>(NAVIGATOR_SELECTOR);
+    if (panel !== null) startClosing(panel, held.source, navigator);
+    else press(held.source);
+    return true;
+  };
+
+  /** Keep resizing below the host floor with a theme-owned visual width. */
+  const manageTreeWidth = (held: Drag, event: PointerEvent, requested: number): boolean => {
+    if (held.width === undefined || held.minimum === undefined || held.visual === undefined
+      || held.navigator === null || held.key === null) return false;
+    if (!held.managed && requested >= held.minimum) return false;
+    const floor = previewMinimum(held);
+    const ceiling = held.maximum ?? Math.max(floor, requested);
+    const width = Math.min(ceiling, Math.max(floor, requested));
+    held.managed = true;
+    setWidthOverride(held.navigator, held.key, width);
+    event.stopImmediatePropagation();
+    event.preventDefault();
+    return true;
   };
 
   const onPointerMove = (event: PointerEvent) => {
     if (replaying || drag === null || event.pointerId !== drag.pointer || targetOf(event) !== drag.seam) return;
+    const requested = drag.visual === undefined ? undefined : drag.visual + event.clientX - drag.x;
+    if (requested !== undefined && collapsePastFloor(drag, event, requested)) return;
+    if (requested !== undefined && manageTreeWidth(drag, event, requested)) return;
     event.stopImmediatePropagation();
     event.preventDefault();
     replaying = true;
@@ -142,9 +297,28 @@ export function mountPreviewTreeSide(document: Document, report: (error: unknown
         view.setTimeout(() => tab?.focus({ preventScroll: true }), 0);
       }
     }
-    if (replaying || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
+    if (replaying) return;
     const seam = targetOf(event);
     if (seam === null) return;
+    const navigator = seam.closest<HTMLElement>(NAVIGATOR_SELECTOR);
+    const widthKey = navigator === null ? null : widthKeyOf(navigator);
+    const override = widthKey === null ? undefined : widthOverrides.get(widthKey);
+    if (navigator !== null && widthKey !== null && override !== undefined) {
+      const maximum = numberAttribute(seam, 'aria-valuemax') ?? override;
+      const floor = Math.min(PREVIEW_TREE_MINIMUM, numberAttribute(seam, 'aria-valuemin') ?? PREVIEW_TREE_MINIMUM, maximum);
+      const step = event.shiftKey ? 8 : 20;
+      const next = event.key === 'Home' ? floor
+        : event.key === 'End' ? maximum
+          : event.key === 'ArrowLeft' ? override - step
+            : event.key === 'ArrowRight' ? override + step
+              : undefined;
+      if (next === undefined) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      setWidthOverride(navigator, widthKey, Math.min(maximum, Math.max(floor, next)));
+      return;
+    }
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
     event.stopImmediatePropagation();
     replaying = true;
@@ -207,8 +381,8 @@ export function mountPreviewTreeSide(document: Document, report: (error: unknown
       }
       const navigator = pane.querySelector<HTMLElement>(NAVIGATOR_SELECTOR);
       if ((navigator === null || navigator.hidden) && source.getAttribute('aria-expanded') !== 'true') {
-        forwarding = true;
-        try { source.click(); } finally { forwarding = false; }
+        startOpening(panel);
+        press(source);
       }
       sync();
       afterCommit();
@@ -238,6 +412,11 @@ export function mountPreviewTreeSide(document: Document, report: (error: unknown
          removed or restored the tree but the native button's attribute has
          not committed yet. */
       const navigator = pane?.querySelector<HTMLElement>(NAVIGATOR_SELECTOR) ?? null;
+      if (navigator !== null) {
+        const key = widthKeyOf(navigator);
+        const override = widthOverrides.get(key);
+        if (override !== undefined) clampWidthOverride(navigator, key);
+      }
       const open = (navigator !== null && !navigator.hidden)
         || source.getAttribute('aria-expanded') === 'true';
       const labels = paneLabels(paneLanguage(document)).files;
@@ -276,36 +455,56 @@ export function mountPreviewTreeSide(document: Document, report: (error: unknown
       const preview = panel?.querySelector<HTMLElement>(PREVIEW_SELECTOR);
       const pane = preview?.closest<HTMLElement>(PANE_SELECTOR) ?? null;
       const source = pane?.querySelector<HTMLButtonElement>(TOGGLE_SELECTOR) ?? null;
+      const navigator = pane?.querySelector<HTMLElement>(NAVIGATOR_SELECTOR) ?? null;
       if (panel !== null && source !== null) {
         event.preventDefault();
         event.stopImmediatePropagation();
         const key = sessionKeyOf(panel);
-        const open = pane?.querySelector<HTMLElement>(NAVIGATOR_SELECTOR) !== null
+        const open = (navigator !== null && !navigator.hidden)
           || source.getAttribute('aria-expanded') === 'true';
-        if (open) closedByReader.add(key);
-        else { closedByReader.delete(key); attemptedOpen.delete(key); }
-        forwarding = true;
-        try { source.click(); } finally { forwarding = false; }
-        sync();
-        afterCommit();
+        if (open) {
+          stopMotion(panel);
+          closedByReader.add(key);
+          press(source);
+          sync();
+          afterCommit();
+        } else reopen(panel, source);
       }
       return;
     }
     if (forwarding) return;
     if (event.target.closest(TOGGLE_SELECTOR) !== null) return;
+    const panel = event.target.closest<HTMLElement>(PANEL_SELECTOR);
+    const tab = panel === null ? null : filesTabOf(panel);
+    if (panel !== null && tab !== null && tab.contains(event.target)) {
+      const button = event.target.closest('button');
+      if (button !== null && button !== tab) return;
+      const preview = panel.querySelector<HTMLElement>(PREVIEW_SELECTOR);
+      const pane = preview?.closest<HTMLElement>(PANE_SELECTOR) ?? null;
+      const source = pane?.querySelector<HTMLButtonElement>(TOGGLE_SELECTOR) ?? null;
+      const navigator = pane?.querySelector<HTMLElement>(NAVIGATOR_SELECTOR) ?? null;
+      const open = (navigator !== null && !navigator.hidden)
+        || source?.getAttribute('aria-expanded') === 'true';
+      if (preview !== null && source !== null && !open) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        reopen(panel, source);
+      }
+      return;
+    }
     const file = event.target.closest<HTMLElement>(FILE_ROW_SELECTOR);
     if (file === null || file.closest(NAVIGATOR_SELECTOR) !== null) return;
-    const panel = file.closest<HTMLElement>(PANEL_SELECTOR);
-    if (panel !== null) {
-      const key = sessionKeyOf(panel);
+    const filePanel = file.closest<HTMLElement>(PANEL_SELECTOR);
+    if (filePanel !== null) {
+      const key = sessionKeyOf(filePanel);
       closedByReader.delete(key);
       attemptedOpen.delete(key);
       /* A pointer-down may already have let the host replace the Files page
          before this click arrives. In that case there is no later mutation to
          arm the open, so open the freshly mounted tree directly. */
-      if (panel.querySelector(PREVIEW_SELECTOR) !== null) {
+      if (filePanel.querySelector(PREVIEW_SELECTOR) !== null) {
         attemptedOpen.add(key);
-        openAfterMount(panel);
+        openAfterMount(filePanel);
       }
     }
   };
@@ -330,7 +529,7 @@ export function mountPreviewTreeSide(document: Document, report: (error: unknown
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['aria-expanded', 'data-dockkit-content', 'data-files-navigator', 'data-files-navigator-mode', 'hidden'],
+      attributeFilter: ['aria-expanded', 'aria-valuemax', 'aria-valuemin', 'data-dockkit-content', 'data-files-navigator', 'data-files-navigator-mode', 'hidden'],
     });
     sync();
   } catch (error) {
@@ -352,6 +551,14 @@ export function mountPreviewTreeSide(document: Document, report: (error: unknown
     view.removeEventListener('blur', clear);
     for (const source of [...sources]) releaseSource(source);
     for (const mark of [...switches]) releaseSwitch(mark);
+    for (const [panel, timer] of motionTimers) {
+      view.clearTimeout(timer);
+      panel.removeAttribute(PREVIEW_TREE_MOTION_ATTRIBUTE);
+    }
+    motionTimers.clear();
+    for (const navigator of document.querySelectorAll<HTMLElement>(NAVIGATOR_SELECTOR)) navigator.style.removeProperty(PREVIEW_TREE_WIDTH);
+    for (const content of document.querySelectorAll<HTMLElement>('[data-sidebar-right-panel] [data-dockkit-content]')) content.style.removeProperty(PREVIEW_TREE_WIDTH);
+    widthOverrides.clear();
     closedByReader.clear();
     attemptedOpen.clear();
     drag = null;

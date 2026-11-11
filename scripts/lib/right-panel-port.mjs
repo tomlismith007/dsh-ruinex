@@ -40,6 +40,39 @@ export const RENAMES = [
 ]
 
 export const DEVIATIONS = {
+  'features/right-panel/frame.css': [
+    {
+      why: 'the host handle is widened to the card border so its hover and drag bands reach the line readers aim at',
+      from: [
+        'body[data-dsh-deepclaude] [data-sidebar-right-panel] {',
+        '  box-sizing: border-box;',
+        '  padding: var(--dsc-rp-right-panel-inset);',
+        '}',
+        '',
+      ],
+      to: [
+        'body[data-dsh-deepclaude] [data-sidebar-right-panel] {',
+        '  box-sizing: border-box;',
+        '  padding: var(--dsc-rp-right-panel-inset);',
+        '}',
+        '',
+        '/*',
+        " * The host draws its drag handle as an 8px band centred on the column edge,",
+        " * but the card's leading border is one inset inside that edge. Extend the",
+        " * handle's hit band to the line a reader sees and lift it over the card, so",
+        ' * both the resize cursor and a native press belong to the drawn border rather',
+        ' * than to the canvas immediately to its left. The host still owns the drag.',
+        ' */',
+        'body[data-dsh-deepclaude] [data-side="rightbar"] {',
+        '  width: calc(4px + var(--dsc-rp-right-panel-inset, 8px) + 1px);',
+        '  margin-left: -4px;',
+        '  z-index: calc(var(--dsh-dockkit-float-layer, 60) + 2);',
+        '  cursor: col-resize;',
+        '}',
+        '',
+      ],
+    },
+  ],
   'features/right-panel/pane-tiles.ts': [
     {
       why: 'the shared clamp lives in core/numbers.ts',
