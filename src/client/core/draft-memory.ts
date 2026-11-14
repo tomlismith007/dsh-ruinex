@@ -10,6 +10,10 @@ export const DRAFT_MEMORY_VERSION = 1
 export const DRAFT_MEMORY_STORE = 'stashes'
 export const DRAFT_MEMORY_UPDATED_AT_INDEX = 'updatedAt'
 
+export interface DraftMemorySummary {
+  readonly count: number
+}
+
 export function draftIndexedDbFactory(): IDBFactory | undefined {
   return (globalThis as { indexedDB?: IDBFactory }).indexedDB
 }
@@ -50,19 +54,45 @@ export function openDraftDatabase(factory: IDBFactory): Promise<IDBDatabase> {
   })
 }
 
+/** Count local snapshots without exposing their contents to the settings page. */
+export async function readDraftMemorySummary(
+  factory: IDBFactory | undefined = draftIndexedDbFactory(),
+): Promise<DraftMemorySummary | undefined> {
+  if (factory === undefined) return undefined
+  try {
+    const database = await openDraftDatabase(factory)
+    try {
+      const transaction = database.transaction(DRAFT_MEMORY_STORE, 'readonly')
+      const values = await requestResult<unknown[]>(transaction.objectStore(DRAFT_MEMORY_STORE).getAll())
+      await transactionDone(transaction)
+      const count = values.filter(value => {
+        if (value === null || typeof value !== 'object') return false
+        const candidate = value as { sessionId?: unknown; updatedAt?: unknown }
+        return typeof candidate.sessionId === 'string' && typeof candidate.updatedAt === 'number'
+      }).length
+      return { count }
+    } finally {
+      database.close()
+    }
+  } catch {
+    return undefined
+  }
+}
+
 /** Remove every remembered draft. Used by the settings page and by tests. */
-export async function clearDraftMemory(factory: IDBFactory | undefined = draftIndexedDbFactory()): Promise<void> {
-  if (factory === undefined) return
+export async function clearDraftMemory(factory: IDBFactory | undefined = draftIndexedDbFactory()): Promise<boolean> {
+  if (factory === undefined) return true
   try {
     const database = await openDraftDatabase(factory)
     try {
       const transaction = database.transaction(DRAFT_MEMORY_STORE, 'readwrite')
       transaction.objectStore(DRAFT_MEMORY_STORE).clear()
       await transactionDone(transaction)
+      return true
     } finally {
       database.close()
     }
   } catch {
-    // Nothing to clear when the database cannot be opened.
+    return false
   }
 }

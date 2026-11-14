@@ -22,6 +22,7 @@
  * reference's expander (`compat/conversation-process.ts`) is a byte-checked port
  * and stays untouched while this feature takes its own road.
  */
+import { mountStyle } from '../../core/cleanup.ts'
 import type { ThemeFeature } from '../../activation.ts'
 import { mountProcessFlat } from './process-flat.ts'
 import { mountReasoningFold } from './reasoning-fold.ts'
@@ -36,17 +37,9 @@ export const conversationProcessFeature: ThemeFeature = {
   install(env) {
     const { document, logger, cleanup } = env
 
-    const style = document.createElement('style')
-    style.setAttribute('data-dsc-process-flat', 'true')
-    style.textContent = processFlatCss
-    document.head.append(style)
-    cleanup.add(() => style.remove())
+    cleanup.add(mountStyle(document, 'data-dsc-process-flat', processFlatCss))
 
-    const windowStyle = document.createElement('style')
-    windowStyle.setAttribute('data-dsc-reason-window', 'true')
-    windowStyle.textContent = reasoningWindowCss
-    document.head.append(windowStyle)
-    cleanup.add(() => windowStyle.remove())
+    cleanup.add(mountStyle(document, 'data-dsc-reason-window', reasoningWindowCss))
 
     // The adapters observe a live document through the ambient observer API.
     if (!observerAvailable(document)) return

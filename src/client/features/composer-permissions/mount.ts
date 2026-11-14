@@ -1,5 +1,6 @@
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
+import { mountStyle } from '../../core/cleanup.ts'
 import type { ThemeFeature } from '../../activation.ts'
 import type {
   ComposerPermissionPort, ComposerPermissionSurfacePort,
@@ -155,10 +156,7 @@ export const composerPermissionFeature: ThemeFeature = {
     const surface: ComposerPermissionSurfacePort | undefined = env.host.composerPermissionSurface
     if (port === undefined || surface === undefined) return
 
-    const style = env.document.createElement('style')
-    style.setAttribute('data-dsc-permission-style', 'true')
-    style.textContent = STYLE
-    env.document.head.append(style)
+    const removeStyle = mountStyle(env.document, 'data-dsc-permission-style', STYLE)
 
     const container = env.document.createElement('span')
     container.setAttribute('data-dsc-permission-host', 'true')
@@ -170,14 +168,14 @@ export const composerPermissionFeature: ThemeFeature = {
       unmount = surface.mount(container)
     } catch (error) {
       root.unmount()
-      style.remove()
+      removeStyle()
       throw error
     }
 
     env.cleanup.add(() => {
       unmount?.()
       root.unmount()
-      style.remove()
+      removeStyle()
     })
   },
 }

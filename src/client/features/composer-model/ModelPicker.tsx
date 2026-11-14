@@ -2,13 +2,29 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { ComposerModelPort } from '../../contracts/composer-model.ts'
 import type { ComposerEffortPort } from '../../contracts/composer-effort.ts'
+import type { ComposerAgentTeamPort } from '../../contracts/composer-agent-team.ts'
 import type { ThemeLanguage } from '../../core/locale.ts'
 import { EffortSlider } from '../../ui/effort/EffortSlider.tsx'
+import { usePopover } from '../../ui/use-popover.ts'
 
 export interface ModelPickerProps {
   readonly port: ComposerModelPort
   readonly language: ThemeLanguage
   readonly effort?: ComposerEffortPort
+  readonly agentTeam?: ComposerAgentTeamPort
+}
+
+const NO_AGENT_TEAM_SNAPSHOT = {
+  available: false,
+  enabled: false,
+  disabled: true,
+  requiresConfirmation: false,
+} as const
+
+const NO_AGENT_TEAM: ComposerAgentTeamPort = {
+  getSnapshot: () => NO_AGENT_TEAM_SNAPSHOT,
+  subscribe: () => () => {},
+  setEnabled: async () => ({ ok: false, message: '' }),
 }
 
 function shortModelName(name: string): string {
@@ -28,36 +44,24 @@ function compactModelName(name: string): string {
     : short
 }
 
-export function ModelPicker({ port, language, effort }: ModelPickerProps) {
+export function ModelPicker({ port, language, effort, agentTeam }: ModelPickerProps) {
   const snapshot = useSyncExternalStore(port.subscribe, port.getSnapshot, port.getSnapshot)
-  const [open, setOpen] = useState(false)
+  const teamPort = agentTeam ?? NO_AGENT_TEAM
+  const team = useSyncExternalStore(teamPort.subscribe, teamPort.getSnapshot, teamPort.getSnapshot)
+  const { open, setOpen, root, trigger: button } = usePopover()
   const [query, setQuery] = useState('')
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
-  const root = useRef<HTMLSpanElement>(null)
-  const button = useRef<HTMLButtonElement>(null)
+  const [teamPending, setTeamPending] = useState(false)
+  const [teamConfirm, setTeamConfirm] = useState(false)
+  const [teamError, setTeamError] = useState<string | null>(null)
   const search = useRef<HTMLInputElement>(null)
   const zh = language === 'zh'
 
   useEffect(() => {
-    if (!open) return
-    search.current?.focus()
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      event.preventDefault()
-      setOpen(false)
-      button.current?.focus()
-    }
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target
-      const view = root.current?.ownerDocument.defaultView
-      if (view !== null && view !== undefined && target instanceof view.Node && root.current?.contains(target) === true) return
-      setOpen(false)
-    }
-    document.addEventListener('keydown', onKey, true)
-    document.addEventListener('pointerdown', onPointerDown, true)
-    return () => {
-      document.removeEventListener('keydown', onKey, true)
-      document.removeEventListener('pointerdown', onPointerDown, true)
+    if (open) search.current?.focus()
+    else {
+      setTeamConfirm(false)
+      setTeamError(null)
     }
   }, [open])
 
@@ -104,6 +108,26 @@ export function ModelPicker({ port, language, effort }: ModelPickerProps) {
     setCollapsed(next)
   }
 
+  const writeTeam = (enabled: boolean) => {
+    if (team.disabled || teamPending) return
+    setTeamPending(true)
+    setTeamError(null)
+    void teamPort.setEnabled(enabled).then(result => {
+      if (!result.ok) setTeamError(result.message)
+      setTeamConfirm(false)
+    }, (error: unknown) => {
+      setTeamError(error instanceof Error ? error.message : String(error))
+    }).finally(() => { setTeamPending(false) })
+  }
+
+  const toggleTeam = () => {
+    if (team.enabled && team.requiresConfirmation) {
+      setTeamConfirm(true)
+      return
+    }
+    writeTeam(!team.enabled)
+  }
+
   return (
     <>
       <span ref={root} className="dsc-model-picker" data-dsc-model-picker>
@@ -143,40 +167,82 @@ export function ModelPicker({ port, language, effort }: ModelPickerProps) {
               onChange={event => setQuery(event.target.value)}
               onKeyDown={onSearchKey}
             />
-            {providers.length === 0 ? <div className="dsc-model-empty">{zh ? '暂无模型' : 'No models'}</div> : providers.map(provider => {
-              const expanded = needle !== '' || !collapsed.has(provider.id)
-              return (
-                <div className="dsc-model-provider" key={provider.id}>
-                  <button
-                    type="button"
-                    className="dsc-model-provider-name"
-                    aria-expanded={expanded}
-                    onClick={() => toggleProvider(provider.id)}
-                  >
-                    {provider.name}
-                  </button>
-                  {expanded ? provider.models.map(model => (
+            <div className="dsc-model-scroll">
+              {providers.length === 0 ? <div className="dsc-model-empty">{zh ? '暂无模型' : 'No models'}</div> : providers.map(provider => {
+                const expanded = needle !== '' || !collapsed.has(provider.id)
+                return (
+                  <div className="dsc-model-provider" key={provider.id}>
                     <button
-                      key={`${provider.id}:${model.id}`}
                       type="button"
-                      className="dsc-model-row"
-                      data-icon={model.icon ?? model.name.charAt(0).toUpperCase()}
-                      data-provider={provider.id}
-                      aria-pressed={snapshot.selected?.id === model.id && snapshot.selected?.provider === provider.id}
-                      title={model.name}
-                      onClick={() => {
-                        port.select(model)
-                        setOpen(false)
-                        button.current?.focus()
-                      }}
+                      className="dsc-model-provider-name"
+                      aria-expanded={expanded}
+                      onClick={() => toggleProvider(provider.id)}
                     >
-                      <span className="dsc-model-name">{model.name}</span>
-                      <span className="dsc-model-check" aria-hidden="true" />
+                      {provider.name}
                     </button>
-                  )) : null}
-                </div>
-              )
-            })}
+                    {expanded ? provider.models.map(model => (
+                      <button
+                        key={`${provider.id}:${model.id}`}
+                        type="button"
+                        className="dsc-model-row"
+                        data-icon={model.icon ?? model.name.charAt(0).toUpperCase()}
+                        data-provider={provider.id}
+                        aria-pressed={snapshot.selected?.id === model.id && snapshot.selected?.provider === provider.id}
+                        title={model.name}
+                        onClick={() => {
+                          port.select(model)
+                          setOpen(false)
+                          button.current?.focus()
+                        }}
+                      >
+                        <span className="dsc-model-name">{model.name}</span>
+                        <span className="dsc-model-check" aria-hidden="true" />
+                      </button>
+                    )) : null}
+                  </div>
+                )
+              })}
+            </div>
+            {team.available ? (
+              <div className="dsc-model-host-options">
+                {teamConfirm ? (
+                  <div className="dsc-agent-team-confirm" role="group" aria-label={zh ? '停用智能体团队协作' : 'Disable agent teamwork'}>
+                    <div className="dsc-agent-team-confirm-copy">
+                      <strong>{zh ? '确认停用智能体团队协作？' : 'Disable agent teamwork?'}</strong>
+                      <span>{zh
+                        ? '对话过程中停用后，将停止共享任务工具和团队协调指令。'
+                        : 'Disabling during a conversation stops shared task tools and team coordination.'}</span>
+                    </div>
+                    <div className="dsc-agent-team-actions">
+                      <button type="button" onClick={() => setTeamConfirm(false)}>
+                        {zh ? '取消' : 'Cancel'}
+                      </button>
+                      <button type="button" className="dsc-agent-team-danger" onClick={() => writeTeam(false)}>
+                        {zh ? '停用' : 'Disable'}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="dsc-agent-team-row">
+                    <span className="dsc-agent-team-label">
+                      {zh ? '启用智能体团队协作' : 'Enable agent teamwork'}
+                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      className="dsc-agent-team-switch"
+                      aria-checked={team.enabled}
+                      aria-label={zh ? '启用智能体团队协作' : 'Enable agent teamwork'}
+                      disabled={team.disabled || teamPending}
+                      onClick={toggleTeam}
+                    >
+                      <span aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
+                {teamError === null ? null : <div className="dsc-agent-team-error" role="alert">{teamError}</div>}
+              </div>
+            ) : null}
           </div>
         ) : null}
       </span>

@@ -7,6 +7,7 @@ import { localDayKey, shiftDayKey, weekdayOf } from '../../../shared/usage.ts'
 import type { UsageDay, UsageSnapshot } from '../../../shared/usage.ts'
 import type { ThemeLanguage } from '../../core/locale.ts'
 import type { UsageCopy } from './copy.ts'
+import { copyOf } from './copy.ts'
 import { formatCount, formatDay, formatTokens } from './format.ts'
 import { QUICK_REVEAL_MS, RevealText } from './Reveal.tsx'
 
@@ -53,11 +54,6 @@ function weekAxis(peak: number): WeekAxis {
   return { max: Math.ceil(peak / step) * step, step }
 }
 
-/** The top gridline: the smallest round number at or above the busiest day. */
-export function niceMax(peak: number): number {
-  return weekAxis(peak).max
-}
-
 function dateLabel(day: string): string {
   const [, month = '1', date = '1'] = day.split('-')
   return `${month.padStart(2, '0')}/${date.padStart(2, '0')}`
@@ -75,7 +71,7 @@ export function weekView(days: readonly UsageDay[], now: number, language: Theme
   const { max, step } = weekAxis(peakTokens)
   const tickCount = Math.round(max / step)
   const ticks = Array.from({ length: tickCount + 1 }, (_, index) => (tickCount - index) * step)
-  const names = namesFor(language)
+  const names = copyOf(language).weekdayNames
   const bars = keys.map((day, index) => {
     const tokens = values[index] ?? 0
     return {
@@ -104,12 +100,6 @@ export function weekView(days: readonly UsageDay[], now: number, language: Theme
 function tickLabel(tokens: number): string {
   if (tokens >= 1000) return formatTokens(tokens)
   return String(Math.round(tokens * 10) / 10)
-}
-
-function namesFor(language: ThemeLanguage): UsageCopy['weekdayNames'] {
-  return language === 'zh'
-    ? ['日', '一', '二', '三', '四', '五', '六']
-    : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 }
 
 export interface UsageWeekChartProps {

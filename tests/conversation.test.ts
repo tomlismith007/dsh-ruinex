@@ -143,14 +143,14 @@ test('the stylesheet keeps the reference values that differ from the host', () =
     // that order and redraws the card around it, so the block is never reversed.
     // The card hangs on the literal `md-code-block` class: the host emits
     // `data-code-wrap` only when a labels config is passed, which chat does not.
-    assert.match(css, /\.md-code-block\s*\{[^}]*border-radius:\s*var\(--dsc-tx-code-radius\)/u)
+    assert.match(css, /\[data-conversation-content\] \.md-code-block\s*\{[^}]*border-radius:\s*var\(--dsc-tx-code-radius\)/u)
     assert.doesNotMatch(css, /\[data-code-wrap\]/u)
     assert.doesNotMatch(css, /flex-direction:\s*row-reverse/u)
     assert.doesNotMatch(css, /\[data-code-block-banner\] > :first-child\s*\{[^}]*display:\s*none/u)
-    // The copy action keeps its localized label for the accessible name and
-    // paints the reference's glyph instead of the words.
-    assert.match(css, /\[data-code-block-banner\] button\s*\{[^}]*font-size:\s*0/u)
-    assert.match(css, /mask:\s*var\(--dsc-copy-glyph\)/u)
+    // Code-block actions are the host's own: no replacement glyph, copied
+    // attribute or button sizing is added by the theme.
+    assert.doesNotMatch(css, /\[data-code-block-banner\] button/u)
+    assert.doesNotMatch(css, /--dsc-copy-glyph/u)
     // The host hashes its frontend classes per build; the port must not pin one
     // build's hash or the whole transcript sheet goes dead again.
     assert.match(css, /\[class\*="_markdown_"\]/u)

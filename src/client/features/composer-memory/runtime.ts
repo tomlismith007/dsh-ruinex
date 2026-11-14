@@ -7,23 +7,26 @@
  * composer's own input surfaces; the theme never touches host session state.
  */
 
+import { CleanupScope } from '../../core/cleanup.ts'
 import type { Disposer } from '../../core/cleanup.ts'
 import type { ThemeLogger } from '../../activation.ts'
 import { themeLanguageOf } from '../../core/locale.ts'
+import { createSurfaceObserver } from '../../compat/surface-observer.ts'
 import {
   applyComposerFiles,
   applyComposerText,
   composerText,
   dataTransferFiles,
   findHeroComposer,
-  watchComposer,
+  SESSION_ATTRIBUTE,
 } from './composer-memory-dom.ts'
 import type { HeroComposer } from './composer-memory-dom.ts'
 import { chipShowsFallback, chipSignature, createChip, showChipFallback, updateChip } from './chip.ts'
 import type { DraftChipModel, DraftChipState } from './chip.ts'
+import { INITIAL_DRAFT_STATE, reduceDraft } from './draft-state.ts'
+import type { DraftEffect, DraftEvent, DraftOffer, DraftState } from './draft-state.ts'
 import { DRAFT_MEMORY_CLEARED_EVENT } from '../../../shared/constants.ts'
-import { DRAFT_TTL_MS } from './store.ts'
-import type { DraftFile, DraftMemory, DraftStash } from './store.ts'
+import type { DraftFile, DraftMemory } from './store.ts'
 
 const SAVE_DELAY_MS = 250
 const RECONCILE_DELAY_MS = 60
@@ -42,63 +45,39 @@ export function mountComposerMemory(deps: ComposerMemoryDeps): Disposer {
   const view = document.defaultView
   if (view === null) return () => {}
 
-  let disposed = false
+  let draftState: DraftState = INITIAL_DRAFT_STATE
   let hero: HeroComposer | undefined
   let chip: HTMLElement | undefined
   let signature = ''
-  let entryStash: DraftStash | undefined
-  let entryLatest: DraftStash | undefined
   let capturedFiles: DraftFile[] = []
-  let interacted = false
-  let restoring = false
-  let notice: string | undefined
-  let generation = 0
+  let operation = 0
   let saveTimer: ReturnType<typeof setTimeout> | undefined
   let reconcileTimer: ReturnType<typeof setTimeout> | undefined
-  let dirty = false
-  let lastSavedSessionId = ''
-  let lastSavedSignature = ''
 
   const language = () => (themeLanguageOf(document) === 'zh' ? 'zh' : 'en')
 
   const error = (message: string, cause: unknown): void => {
     deps.logger?.error(`composer-memory: ${message}`, cause)
   }
+  const lifecycle = new CleanupScope(cause => error('teardown failed', cause))
+  const control = new AbortController()
+  lifecycle.add(() => control.abort())
+
+  const liveSessionId = (): string => findHeroComposer(document)?.sessionId ?? ''
 
   const removeChip = (): void => {
-    if (chip === undefined) return
-    chip.remove()
+    if (chip !== undefined) chip.remove()
     chip = undefined
     signature = ''
   }
 
   const scheduleReconcile = (): void => {
-    if (disposed) return
+    if (control.signal.aborted) return
     if (reconcileTimer !== undefined) clearTimeout(reconcileTimer)
     reconcileTimer = setTimeout(() => {
       reconcileTimer = undefined
-      if (!disposed) reconcile()
+      if (!control.signal.aborted) reconcile()
     }, RECONCILE_DELAY_MS)
-  }
-
-  const scheduleSave = (): void => {
-    if (disposed) return
-    dirty = true
-    if (saveTimer !== undefined) clearTimeout(saveTimer)
-    saveTimer = setTimeout(() => {
-      saveTimer = undefined
-      void saveNow()
-    }, SAVE_DELAY_MS)
-  }
-
-  const flushSave = (): void => {
-    const pending = saveTimer !== undefined
-    if (!pending && !dirty) return
-    if (saveTimer !== undefined) {
-      clearTimeout(saveTimer)
-      saveTimer = undefined
-    }
-    void saveNow()
   }
 
   const mergeFiles = (base: readonly DraftFile[], extra: readonly DraftFile[]): DraftFile[] => {
@@ -126,83 +105,14 @@ export function mountComposerMemory(deps: ComposerMemoryDeps): Disposer {
     }
   }
 
-  // The host file input is the authoritative list once it changes: rebuild
-  // instead of appending so a removed attachment cannot come back on restore.
-  const rebuildFiles = (incoming: readonly File[]): void => {
-    capturedFiles = []
-    remember(incoming)
-    if (entryStash !== undefined) entryStash = { ...entryStash, files: capturedFiles }
-  }
-
   const baseFiles = (sessionId: string): readonly DraftFile[] => (
-    entryStash?.sessionId === sessionId ? entryStash.files : []
+    draftState.stash?.sessionId === sessionId ? draftState.stash.files : []
   )
 
   const signatureOf = (text: string, files: readonly DraftFile[]): string => JSON.stringify([
     text,
     files.map(file => [file.name, file.size, file.lastModified, file.type]),
   ])
-
-  const persist = async (sessionId: string, text: string, files: readonly DraftFile[]): Promise<boolean> => {
-    try {
-      if (text.trim() === '' && files.length === 0) {
-        await store.remove(sessionId)
-        if (!disposed && entryStash?.sessionId === sessionId && hero?.sessionId === sessionId) entryStash = undefined
-        return true
-      }
-      const stash: DraftStash = { sessionId, text, files, updatedAt: now() }
-      await store.write(stash)
-      return true
-    } catch (failure) {
-      error('saving the draft failed', failure)
-      return false
-    }
-  }
-
-  const saveNow = async (): Promise<void> => {
-    if (disposed || !dirty) return
-    const current = hero
-    if (current === undefined) return
-    const live = findHeroComposer(document)
-    if (live === undefined || live.sessionId !== current.sessionId) return
-    const text = composerText(live.editor)
-    const files = mergeFiles(baseFiles(current.sessionId), capturedFiles)
-    const signature = signatureOf(text, files)
-    if (current.sessionId === lastSavedSessionId && signature === lastSavedSignature) {
-      dirty = false
-      return
-    }
-    dirty = false
-    const saved = await persist(current.sessionId, text, files)
-    if (saved) {
-      lastSavedSessionId = current.sessionId
-      lastSavedSignature = signature
-    } else {
-      dirty = true
-    }
-  }
-
-  const discard = async (): Promise<void> => {
-    const current = hero
-    if (current === undefined) return
-    const source = offerSource(current.sessionId)
-    if (source === undefined) return
-    if (source.sessionId === current.sessionId) {
-      await store.remove(source.sessionId)
-      entryStash = undefined
-    } else {
-      entryLatest = undefined
-    }
-    notice = undefined
-    interacted = true
-    removeChip()
-  }
-
-  const offerSource = (sessionId: string): DraftStash | undefined => {
-    if (entryStash !== undefined && entryStash.sessionId === sessionId) return entryStash
-    if (entryLatest !== undefined) return entryLatest
-    return undefined
-  }
 
   const asFile = (file: DraftFile): File | undefined => {
     const Ctor = view.File
@@ -222,67 +132,6 @@ export function mountComposerMemory(deps: ComposerMemoryDeps): Disposer {
     }
   }
 
-  const finishRestore = async (source: DraftStash, sessionId: string): Promise<void> => {
-    // A previous session's snapshot stays available there; only the draft of
-    // the page we restored into is consumed.
-    if (source.sessionId === sessionId) {
-      try {
-        await store.remove(source.sessionId)
-      } catch (failure) {
-        error('removing the restored draft failed', failure)
-      }
-      entryStash = undefined
-    }
-    entryLatest = undefined
-    notice = undefined
-    interacted = true
-    removeChip()
-  }
-
-  const restore = async (source: DraftStash): Promise<void> => {
-    const current = hero
-    if (current === undefined || disposed) return
-    const gen = generation
-    restoring = true
-    notice = undefined
-    try {
-      if (source.text.trim() !== '' && composerText(current.editor).trim() === '') {
-        const applied = await applyComposerText(document, current.editor, source.text)
-        if (disposed || generation !== gen) return
-        if (!applied) {
-          const existing = chip ?? renderChip()
-          if (existing !== undefined) {
-            showChipFallback(document, existing, {
-              text: source.text,
-              copyLabel: language() === 'zh' ? '复制' : 'Copy',
-              onCopy: () => void copyText(source.text),
-            })
-          }
-          interacted = true
-          scheduleReconcile()
-          return
-        }
-      }
-      if (source.files.length > 0) {
-        const live = findHeroComposer(document)
-        const input = live?.fileInput ?? current.fileInput
-        const files = source.files.map(asFile).filter((file): file is File => file !== undefined)
-        const available = input !== undefined && !input.disabled && files.length > 0
-        if (!available || !applyComposerFiles(document, input as HTMLInputElement, files)) {
-          notice = language() === 'zh' ? '附件暂不可用' : 'Attachments unavailable'
-          interacted = true
-          renderChip()
-          scheduleReconcile()
-          return
-        }
-        capturedFiles = mergeFiles(capturedFiles, source.files)
-      }
-      await finishRestore(source, current.sessionId)
-    } finally {
-      restoring = false
-    }
-  }
-
   const ageLabel = (elapsed: number): string => {
     const minutes = Math.floor(elapsed / 60_000)
     const zh = language() === 'zh'
@@ -293,7 +142,7 @@ export function mountComposerMemory(deps: ComposerMemoryDeps): Disposer {
     return zh ? `${Math.floor(hours / 24)} 天前` : `${Math.floor(hours / 24)} d ago`
   }
 
-  const modelFor = (state: DraftChipState, source: DraftStash): DraftChipModel => {
+  const modelFor = (state: DraftChipState, source: DraftOffer['source']): DraftChipModel => {
     const zh = language() === 'zh'
     const parts: string[] = []
     if (source.text.trim() !== '') parts.push(zh ? '文字' : 'text')
@@ -321,15 +170,9 @@ export function mountComposerMemory(deps: ComposerMemoryDeps): Disposer {
 
   const unavailableModel = (message: string): DraftChipModel => {
     const zh = language() === 'zh'
-    const labels: Record<DraftChipState, string> = {
-      full: zh ? '恢复草稿' : 'Restore draft',
-      attachments: zh ? '恢复附件' : 'Restore attachments',
-      previous: zh ? '恢复上次草稿' : 'Restore last draft',
-      unavailable: zh ? '恢复草稿' : 'Restore draft',
-    }
     return {
       state: 'unavailable',
-      label: labels.unavailable,
+      label: zh ? '恢复草稿' : 'Restore draft',
       meta: message,
       restoreLabel: zh ? '恢复' : 'Restore',
       discardLabel: zh ? '丢弃' : 'Discard',
@@ -338,19 +181,11 @@ export function mountComposerMemory(deps: ComposerMemoryDeps): Disposer {
     }
   }
 
-  const chipModel = (current: HeroComposer, hasText: boolean): DraftChipModel | undefined => {
-    if (notice !== undefined) return unavailableModel(notice)
-    if (restoring) return undefined
-    if (!interacted && entryStash !== undefined && entryStash.sessionId === current.sessionId) {
-      if (entryStash.files.length > 0) return modelFor(hasText ? 'attachments' : 'full', entryStash)
-      if (!hasText) return modelFor('full', entryStash)
-    }
-    if (!interacted && !hasText && entryLatest !== undefined) return modelFor('previous', entryLatest)
-    return undefined
-  }
-
   const renderChip = (): HTMLElement | undefined => {
-    if (disposed) return undefined
+    if (control.signal.aborted) {
+      removeChip()
+      return undefined
+    }
     const current = hero
     if (current === undefined) {
       removeChip()
@@ -360,25 +195,55 @@ export function mountComposerMemory(deps: ComposerMemoryDeps): Disposer {
       chip = undefined
       signature = ''
     }
-    // A copy fallback replaces the offer until the session changes.
     if (chip !== undefined && chipShowsFallback(chip)) return chip
-    const hasText = composerText(current.editor).trim() !== ''
-    const model = chipModel(current, hasText)
+    if (draftState.status === 'restoring' || draftState.status === 'discarding') {
+      removeChip()
+      return undefined
+    }
+
+    const offer = draftState.offer
+    const source = offer?.source ?? draftState.stash
+    let model: DraftChipModel | undefined
+    if (draftState.notice?.kind === 'attachmentsUnavailable') {
+      model = unavailableModel(language() === 'zh' ? '附件暂不可用' : 'Attachments unavailable')
+    } else if (offer !== undefined) {
+      model = modelFor(offer.kind, offer.source)
+    } else if (draftState.notice?.kind === 'fallback' && source !== undefined) {
+      model = modelFor('full', source)
+    }
     if (model === undefined) {
       removeChip()
       return undefined
     }
+
     if (chip === undefined) {
       chip = createChip(document, model, {
         onRestore: () => {
-          const source = offerSource(current.sessionId)
-          if (source !== undefined) void restore(source)
+          const target = hero
+          if (target === undefined) return
+          operation += 1
+          transact({
+            type: 'restoreRequested',
+            sessionId: draftState.sessionId,
+            generation: draftState.generation,
+            token: operation,
+            editorEmpty: composerText(target.editor).trim() === '',
+          })
         },
-        onDiscard: () => void discard(),
+        onDiscard: () => {
+          operation += 1
+          transact({
+            type: 'discardRequested',
+            sessionId: draftState.sessionId,
+            generation: draftState.generation,
+            token: operation,
+          })
+        },
       })
       if (current.card.parentElement === current.frame) current.frame.insertBefore(chip, current.card)
       else current.frame.append(chip)
       signature = chipSignature(model)
+      if (draftState.notice?.kind === 'fallback') showFallback(chip, draftState.notice.text)
       return chip
     }
     if (!current.frame.contains(chip)) {
@@ -390,32 +255,168 @@ export function mountComposerMemory(deps: ComposerMemoryDeps): Disposer {
       updateChip(chip, model)
       signature = nextSignature
     }
+    if (draftState.notice?.kind === 'fallback') showFallback(chip, draftState.notice.text)
     return chip
   }
 
-  const enterSession = async (next: HeroComposer): Promise<void> => {
-    generation += 1
-    const gen = generation
+  const showFallback = (target: HTMLElement, text: string): void => {
+    showChipFallback(document, target, {
+      text,
+      copyLabel: language() === 'zh' ? '复制' : 'Copy',
+      onCopy: () => void copyText(text),
+    })
+  }
+
+  const applyTextEffect = async (effect: Extract<DraftEffect, { type: 'applyText' }>): Promise<void> => {
+    const target = findHeroComposer(document)
+    let applied = false
+    if (target !== undefined && target.sessionId === effect.sessionId) {
+      applied = await applyComposerText(document, target.editor, effect.text)
+    }
+    transact({
+      type: 'restoreTextFinished',
+      token: effect.token,
+      generation: effect.generation,
+      liveSessionId: liveSessionId(),
+      applied,
+    })
+  }
+
+  const applyFilesEffect = (effect: Extract<DraftEffect, { type: 'applyFiles' }>): void => {
+    const target = findHeroComposer(document)
+    const input = target?.fileInput
+    const files = effect.files.map(asFile).filter((file): file is File => file !== undefined)
+    const applied = target !== undefined
+      && target.sessionId === effect.sessionId
+      && input !== undefined
+      && !input.disabled
+      && files.length > 0
+      && applyComposerFiles(document, input, files)
+    transact({
+      type: 'restoreFilesFinished',
+      token: effect.token,
+      generation: effect.generation,
+      liveSessionId: liveSessionId(),
+      applied,
+    })
+  }
+
+  const executeEffect = async (effect: DraftEffect): Promise<void> => {
+    if (effect.type === 'loadDrafts') {
+      const loaded = await store.read(effect.sessionId)
+      const latest = await store.latest()
+      const live = findHeroComposer(document)
+      transact({
+        type: 'draftsLoaded',
+        sessionId: effect.sessionId,
+        generation: effect.generation,
+        stash: loaded,
+        latest,
+        hasText: live?.sessionId === effect.sessionId && composerText(live.editor).trim() !== '',
+        now: now(),
+      })
+      return
+    }
+    if (effect.type === 'write') {
+      let success = true
+      try {
+        await store.write(effect.stash)
+      } catch (failure) {
+        success = false
+        error('saving the draft failed', failure)
+      }
+      if (effect.revision !== undefined && effect.signature !== undefined) {
+        transact({
+          type: 'saveFinished',
+          sessionId: effect.sessionId,
+          generation: effect.generation,
+          revision: effect.revision,
+          success,
+          stash: effect.stash,
+          signature: effect.signature,
+          updatedAt: now(),
+        })
+        if (success && draftState.save.pending !== undefined && !control.signal.aborted) scheduleSave()
+      }
+      return
+    }
+    if (effect.type === 'remove') {
+      try {
+        await store.remove(effect.sessionId)
+      } catch (failure) {
+        error('removing the draft failed', failure)
+      }
+      return
+    }
+    if (effect.type === 'applyText') {
+      await applyTextEffect(effect)
+      return
+    }
+    applyFilesEffect(effect)
+  }
+
+  const transact = (event: DraftEvent): readonly DraftEffect[] => {
+    const transition = reduceDraft(draftState, event)
+    draftState = transition.state
+    renderChip()
+    for (const effect of transition.effects) void executeEffect(effect)
+    return transition.effects
+  }
+
+  const scheduleSave = (): void => {
+    if (control.signal.aborted) return
+    if (saveTimer !== undefined) clearTimeout(saveTimer)
+    saveTimer = setTimeout(() => {
+      saveTimer = undefined
+      if (control.signal.aborted) return
+      transact({
+        type: 'saveDue',
+        sessionId: draftState.sessionId,
+        generation: draftState.generation,
+      })
+    }, SAVE_DELAY_MS)
+  }
+
+  const flushSave = (): void => {
+    if (saveTimer !== undefined) {
+      clearTimeout(saveTimer)
+      saveTimer = undefined
+    }
+    if (draftState.save.pending === undefined || draftState.status === 'restoring') return
+    transact({
+      type: 'saveDue',
+      sessionId: draftState.sessionId,
+      generation: draftState.generation,
+    })
+  }
+
+  const markChanged = (): void => {
+    if (control.signal.aborted) return
+    const current = hero
+    if (current === undefined || current.sessionId !== draftState.sessionId) return
+    if (draftState.status === 'restoring') return
+    const text = composerText(current.editor)
+    const files = mergeFiles(baseFiles(current.sessionId), capturedFiles)
+    transact({
+      type: 'changed',
+      sessionId: current.sessionId,
+      generation: draftState.generation,
+      snapshot: { text, files },
+      signature: signatureOf(text, files),
+      updatedAt: now(),
+    })
+  }
+
+  const enterSession = (next: HeroComposer): void => {
     hero = next
-    entryStash = undefined
-    entryLatest = undefined
     capturedFiles = []
-    dirty = false
     if (saveTimer !== undefined) clearTimeout(saveTimer)
     saveTimer = undefined
-    interacted = false
-    restoring = false
-    notice = undefined
-    removeChip()
-    const loaded = await store.read(next.sessionId)
-    if (disposed || generation !== gen) return
-    entryStash = loaded
-    const latest = await store.latest()
-    if (disposed || generation !== gen) return
-    entryLatest = latest !== undefined && latest.sessionId !== next.sessionId && now() - latest.updatedAt <= DRAFT_TTL_MS
-      ? latest
-      : undefined
-    scheduleReconcile()
+    transact({
+      type: 'sessionChanged',
+      sessionId: next.sessionId,
+      generation: draftState.generation + 1,
+    })
   }
 
   const activeSessionId = (): string => {
@@ -423,43 +424,52 @@ export function mountComposerMemory(deps: ComposerMemoryDeps): Disposer {
     return body?.getAttribute('data-conversation-session') ?? ''
   }
 
-  const leaveHero = (previous: HeroComposer, text: string, files: readonly DraftFile[]): void => {
-    const engaged = activeSessionId() === previous.sessionId
-    if (engaged) {
-      void store.remove(previous.sessionId)
-      return
-    }
-    void persist(previous.sessionId, text, files)
+  const leaveHero = (previous: HeroComposer): void => {
+    const text = composerText(previous.editor)
+    const files = mergeFiles(baseFiles(previous.sessionId), capturedFiles)
+    operation += 1
+    transact({
+      type: 'leftHero',
+      sessionId: draftState.sessionId,
+      generation: draftState.generation,
+      snapshot: { text, files },
+      signature: signatureOf(text, files),
+      updatedAt: now(),
+      engaged: activeSessionId() === previous.sessionId,
+      token: operation,
+    })
   }
 
   const reconcile = (): void => {
-    if (disposed) return
+    if (control.signal.aborted) return
     const next = findHeroComposer(document)
     if (next === undefined) {
       if (hero !== undefined) {
         const previous = hero
-        const text = composerText(previous.editor)
-        const files = mergeFiles(baseFiles(previous.sessionId), capturedFiles)
         hero = undefined
         removeChip()
-        leaveHero(previous, text, files)
+        leaveHero(previous)
       }
       return
     }
     if (hero === undefined || hero.sessionId !== next.sessionId) {
       if (hero !== undefined) {
         const previous = hero
-        const text = composerText(previous.editor)
-        const files = mergeFiles(baseFiles(previous.sessionId), capturedFiles)
         hero = undefined
         removeChip()
-        leaveHero(previous, text, files)
+        leaveHero(previous)
       }
-      void enterSession(next)
+      enterSession(next)
       return
     }
     hero = next
-    renderChip()
+    transact({
+      type: 'observed',
+      sessionId: draftState.sessionId,
+      generation: draftState.generation,
+      hasText: composerText(next.editor).trim() !== '',
+      now: now(),
+    })
   }
 
   const closest = (target: EventTarget | null, selector: string): Element | null => {
@@ -469,32 +479,31 @@ export function mountComposerMemory(deps: ComposerMemoryDeps): Disposer {
   }
 
   const onInput = (event: Event): void => {
-    if (disposed || restoring) return
+    if (control.signal.aborted || draftState.status === 'restoring') return
     if (closest(event.target, '[data-composer-input]') === null) return
-    interacted = true
-    notice = undefined
+    markChanged()
     scheduleSave()
   }
 
   const onPaste = (event: Event): void => {
-    if (disposed || restoring) return
+    if (control.signal.aborted || draftState.status === 'restoring') return
     const transfer = (event as ClipboardEvent).clipboardData
     if (transfer === null || transfer === undefined) return
     const files = dataTransferFiles(transfer)
     if (files.length === 0) return
-    interacted = true
     remember(files)
+    markChanged()
     scheduleSave()
     scheduleReconcile()
   }
 
   const onDrop = (event: Event): void => {
-    if (disposed || restoring) return
+    if (control.signal.aborted || draftState.status === 'restoring') return
     const transfer = (event as DragEvent).dataTransfer
     const files = dataTransferFiles(transfer)
     if (files.length === 0) return
-    interacted = true
     remember(files)
+    markChanged()
     scheduleSave()
     scheduleReconcile()
   }
@@ -506,14 +515,21 @@ export function mountComposerMemory(deps: ComposerMemoryDeps): Disposer {
   }
 
   const onFileChange = (event: Event): void => {
-    if (disposed || restoring) return
+    if (control.signal.aborted || draftState.status === 'restoring') return
     const input = asFileInput(event.target)
     if (input === undefined || input.type !== 'file') return
     const current = hero
-    if (current === undefined || current.fileInput !== input) return
+    if (current === undefined || current.fileInput !== input || current.sessionId !== draftState.sessionId) return
     const picked = input.files === null ? [] : Array.from(input.files)
-    interacted = true
-    rebuildFiles(picked)
+    capturedFiles = []
+    remember(picked)
+    transact({
+      type: 'filesReplaced',
+      sessionId: draftState.sessionId,
+      generation: draftState.generation,
+      files: capturedFiles,
+    })
+    markChanged()
     scheduleSave()
     scheduleReconcile()
   }
@@ -532,62 +548,64 @@ export function mountComposerMemory(deps: ComposerMemoryDeps): Disposer {
   }
 
   const onDraftMemoryCleared = (): void => {
-    entryStash = undefined
-    entryLatest = undefined
-    notice = undefined
     if (saveTimer !== undefined) clearTimeout(saveTimer)
     saveTimer = undefined
-    dirty = false
-    lastSavedSessionId = ''
-    lastSavedSignature = ''
-    removeChip()
+    transact({ type: 'cleared' })
     scheduleReconcile()
   }
 
-  const stopWatching = watchComposer(document, scheduleReconcile)
-  document.addEventListener('input', onInput, true)
-  document.addEventListener('compositionend', onInput, true)
-  document.addEventListener('paste', onPaste, true)
-  document.addEventListener('drop', onDrop, true)
-  document.addEventListener('change', onFileChange, true)
-  document.addEventListener('pointerdown', onPointerDown, true)
-  document.addEventListener('focusout', onFocusOut, true)
-  document.addEventListener('visibilitychange', onVisibilityChange)
-  document.addEventListener(DRAFT_MEMORY_CLEARED_EVENT, onDraftMemoryCleared)
-  scheduleReconcile()
-
-  return () => {
-    const closing = hero
-    const closingText = closing === undefined ? '' : composerText(closing.editor)
-    const closingFiles = closing === undefined ? [] : mergeFiles(baseFiles(closing.sessionId), capturedFiles)
-    const closingDirty = dirty
-
-    disposed = true
+  const observer = createSurfaceObserver(document, cause => error('observer failed', cause))
+  if (observer !== null) {
+    lifecycle.add(() => observer.dispose())
+    lifecycle.add(observer.subscribe(records => {
+      const relevant = records.some(record => record.type === 'childList'
+        || (record.type === 'attributes'
+          && (record.attributeName === 'data-phase' || record.attributeName === SESSION_ATTRIBUTE)))
+      if (relevant) scheduleReconcile()
+    }))
+  }
+  const listen = (type: string, listener: EventListener, capture = true): void => {
+    document.addEventListener(type, listener, capture)
+    lifecycle.add(() => document.removeEventListener(type, listener, capture))
+  }
+  listen('input', onInput)
+  listen('compositionend', onInput)
+  listen('paste', onPaste)
+  listen('drop', onDrop)
+  listen('change', onFileChange)
+  listen('pointerdown', onPointerDown)
+  listen('focusout', onFocusOut)
+  listen('visibilitychange', onVisibilityChange, false)
+  listen(DRAFT_MEMORY_CLEARED_EVENT, onDraftMemoryCleared)
+  lifecycle.add(removeChip)
+  lifecycle.add(() => {
     if (saveTimer !== undefined) clearTimeout(saveTimer)
     if (reconcileTimer !== undefined) clearTimeout(reconcileTimer)
     saveTimer = undefined
     reconcileTimer = undefined
-    stopWatching()
-    document.removeEventListener('input', onInput, true)
-    document.removeEventListener('compositionend', onInput, true)
-    document.removeEventListener('paste', onPaste, true)
-    document.removeEventListener('drop', onDrop, true)
-    document.removeEventListener('change', onFileChange, true)
-    document.removeEventListener('pointerdown', onPointerDown, true)
-    document.removeEventListener('focusout', onFocusOut, true)
-    document.removeEventListener('visibilitychange', onVisibilityChange)
-    document.removeEventListener(DRAFT_MEMORY_CLEARED_EVENT, onDraftMemoryCleared)
-    removeChip()
+  })
+  scheduleReconcile()
 
-    if (closing !== undefined) {
-      void (async () => {
-        if (closingDirty) await persist(closing.sessionId, closingText, closingFiles)
-        try {
-          await store.remove(closing.sessionId)
-        } catch (failure) {
-          error('removing the draft on teardown failed', failure)
-        }
-      })()
-    }
+  return () => {
+    if (control.signal.aborted) return
+    const closing = hero
+    const snapshot = closing === undefined
+      ? { text: '', files: [] }
+      : {
+        text: composerText(closing.editor),
+        files: mergeFiles(baseFiles(closing.sessionId), capturedFiles),
+      }
+    control.abort()
+    lifecycle.dispose()
+    if (closing === undefined || draftState.sessionId === '') return
+    operation += 1
+    transact({
+      type: 'teardownRequested',
+      sessionId: draftState.sessionId,
+      generation: draftState.generation,
+      snapshot,
+      signature: signatureOf(snapshot.text, snapshot.files),
+      token: operation,
+    })
   }
 }

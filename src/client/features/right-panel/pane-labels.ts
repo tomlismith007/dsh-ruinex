@@ -65,6 +65,7 @@ export interface BrowserPaneLabels {
   readonly tabs: string;
   readonly saveScreenshot: string;
   readonly awaitingServer: string;
+  readonly unavailable: string;
   readonly enterAddress: string;
 }
 
@@ -110,6 +111,7 @@ const ZH: PaneLabels = {
     tabs: '浏览器标签页',
     saveScreenshot: '保存截图',
     awaitingServer: '等待服务器响应…',
+    unavailable: '浏览器暂不可用',
     enterAddress: '输入 URL',
   },
 };
@@ -149,6 +151,7 @@ const EN: PaneLabels = {
     tabs: 'Browser tabs',
     saveScreenshot: 'Save screenshot',
     awaitingServer: 'Awaiting server…',
+    unavailable: 'Browser unavailable',
     enterAddress: 'Enter URL',
   },
 };

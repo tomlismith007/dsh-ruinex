@@ -3,18 +3,16 @@ import type { SettingsLauncherPort, SettingsPort, SettingsSectionPort, SettingsS
 import type { SidebarFooterActionsPort, SidebarGroupsPort, SidebarGroupsSurfacePort } from './sidebar.ts'
 import type { SidebarActionsPort, SidebarPanelsPort, SidebarPanelsSurfacePort } from './sidebar-panels.ts'
 import type { ConversationHeaderPort, ConversationHeaderSurfacePort } from './conversation-header.ts'
-import type { ConversationNoticesSurfacePort } from './conversation-notices.ts'
-import type { ConversationScrollSurfacePort } from './conversation-scroll.ts'
 import type { ComposerModelPort, ComposerModelSurfacePort } from './composer-model.ts'
 import type { ComposerEffortPort, ComposerEffortSurfacePort } from './composer-effort.ts'
 import type { ComposerPermissionPort, ComposerPermissionSurfacePort } from './composer-permissions.ts'
 import type { ComposerContextPort, ComposerContextSurfacePort } from './composer-context.ts'
-import type { ComposerHostSurfacesPort } from './composer-host-surfaces.ts'
+import type { ComposerAgentTeamPort } from './composer-agent-team.ts'
 import type { SidebarRightPort } from './right-panel.ts'
-import type { BottomWorkbenchPort } from './bottom-workbench.ts'
 import type { BrowserEntryPort } from './browser-entry.ts'
 import type { FileActionsPort } from './file-actions.ts'
-import type { MascotSignalsPort } from './mascot.ts'
+import type { AccountCardPort } from './account-card.ts'
+import type { ThemePort } from './theme.ts'
 
 /** Ports the theme may receive from the host; every member is optional. */
 export interface HostServices {
@@ -25,6 +23,7 @@ export interface HostServices {
   readonly settingsSection?: SettingsSectionPort
   readonly settingsLauncher?: SettingsLauncherPort
   readonly sidebarFooterActions?: SidebarFooterActionsPort
+  readonly accountCard?: AccountCardPort
   readonly sidebarGroups?: SidebarGroupsPort
   readonly sidebarGroupsSurface?: SidebarGroupsSurfacePort
   readonly sidebarPanels?: SidebarPanelsPort
@@ -32,8 +31,6 @@ export interface HostServices {
   readonly sidebarActions?: SidebarActionsPort
   readonly conversationHeader?: ConversationHeaderPort
   readonly conversationHeaderSurface?: ConversationHeaderSurfacePort
-  readonly conversationNotices?: ConversationNoticesSurfacePort
-  readonly conversationScroll?: ConversationScrollSurfacePort
   readonly composerModel?: ComposerModelPort
   readonly composerModelSurface?: ComposerModelSurfacePort
   readonly composerEffort?: ComposerEffortPort
@@ -42,10 +39,9 @@ export interface HostServices {
   readonly composerPermissionSurface?: ComposerPermissionSurfacePort
   readonly composerContext?: ComposerContextPort
   readonly composerContextSurface?: ComposerContextSurfacePort
-  readonly composerHostSurfaces?: ComposerHostSurfacesPort
+  readonly composerAgentTeam?: ComposerAgentTeamPort
   readonly rightPanel?: SidebarRightPort
-  readonly bottomWorkbench?: BottomWorkbenchPort
   readonly browserEntry?: BrowserEntryPort
   readonly fileActions?: FileActionsPort
-  readonly mascotSignals?: MascotSignalsPort
+  readonly theme?: ThemePort
 }

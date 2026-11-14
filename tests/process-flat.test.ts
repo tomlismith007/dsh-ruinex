@@ -29,7 +29,7 @@ test('the phase comes only from the shimmer the host writes while it works', () 
     '<div data-step-process><div><button data-process-activity><span></span></button></div></div>',
   ))
   assert.equal(phaseOf(headerOf(running)!), 'running')
-  assert.equal(phaseOf(headerOf(settled)!), 'closed')
+  assert.equal(phaseOf(headerOf(settled)!), 'settled')
 })
 
 test('the expanded tier is the host attribute and nothing else', () => {
@@ -71,19 +71,15 @@ test('the note inside the group is never the round answer', () => {
   assert.equal(answerFor(groupOf(document)), false)
 })
 
-test('an outside row after the group answers the round, one before it does not', () => {
+test('without an anchor, an outside row after the group answers the round and one before does not', () => {
   const after = documentOf(`
-    <div data-chat-turn="t1">
-      <div data-step-process data-chat-turn="t1"></div>
-      <div data-chat-flow-kind="assistant-step" data-chat-turn="t1"></div>
-    </div>`)
+    <div data-step-process></div>
+    <div data-chat-flow-kind="assistant-step"></div>`)
   assert.equal(answerFor(groupOf(after)), true)
 
   const before = documentOf(`
-    <div data-chat-turn="t1">
-      <div data-chat-flow-kind="assistant-step" data-chat-turn="t1"></div>
-      <div data-step-process data-chat-turn="t1"></div>
-    </div>`)
+    <div data-chat-flow-kind="assistant-step"></div>
+    <div data-step-process></div>`)
   assert.equal(answerFor(groupOf(before)), false)
 })
 
@@ -91,6 +87,21 @@ test('a row from another turn is not this round answer', () => {
   const document = documentOf(`
     <div data-step-process data-chat-turn="t1"></div>
     <div data-chat-flow-kind="assistant-step" data-chat-turn="t2"></div>`)
+  assert.equal(answerFor(groupOf(document)), false)
+})
+
+test('an anchored group settles from its turn even when the answer precedes it', () => {
+  const document = documentOf(`
+    <div data-chat-flow-kind="assistant-step" data-chat-turn="t1"></div>
+    <div data-step-process data-chat-turn="t1"></div>
+    <div data-chat-flow-kind="assistant-step" data-chat-turn="t2"></div>`)
+  assert.equal(answerFor(groupOf(document)), true)
+})
+
+test('an anchored group is not answered by an unkeyed row from another turn', () => {
+  const document = documentOf(`
+    <div data-step-process data-chat-turn="t1"></div>
+    <div data-chat-flow-kind="assistant-step"></div>`)
   assert.equal(answerFor(groupOf(document)), false)
 })
 

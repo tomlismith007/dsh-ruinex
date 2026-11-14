@@ -29,6 +29,25 @@ body[data-dsh-deepclaude] {
   --dsc-selected: #edece8;
   --dsc-control: #f0f0ef;
   --dsc-code-bg: #f3f3f3;
+  --dsc-account-card-fill: rgb(255 255 255 / 82%);
+  --dsc-account-card-border: rgb(255 255 255 / 72%);
+  --dsc-account-card-highlight: rgb(255 255 255 / 88%);
+  --dsc-account-card-shadow: 0 14px 34px rgb(39 55 94 / 12%), 0 1px 2px rgb(39 55 94 / 6%);
+  --dsc-account-glow-accent: rgb(77 107 254 / 18%);
+  --dsc-account-glow-cool: rgb(93 215 190 / 14%);
+  --dsc-account-glow-warm: rgb(247 190 148 / 12%);
+  --dsc-account-card-ink: #24282f;
+  --dsc-account-card-secondary: #666b76;
+  --dsc-account-card-rule: rgb(83 99 128 / 28%);
+  --dsc-account-avatar-shadow: 0 2px 7px rgb(39 55 94 / 14%);
+  --dsc-account-control-fill: rgb(255 255 255 / 36%);
+  --dsc-account-control-border: rgb(255 255 255 / 60%);
+  --dsc-account-control-hover: rgb(255 255 255 / 68%);
+  --dsc-account-control-ink: #444a55;
+  --dsc-account-focus: #4d6bfe;
+  --dsc-account-danger: #b8564f;
+  --dsc-account-danger-fill: rgb(255 241 239 / 64%);
+  --dsc-account-danger-border: rgb(184 86 79 / 18%);
   --dsc-effort-knob: #ffffff;
   --dsc-effort-pixel-left: 203 216 255;
   --dsc-effort-pixel-mid: 111 139 255;
@@ -199,16 +218,6 @@ body[data-dsh-deepclaude] {
 body[data-dsh-deepclaude] :focus-visible {
   outline: 2px solid var(--dsc-focus);
   outline-offset: 2px;
-}
-
-body[data-dsh-deepclaude][data-dsc-density="compact"] {
-  --dsc-row-padding: 6px;
-  --dsc-composer-padding-block: 6px;
-  --dsc-composer-row-gap: 2px;
-  --dsc-composer-bottom-gap: 4px;
-  --dsc-control-row-height: 24px;
-  --dsc-chip-gap: 4px;
-  --dsc-rp-files-row-height: 20px;
 }
 
 body[data-dsh-deepclaude][data-ds-dark-theme] {

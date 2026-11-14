@@ -12,14 +12,14 @@
  * applied once the body is measurably taller than the window: without layout
  * information the body is left exactly as the host drew it.
  */
+import { CleanupScope } from '../../core/cleanup.ts'
 import type { Disposer } from '../../core/cleanup.ts'
 import { ANCHOR } from '../../compat/host-dom.ts'
 import type { ProcessObserver } from './observer.ts'
 import {
   THINK_ROW_EXPANDED,
-  THINK_ROW_RUNNING,
-  THINK_ROW_STATE,
 } from './reasoning-fold.ts'
+import { THINK_STATE_ATTRIBUTE, thoughtPhase } from './phase.ts'
 
 export const REASON_WINDOW = 'data-dsc-reason-window'
 export const REASON_TEXT = 'data-dsc-reason-text'
@@ -60,16 +60,15 @@ export function mountReasoningWindow(
   if (view === null) return () => {}
   const media = view.matchMedia?.('(prefers-reduced-motion: reduce)') ?? null
   const applied = new Map<HTMLElement, Applied>()
-  const watchers = new Map<HTMLElement, MutationObserver>()
-  let released = false
+  const lifecycle = new CleanupScope(report)
+  const control = new AbortController()
+  lifecycle.add(() => control.abort())
   let pending = false
 
   const clear = (body: HTMLElement): void => {
     const entry = applied.get(body)
     if (entry === undefined) return
     applied.delete(body)
-    watchers.get(body)?.disconnect()
-    watchers.delete(body)
     body.removeAttribute(REASON_TEXT)
     body.style.removeProperty('--dsc-reason-window')
     entry.row.removeAttribute(REASON_WINDOW)
@@ -82,22 +81,6 @@ export function mountReasoningWindow(
     }
   }
 
-  /**
-   * Streaming text grows the body without any row attribute changing, so the
-   * shared observer cannot see it. One watcher on the one body that is open
-   * tracks that growth; it is dropped with the window.
-   */
-  const watch = (body: HTMLElement): void => {
-    if (watchers.has(body)) return
-    try {
-      const watcher = new MutationObserver(() => schedule())
-      watcher.observe(body, { subtree: true, childList: true, characterData: true })
-      watchers.set(body, watcher)
-    } catch (error) {
-      report(error)
-    }
-  }
-
   const apply = (row: Element, body: HTMLElement): void => {
     const content = body.scrollHeight
     // No layout (or nothing to cap): hand the body back untouched.
@@ -107,18 +90,20 @@ export function mountReasoningWindow(
     }
     const height = LIMIT
     if (!applied.has(body)) applied.set(body, { row })
-    watch(body)
-    row.setAttribute(REASON_WINDOW, '')
-    body.setAttribute(REASON_TEXT, '')
-    body.style.setProperty('--dsc-reason-window', `${height}px`)
-    if (content > height) row.setAttribute(REASON_CAPPED, '')
-    else row.removeAttribute(REASON_CAPPED)
+    if (!row.hasAttribute(REASON_WINDOW)) row.setAttribute(REASON_WINDOW, '')
+    if (!body.hasAttribute(REASON_TEXT)) body.setAttribute(REASON_TEXT, '')
+    if (body.style.getPropertyValue('--dsc-reason-window') !== `${height}px`) {
+      body.style.setProperty('--dsc-reason-window', `${height}px`)
+    }
+    if (content > height) {
+      if (!row.hasAttribute(REASON_CAPPED)) row.setAttribute(REASON_CAPPED, '')
+    } else if (row.hasAttribute(REASON_CAPPED)) row.removeAttribute(REASON_CAPPED)
     const top = content - height
     if (body.scrollTop !== top) body.scrollTop = top
   }
 
   const sync = (row: Element): void => {
-    const running = row.getAttribute(THINK_ROW_STATE) === THINK_ROW_RUNNING
+    const running = thoughtPhase(row.getAttribute(THINK_STATE_ATTRIBUTE)) === 'running'
     const expanded = row.hasAttribute(THINK_ROW_EXPANDED)
     const text = row.querySelector<HTMLElement>(TEXT)
     const body = text === null ? null : windowOf(view, row, text)
@@ -131,7 +116,7 @@ export function mountReasoningWindow(
 
   const run = (): void => {
     pending = false
-    if (released) return
+    if (control.signal.aborted) return
     // Rows the transcript dropped stop being candidates for a window.
     for (const [body, entry] of [...applied]) {
       if (!body.isConnected || !entry.row.isConnected) clear(body)
@@ -146,7 +131,7 @@ export function mountReasoningWindow(
   }
 
   const schedule = (): void => {
-    if (pending || released) return
+    if (pending || control.signal.aborted) return
     pending = true
     queueMicrotask(run)
   }
@@ -156,6 +141,11 @@ export function mountReasoningWindow(
       const target = record.target
       return target instanceof Element && target.closest(ROW) !== null
     }
+    if (record.type === 'characterData') {
+      return (record.target.parentElement?.closest(ROW) ?? null) !== null
+    }
+    const target = record.target instanceof Element ? record.target : record.target.parentElement
+    if (target !== null && target.closest(ROW) !== null) return true
     for (const node of record.addedNodes) {
       if (!(node instanceof Element)) continue
       if (node.matches(ROW) || node.closest(ROW) !== null || node.querySelector(ROW) !== null) return true
@@ -163,20 +153,16 @@ export function mountReasoningWindow(
     return false
   })
 
-  const unsubscribe = observer.subscribe(records => {
+  lifecycle.add(observer.subscribe(records => {
     if (interesting(records)) schedule()
-  })
+  }))
   const onMotionChange = (): void => schedule()
   media?.addEventListener?.('change', onMotionChange)
+  lifecycle.add(() => media?.removeEventListener?.('change', onMotionChange))
+  lifecycle.add(() => {
+    for (const body of [...applied.keys()]) clear(body)
+  })
   run()
 
-  return () => {
-    if (released) return
-    released = true
-    unsubscribe()
-    media?.removeEventListener?.('change', onMotionChange)
-    for (const watcher of watchers.values()) watcher.disconnect()
-    watchers.clear()
-    for (const body of [...applied.keys()]) clear(body)
-  }
+  return () => lifecycle.dispose()
 }

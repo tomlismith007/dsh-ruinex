@@ -13,8 +13,10 @@
  * reopened turn showing the real elapsed time.
  */
 import type { Disposer } from '../../core/cleanup.ts'
+import { CleanupScope } from '../../core/cleanup.ts'
 import { themeLanguageOf } from '../../core/locale.ts'
 import { hostSelectors } from '../../compat/host-dom.ts'
+import { createSurfaceObserver } from '../../compat/surface-observer.ts'
 import { runningClock, runningPhrase, type RunningActivity } from './running-phrase.ts'
 
 /** The host's elapsed-time words, e.g. `3分42秒` or `1m 20s`. */
@@ -26,6 +28,7 @@ function runningDuration(label: string): string {
 const ROW = '[data-chat-running]'
 /** A streaming answer is the one activity the transcript itself publishes. */
 const STREAMING = '[data-streaming]'
+const TURN = 'data-chat-turn'
 
 interface Written {
   readonly content: Element
@@ -34,11 +37,46 @@ interface Written {
   clock: string
 }
 
+function turnOf(element: Element): string | null {
+  const own = element.getAttribute(TURN)
+  if (own !== null) return own
+  const nested = element.closest(`[${TURN}]`)?.getAttribute(TURN)
+  if (nested !== undefined && nested !== null) return nested
+  for (let sibling = element.previousElementSibling; sibling !== null; sibling = sibling.previousElementSibling) {
+    const direct = sibling.getAttribute(TURN)
+    if (direct !== null) return direct
+    const descendant = sibling.querySelector(`[${TURN}]`)?.getAttribute(TURN)
+    if (descendant !== undefined && descendant !== null) return descendant
+  }
+  return null
+}
+
+function streaming(element: Element): boolean {
+  return element.isConnected && element.getAttribute('data-streaming') !== 'false'
+}
+
+/**
+ * Read activity from this row's turn only. A row without a turn anchor has no
+ * safe way to attribute a stream elsewhere, so it rests and keeps host words.
+ */
+function activityOf(row: Element): RunningActivity | null {
+  if ([...row.querySelectorAll(STREAMING)].some(streaming)) return 'reply'
+  const turn = turnOf(row)
+  const scope = row.parentElement
+  if (turn === null || scope === null) return null
+  for (const marker of scope.querySelectorAll(STREAMING)) {
+    if (streaming(marker) && turnOf(marker) === turn) return 'reply'
+  }
+  return 'thinking'
+}
+
 export function mountRunningLine(document: Document, report: (error: unknown) => void): Disposer {
   const written = new Map<Element, Written>()
   const host = hostSelectors(document)
   let pending = false
-  let released = false
+  const lifecycle = new CleanupScope(report)
+  const control = new AbortController()
+  lifecycle.add(() => control.abort())
 
   const language = (): 'zh' | 'en' => themeLanguageOf(document)
 
@@ -50,7 +88,11 @@ export function mountRunningLine(document: Document, report: (error: unknown) =>
       restore(row)
       return
     }
-    const activity: RunningActivity = document.querySelector(STREAMING) === null ? 'thinking' : 'reply'
+    const activity = activityOf(row)
+    if (activity === null) {
+      restore(row)
+      return
+    }
     const phrase = runningPhrase(activity, language())
     const clock = runningClock(runningDuration(row.textContent ?? ''), language())
     const current = written.get(row)
@@ -90,11 +132,11 @@ export function mountRunningLine(document: Document, report: (error: unknown) =>
   }
 
   const schedule = () => {
-    if (pending || released) return
+    if (pending || control.signal.aborted) return
     pending = true
     queueMicrotask(() => {
       pending = false
-      if (released) return
+      if (control.signal.aborted) return
       try {
         sweep()
       } catch (error) {
@@ -103,23 +145,35 @@ export function mountRunningLine(document: Document, report: (error: unknown) =>
     })
   }
 
-  const observer = new MutationObserver(() => {
-    schedule()
-  })
-  observer.observe(document.body, {
-    subtree: true, childList: true, characterData: true,
-    attributes: true, attributeFilter: ['data-chat-running', 'data-streaming'],
-  })
+  const observer = createSurfaceObserver(document, report)
+  if (observer === null) return () => {}
+  lifecycle.add(() => observer.dispose())
+  lifecycle.add(observer.subscribe(records => {
+    const relevant = records.some(record => {
+      if (record.type === 'attributes') {
+        return record.attributeName === 'data-streaming'
+          || (record.target instanceof Element && record.target.closest(ROW) !== null)
+      }
+      const target = record.target instanceof Element ? record.target : record.target.parentElement
+      if (target !== null && target.closest(ROW) !== null) return true
+      for (const node of [...record.addedNodes, ...record.removedNodes]) {
+        if (!(node instanceof Element)) continue
+        if (node.matches(`${ROW}, ${STREAMING}`) || node.closest(ROW) !== null
+          || node.querySelector(`${ROW}, ${STREAMING}`) !== null) return true
+      }
+      return false
+    })
+    if (relevant) schedule()
+  }))
   // The host row ticks its own clock; the ticker only covers a row whose text
   // changed without a character mutation the observer could see.
   const ticker = setInterval(schedule, 1000)
+  lifecycle.add(() => clearInterval(ticker))
   schedule()
 
-  return () => {
-    released = true
-    observer.disconnect()
-    clearInterval(ticker)
+  lifecycle.add(() => {
     for (const row of [...written.keys()]) restore(row)
     document.documentElement.removeAttribute('data-dsc-running-active')
-  }
+  })
+  return () => lifecycle.dispose()
 }

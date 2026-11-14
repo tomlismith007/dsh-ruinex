@@ -11,13 +11,18 @@
  * change starts a fresh stretch: the old choice and the failed press are
  * forgotten, and the next running stretch may open the same node again.
  */
+import { CleanupScope } from '../../core/cleanup.ts'
 import type { Disposer } from '../../core/cleanup.ts'
 import { ANCHOR } from '../../compat/host-dom.ts'
 import type { ProcessObserver } from './observer.ts'
+import {
+  phaseWantsOpen,
+  THINK_STATE_ATTRIBUTE,
+  thoughtPhase,
+  type ConversationPhase,
+} from './phase.ts'
 
-export const THINK_ROW_STATE = 'data-state'
 export const THINK_ROW_EXPANDED = 'data-expanded'
-export const THINK_ROW_RUNNING = 'running'
 
 const ROW = ANCHOR.thinkRow
 const CONTROL = ANCHOR.thinkRowControl
@@ -29,10 +34,6 @@ interface Moved {
   readerChanged: boolean
 }
 
-function stateOf(row: Element): string {
-  return row.getAttribute(THINK_ROW_STATE) ?? ''
-}
-
 function controlOf(row: Element): HTMLElement | null {
   const control = row.querySelector<HTMLElement>(CONTROL)
   if (control === null) return null
@@ -41,25 +42,19 @@ function controlOf(row: Element): HTMLElement | null {
   return control
 }
 
-function wantsOpen(phase: string): boolean {
-  return phase === THINK_ROW_RUNNING
-}
-
-function known(phase: string): boolean {
-  return phase !== ''
-}
-
 export function mountReasoningFold(
   document: Document,
   report: (error: unknown) => void,
   observer: ProcessObserver,
 ): Disposer {
-  let released = false
+  const lifecycle = new CleanupScope(report)
+  const control = new AbortController()
+  lifecycle.add(() => control.abort())
   let pending = false
   let pressing = false
   let composing = false
-  const touchedIn = new WeakMap<Element, string>()
-  const attemptedIn = new WeakMap<Element, string>()
+  const touchedIn = new WeakMap<Element, ConversationPhase>()
+  const attemptedIn = new WeakMap<Element, ConversationPhase>()
   const moved = new Map<Element, Moved>()
 
   const press = (control: HTMLElement): void => {
@@ -80,13 +75,13 @@ export function mountReasoningFold(
     }
   }
 
-  const phaseToPress = (row: Element): string | null => {
+  const phaseToPress = (row: Element): ConversationPhase | null => {
     if (!row.isConnected) return null
-    const phase = stateOf(row)
-    if (!known(phase)) return null
+    const phase = thoughtPhase(row.getAttribute(THINK_STATE_ATTRIBUTE))
+    if (phase === 'unknown') return null
     // The reader's own choice wins for the rest of this phase.
     if (touchedIn.get(row) === phase) return null
-    if (row.hasAttribute(THINK_ROW_EXPANDED) === wantsOpen(phase)) return null
+    if (row.hasAttribute(THINK_ROW_EXPANDED) === phaseWantsOpen(phase)) return null
     // One press per phase: a host that does not move must not be clicked on
     // every pass, or the two sides trade places.
     if (attemptedIn.get(row) === phase) return null
@@ -94,7 +89,7 @@ export function mountReasoningFold(
   }
 
   const syncRow = (row: Element): void => {
-    const phase = stateOf(row)
+    const phase = thoughtPhase(row.getAttribute(THINK_STATE_ATTRIBUTE))
     // A changed phase starts a fresh stretch: old reader intent and old failed
     // attempts do not apply to the new one.
     if (touchedIn.get(row) !== undefined && touchedIn.get(row) !== phase) touchedIn.delete(row)
@@ -123,7 +118,7 @@ export function mountReasoningFold(
 
   const run = (): void => {
     pending = false
-    if (released) return
+    if (control.signal.aborted) return
     for (const row of document.querySelectorAll(ROW)) {
       try {
         syncRow(row)
@@ -135,19 +130,26 @@ export function mountReasoningFold(
   }
 
   const schedule = (): void => {
-    if (pending || released) return
+    if (pending || control.signal.aborted) return
     pending = true
     queueMicrotask(run)
   }
 
   const rememberReader = (event: Event): void => {
-    if (released || pressing) return
+    if (control.signal.aborted || pressing) return
     const target = event.target
     if (!(target instanceof Element)) return
-    const row = target.closest(ROW)
+    const disclosure = target.closest(CONTROL)
+    if (disclosure === null) return
+    const row = disclosure.closest(ROW)
     if (row === null) return
-    const phase = stateOf(row)
-    if (!known(phase)) return
+    if (controlOf(row) !== disclosure) return
+    if (event.type === 'keydown') {
+      const key = (event as KeyboardEvent).key
+      if (key !== 'Enter' && key !== ' ' && key !== 'Spacebar') return
+    }
+    const phase = thoughtPhase(row.getAttribute(THINK_STATE_ATTRIBUTE))
+    if (phase === 'unknown') return
     touchedIn.set(row, phase)
     const entry = moved.get(row)
     if (entry !== undefined) entry.readerChanged = true
@@ -175,23 +177,20 @@ export function mountReasoningFold(
     return false
   })
 
-  const unsubscribe = observer.subscribe(records => {
+  lifecycle.add(observer.subscribe(records => {
     if (interesting(records)) schedule()
-  })
+  }))
   document.addEventListener('click', rememberReader, true)
   document.addEventListener('keydown', rememberReader, true)
   document.addEventListener('compositionstart', onCompositionStart, true)
   document.addEventListener('compositionend', onCompositionEnd, true)
+  lifecycle.add(() => document.removeEventListener('click', rememberReader, true))
+  lifecycle.add(() => document.removeEventListener('keydown', rememberReader, true))
+  lifecycle.add(() => document.removeEventListener('compositionstart', onCompositionStart, true))
+  lifecycle.add(() => document.removeEventListener('compositionend', onCompositionEnd, true))
   run()
 
-  return () => {
-    if (released) return
-    released = true
-    unsubscribe()
-    document.removeEventListener('click', rememberReader, true)
-    document.removeEventListener('keydown', rememberReader, true)
-    document.removeEventListener('compositionstart', onCompositionStart, true)
-    document.removeEventListener('compositionend', onCompositionEnd, true)
+  lifecycle.add(() => {
     // Restore only rows that still sit in the state this adapter left them in;
     // a later reader change wins over the restore.
     for (const [row, entry] of [...moved].reverse()) {
@@ -207,5 +206,6 @@ export function mountReasoningFold(
       }
     }
     moved.clear()
-  }
+  })
+  return () => lifecycle.dispose()
 }

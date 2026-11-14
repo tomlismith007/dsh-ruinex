@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ALWAYS_ON_VISUAL_FEATURE_IDS, BASE_FEATURES, FEATURES, VISUAL_FEATURES } from '../src/client/features/index.ts'
-import { FEATURE_TOGGLES } from '../src/client/contracts/settings.ts'
+import { FEATURE_GROUPS, FEATURE_TOGGLES } from '../src/client/contracts/settings.ts'
 
 test('feature ids are unique across the registry', () => {
   const ids = FEATURES.map(feature => feature.id)
@@ -36,4 +36,20 @@ test('every toggle maps to exactly one visual feature', () => {
   }
 
   assert.equal(seen.size + ALWAYS_ON_VISUAL_FEATURE_IDS.size, VISUAL_FEATURES.length)
+})
+
+test('every toggle lives in a declared subgroup with bilingual copy', () => {
+  assert.equal(new Set(FEATURE_GROUPS.map(group => group.id)).size, FEATURE_GROUPS.length)
+  assert.equal(new Set(FEATURE_GROUPS.map(group => group.index)).size, FEATURE_GROUPS.length)
+
+  for (const toggle of FEATURE_TOGGLES) {
+    const group = FEATURE_GROUPS.find(candidate => candidate.id === toggle.group)
+    assert.ok(group, `${toggle.id} points at an unknown group`)
+    assert.ok(
+      group.subgroups.some(subgroup => subgroup.id === toggle.subgroup),
+      `${toggle.id} points at an unknown subgroup`,
+    )
+    assert.ok(toggle.label.trim() !== '' && toggle.labelZh.trim() !== '')
+    assert.ok(toggle.description.trim() !== '' && toggle.descriptionZh.trim() !== '')
+  }
 })

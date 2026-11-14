@@ -2,10 +2,8 @@
  * Conversation page: the transcript column and the reply surfaces.
  *
  * The stylesheet and the streaming/fade adapters started as a port of
- * `dsh-claude-desktop-theme`'s `conversation` feature; `code-copy-state.ts` is
- * this repo's own: the host leaves its one-second "copied" state nowhere in the
- * DOM but the button label, so that adapter mirrors it onto an attribute the
- * sheet can paint.
+ * `dsh-claude-desktop-theme`'s `conversation` feature. Code-block actions stay
+ * the host's own; the theme only paints the card around them.
  *
  * What this feature owns, and what it does not:
  *  - owned: transcript width, reply typography (headings, prose, lists, quotes,
@@ -24,9 +22,9 @@
  * Host class prefixes change between host builds, so the stylesheet is rewritten
  * through `aliasHostClasses` before it is mounted (see `compat/host-prefixes.ts`).
  */
+import { mountStyle } from '../../core/cleanup.ts'
 import type { ThemeFeature } from '../../activation.ts'
 import { mountAliasedStyle } from './aliased-style.ts'
-import { mountCodeCopyState } from './code-copy-state.ts'
 import { mountConversationFade } from './conversation-fade.ts'
 import { mountConversationStream } from './conversation-stream.ts'
 import { observerAvailable } from '../../compat/dom-observer.ts'
@@ -44,11 +42,7 @@ export const conversationFeature: ThemeFeature = {
        off-screen rows out of the layout pass a column drag pays for. It names no
        host class, only the host's own stable attributes, so it is mounted as
        written. */
-    const cost = document.createElement('style')
-    cost.setAttribute('data-dsc-conversation-cost', 'true')
-    cost.textContent = transcriptCss
-    document.head.append(cost)
-    cleanup.add(() => cost.remove())
+    cleanup.add(mountStyle(document, 'data-dsc-conversation-cost', transcriptCss))
 
     const report = (error: unknown) => {
       logger.error('conversation: transcript adapter failed', error)
@@ -61,6 +55,5 @@ export const conversationFeature: ThemeFeature = {
 
     cleanup.add(mountConversationStream(document, report))
     cleanup.add(mountConversationFade(document, report))
-    cleanup.add(mountCodeCopyState(document))
   },
 }

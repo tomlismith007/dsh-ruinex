@@ -185,6 +185,85 @@ test('a reader who closes a running thought keeps it closed for that phase', asy
   assert.deepEqual(harness.failures, [])
 })
 
+test('clicking or selecting text in the row body is not a disclosure choice', async () => {
+  const dom = createDocument(page([thinkingRow(0, { expanded: true })]))
+  const restore = useDomGlobals(dom)
+  const harness = createHarness()
+  const document = dom.window.document
+  const clicks = simulateHost(document)
+  const row = rowOf(document)
+
+  const dispose = mountRows(document, harness)
+  await flush()
+  assert.equal(row.hasAttribute('data-expanded'), true)
+  assert.equal(clicks.get(row), undefined)
+
+  const body = row.querySelector('[data-disclosure-body]')
+  assert.ok(body)
+  body.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+  row.removeAttribute('data-expanded')
+  controlOf(row).setAttribute('aria-expanded', 'false')
+  await flush()
+  assert.equal(row.hasAttribute('data-expanded'), true)
+  assert.equal(clicks.get(row), 1)
+
+  dispose()
+  restore()
+  assert.deepEqual(harness.failures, [])
+})
+
+test('a non-activation key on the disclosure is not a reader choice', async () => {
+  const dom = createDocument(page([thinkingRow(0, { expanded: true })]))
+  const restore = useDomGlobals(dom)
+  const harness = createHarness()
+  const document = dom.window.document
+  const clicks = simulateHost(document)
+  const row = rowOf(document)
+
+  const dispose = mountRows(document, harness)
+  await flush()
+  assert.equal(row.hasAttribute('data-expanded'), true)
+  assert.equal(clicks.get(row), undefined)
+
+  controlOf(row).dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+  row.removeAttribute('data-expanded')
+  controlOf(row).setAttribute('aria-expanded', 'false')
+  await flush()
+  assert.equal(row.hasAttribute('data-expanded'), true)
+  assert.equal(clicks.get(row), 1)
+
+  dispose()
+  restore()
+  assert.deepEqual(harness.failures, [])
+})
+
+test('Enter on the disclosure is an explicit reader choice', async () => {
+  const dom = createDocument(page([thinkingRow(0, { expanded: true })]))
+  const restore = useDomGlobals(dom)
+  const harness = createHarness()
+  const document = dom.window.document
+  const clicks = simulateHost(document)
+  const row = rowOf(document)
+  const control = controlOf(row)
+
+  const dispose = mountRows(document, harness)
+  await flush()
+  assert.equal(clicks.get(row), undefined)
+
+  control.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+  row.removeAttribute('data-expanded')
+  control.setAttribute('aria-expanded', 'false')
+  await flush()
+  row.setAttribute('data-state', 'ok')
+  await flush()
+  assert.equal(row.hasAttribute('data-expanded'), false)
+  assert.equal(clicks.get(row), undefined)
+
+  dispose()
+  restore()
+  assert.deepEqual(harness.failures, [])
+})
+
 test('focus returns to the element the reader was using', async () => {
   const dom = createDocument()
   const restore = useDomGlobals(dom)
@@ -305,6 +384,28 @@ test('any non-running state closes the row', async () => {
   await flush()
   assert.equal(row.hasAttribute('data-expanded'), false)
   assert.equal(clicks.get(row), 1)
+
+  dispose()
+  restore()
+  assert.deepEqual(harness.failures, [])
+})
+
+test('an unrecognized host state leaves the row untouched', async () => {
+  const dom = createDocument(page([thinkingRow(0, { expanded: true })]))
+  const restore = useDomGlobals(dom)
+  const harness = createHarness()
+  const document = dom.window.document
+  const clicks = simulateHost(document)
+  const row = rowOf(document)
+
+  const dispose = mountRows(document, harness)
+  await flush()
+  assert.equal(clicks.get(row), undefined)
+
+  row.setAttribute('data-state', 'paused')
+  await flush()
+  assert.equal(row.hasAttribute('data-expanded'), true)
+  assert.equal(clicks.get(row), undefined)
 
   dispose()
   restore()
@@ -493,23 +594,35 @@ test('the feature opens one transcript observer', async () => {
   const restore = useDomGlobals(dom)
   const harness = createHarness()
   const document = dom.window.document
-  const scope = globalThis as unknown as { MutationObserver: typeof MutationObserver }
-  const original = scope.MutationObserver
+  const view = dom.window as unknown as { MutationObserver: typeof MutationObserver }
+  const original = view.MutationObserver
   let constructed = 0
+  let live = 0
   class Counting extends original {
+    private disconnected = false
     constructor(callback: MutationCallback) {
       super(callback)
       constructed += 1
+      live += 1
+    }
+    disconnect() {
+      if (this.disconnected) return
+      this.disconnected = true
+      live -= 1
+      super.disconnect()
     }
   }
-  scope.MutationObserver = Counting
+  view.MutationObserver = Counting
 
   const dispose = mountFeature(document, harness)
   await flush()
   assert.equal(constructed, 1)
+  assert.equal(live, 1)
 
   dispose()
-  scope.MutationObserver = original
+  await flush()
+  assert.equal(live, 0)
+  view.MutationObserver = original
   restore()
   assert.deepEqual(harness.failures, [])
 })

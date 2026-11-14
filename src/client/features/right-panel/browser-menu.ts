@@ -26,7 +26,7 @@ export interface BrowserMenus {
 
 export function mountBrowserMenus(node: HTMLElement, actions: BrowserMenuActions): BrowserMenus {
   const document = node.ownerDocument;
-  let disposed = false;
+  const control = new AbortController();
   let capturing = false;
   const frame = () => node.querySelector<CaptureView>('webview');
   const canCapture = () => {
@@ -64,14 +64,14 @@ export function mountBrowserMenus(node: HTMLElement, actions: BrowserMenuActions
     capturing = true;
     try {
       const image = await view.capturePage();
-      if (disposed || !node.isConnected || frame() !== view) return;
+      if (control.signal.aborted || !node.isConnected || frame() !== view) return;
       if (image.isEmpty?.()) throw new Error('empty capture');
       const url = image.toDataURL();
       if (!url.startsWith('data:image/png;base64,')) throw new Error('invalid capture');
       const download = document.createElement('a'); download.href = url; download.download = 'browser-screenshot.png';
       download.hidden = true; document.body.append(download); download.click(); download.remove();
     } catch {
-      if (!disposed && node.isConnected) actions.notice(anchor, '当前网页截图失败，请等待页面加载完成后重试。');
+      if (!control.signal.aborted && node.isConnected) actions.notice(anchor, '当前网页截图失败，请等待页面加载完成后重试。');
     } finally { capturing = false; }
   };
   const more = (anchor: HTMLElement) => {
@@ -81,5 +81,5 @@ export function mountBrowserMenus(node: HTMLElement, actions: BrowserMenuActions
     save.disabled = !canCapture();
     actions.popup(anchor, content, { width: 130, align: 'end' });
   };
-  return { more, release() { disposed = true; } };
+  return { more, release() { control.abort(); } };
 }

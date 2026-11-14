@@ -7,7 +7,6 @@ import type { HostServices } from '../src/client/contracts/host.ts'
 import { hostBuildFeature } from '../src/client/compat/host-build.ts'
 import { themeTokensFeature } from '../src/client/theme/mount.ts'
 import { rightPanelFeature } from '../src/client/features/right-panel/mount.ts'
-import { bottomWorkbenchFeature } from '../src/client/features/bottom-workbench/mount.ts'
 import { browserEntryFeature } from '../src/client/features/browser-entry/mount.ts'
 
 const HOST_HTML = `<!doctype html><html lang="en"><head></head><body data-platform="win32">
@@ -36,7 +35,6 @@ const COMPATIBILITY_FEATURES: readonly ThemeFeature[] = [
   themeTokensFeature,
   hostBuildFeature,
   rightPanelFeature,
-  bottomWorkbenchFeature,
   browserEntryFeature,
 ]
 
@@ -61,7 +59,6 @@ function createDocument(html = HOST_HTML) {
 
 function createHost(omit: readonly (keyof HostServices)[] = []): HostServices {
   const host: Record<string, unknown> = {
-    bottomWorkbench: { getSnapshot: () => ({ available: true, features: ['tabMeta'] }) },
     browserEntry: { available: true, open() {} },
   }
   for (const key of omit) delete host[key]
@@ -97,7 +94,6 @@ test('the supported host matrix keeps host nodes and adds no duplicate pane UI',
   assert.equal(document.body.getAttribute('data-dsh-deepclaude'), 'true')
   assert.equal(document.body.getAttribute('data-dsc-theme'), 'true')
   assert.ok(document.querySelector('style[data-dsc-theme-tokens]'))
-  assert.equal(document.body.getAttribute('data-dsc-bottom-workbench'), 'available')
 
   assert.equal(document.querySelector('[data-slot="root"]'), hostNodes.root)
   assert.equal(document.querySelector('[data-slot="sidebar"]'), hostNodes.sidebar)
@@ -128,16 +124,6 @@ test('the supported host matrix keeps host nodes and adds no duplicate pane UI',
   assert.equal(document.querySelector('[data-sidebar-right-panel]'), hostNodes.rightPanel)
   assert.equal(document.querySelector('#bottom'), hostNodes.bottomPanel)
   harness.dispose()
-})
-
-test('absent better-sidebar renders no bottom shell', () => {
-  const document = createDocument()
-  document.querySelector('[data-dsh-bottom-panel]')?.remove()
-  const { dispose } = activate(document, createHost(['bottomWorkbench']))
-  assert.equal(document.body.getAttribute('data-dsc-bottom-workbench'), 'unavailable')
-  assert.equal(document.querySelector('style[data-dsc-bottom-workbench-style]'), null)
-  assert.equal(document.querySelector('[data-dsh-bottom-panel]'), null)
-  dispose()
 })
 
 test('absent browser kind renders no browser entry', () => {

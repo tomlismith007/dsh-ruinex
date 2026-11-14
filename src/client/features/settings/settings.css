@@ -1,0 +1,317 @@
+.dsc-settings {
+  container: dsc-settings / inline-size;
+  --dsc-settings-gutter: 20px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px var(--dsc-settings-gutter) 48px;
+  background: transparent;
+  color: var(--dsc-text);
+  font-family: var(--dsc-font-ui);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.dsc-settings *,
+.dsc-settings *::before,
+.dsc-settings *::after {
+  box-sizing: border-box;
+}
+
+.dsc-settings-header {
+  position: sticky;
+  z-index: 10;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin: -24px calc(var(--dsc-settings-gutter) * -1) 0;
+  padding: 24px var(--dsc-settings-gutter) 16px;
+  border-bottom: 1px solid var(--dsc-border);
+  background: var(--dsc-surface);
+}
+
+.dsc-settings-title {
+  margin: 0;
+  color: var(--dsc-text);
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.dsc-settings-master {
+  display: flex;
+  min-width: 0;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+}
+
+.dsc-settings-master-copy {
+  display: grid;
+  gap: 1px;
+  text-align: right;
+}
+
+.dsc-settings-master-label {
+  color: var(--dsc-text);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.dsc-settings-master-state {
+  color: var(--dsc-text-secondary);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.dsc-settings-error {
+  margin: 0 0 24px;
+  padding: 10px 0;
+  border-top: 1px solid var(--dsc-danger);
+  border-bottom: 1px solid var(--dsc-danger);
+  background: transparent;
+  color: var(--dsc-danger);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.dsc-settings-sections {
+  display: grid;
+  gap: 32px;
+  margin-top: 32px;
+}
+
+.dsc-settings-section {
+  scroll-margin-top: 24px;
+}
+
+.dsc-settings-group-title {
+  margin: 0 0 8px;
+  color: var(--dsc-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.dsc-settings-list {
+  border-top: 1px solid var(--dsc-border);
+}
+
+.dsc-settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 50px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--dsc-border);
+  background: transparent;
+}
+
+.dsc-settings-row-action {
+  margin-inline: -10px;
+  padding-inline: 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.dsc-settings-row-action:hover,
+.dsc-settings-row-action:focus-within {
+  background: var(--dsc-hover);
+}
+
+.dsc-settings-row-action:active {
+  background: var(--dsc-selected);
+}
+
+.dsc-settings-copy {
+  min-width: 0;
+}
+
+.dsc-settings-label {
+  color: var(--dsc-text);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.dsc-settings-control {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.dsc-toggle {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--dsc-text-placeholder);
+  border-radius: 999px;
+  background: var(--dsc-surface);
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.dsc-toggle-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--dsc-text-secondary);
+  transition: transform 160ms ease, background-color 160ms ease;
+}
+
+.dsc-toggle[aria-checked="true"] {
+  border-color: var(--dsc-accent);
+  background: var(--dsc-accent);
+}
+
+.dsc-toggle:hover {
+  border-color: var(--dsc-text);
+}
+
+.dsc-toggle[aria-checked="true"] .dsc-toggle-knob {
+  transform: translateX(16px);
+  background: var(--dsc-surface);
+}
+
+.dsc-settings-text-button {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--dsc-text-secondary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.dsc-settings-text-button:hover {
+  color: var(--dsc-text);
+}
+
+.dsc-settings-button-danger {
+  color: var(--dsc-danger);
+}
+
+.dsc-settings-button-danger:hover {
+  color: var(--dsc-danger);
+}
+
+.dsc-settings-draft {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 12px;
+}
+
+.dsc-settings-draft-meta {
+  color: var(--dsc-text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  text-align: right;
+}
+
+.dsc-settings-confirm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dsc-settings-action-button {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--dsc-border-strong);
+  border-radius: 7px;
+  background: var(--dsc-surface);
+  color: var(--dsc-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.dsc-settings-action-button:hover {
+  border-color: var(--dsc-text-secondary);
+  background: var(--dsc-hover);
+}
+
+.dsc-settings-action-danger {
+  border-color: var(--dsc-danger);
+  color: var(--dsc-danger);
+}
+
+.dsc-settings-action-danger:hover {
+  border-color: var(--dsc-danger);
+  background: transparent;
+  color: var(--dsc-danger);
+}
+
+.dsc-settings :focus-visible {
+  outline: 2px solid var(--dsc-focus);
+  outline-offset: 3px;
+}
+
+@container dsc-settings (max-width: 520px) {
+  .dsc-settings {
+    --dsc-settings-gutter: 16px;
+    padding: 20px var(--dsc-settings-gutter) 36px;
+  }
+
+  .dsc-settings-header {
+    margin-top: -20px;
+    padding-top: 20px;
+    gap: 12px;
+  }
+
+  .dsc-settings-title {
+    font-size: 20px;
+  }
+
+  .dsc-settings-row {
+    gap: 16px;
+  }
+
+  .dsc-settings-control {
+    gap: 10px;
+  }
+
+  .dsc-settings-draft {
+    justify-content: flex-start;
+  }
+
+  .dsc-settings-draft-meta {
+    text-align: left;
+  }
+
+  .dsc-settings-draft-row {
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dsc-settings-row-action,
+  .dsc-toggle,
+  .dsc-toggle-knob {
+    transition: none;
+  }
+}

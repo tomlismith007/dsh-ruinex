@@ -5,7 +5,6 @@ import { mountFilesPane } from './files-pane.ts'
 import { aliasHostClasses, hostPrefixBuild } from '../../compat/host-prefixes.ts'
 import { mountRightPanes } from './right-panes.ts'
 import { mountStyle } from '../../core/cleanup.ts'
-import documentMarkdownCss from './document-markdown.css'
 import filesHeaderCss from './files-header.css'
 import filesMotionCss from './files-motion.css'
 import filesPopoverCss from './files-popover.css'
@@ -16,17 +15,17 @@ import { mountPreviewTreeSide } from './preview-tree-side.ts'
 import rightPanelCss from './right-panel.css'
 
 /**
- * The right panel: the floating card frame, the DockKit chrome, the pane layer
- * that turns floating tabs into a tiled workbench, and the rendered Markdown a
- * document pane shows.
+ * The right panel: the floating card frame, the DockKit chrome, and the pane
+ * layer that turns floating tabs into a tiled workbench.
  *
  * The card frame is CSS over the host's own DockKit; the pane layer is a compat
  * adapter over `sidebarRight.float`/`dock`, so a host build without floating
- * panes keeps the card and installs nothing else. The document typography, the
- * tree's hierarchy guides, the tree's takeover motion and the tree's row
- * tooltip and row menu are this repo's own extensions over the reference (see
- * `document-markdown.css`, `files-tree.css`, `files-motion.css` and
+ * panes keeps the card and installs nothing else. The tree's hierarchy guides,
+ * takeover motion, row tooltip and row menu are this repo's own extensions over
+ * the reference (see `files-tree.css`, `files-motion.css` and
  * `files-popover.css` with `compat/files-hover.ts` and `compat/files-menu.ts`).
+ * Markdown in a document pane or the plan tab keeps the host's native
+ * presentation; the theme styles the chrome around it, not the prose.
  *
  * Both ported sheets name host classes, and the host hashes those per build:
  * the sheets are authored against one build and rewritten for the one on
@@ -41,7 +40,6 @@ export const rightPanelFeature: ThemeFeature = {
     cleanup.add(mountStyle(document, 'data-dsc-right-panel-frame', aliasHostClasses(frameCss, build)))
     cleanup.add(mountStyle(document, 'data-dsc-right-panel-style', aliasHostClasses(rightPanelCss, build)))
     cleanup.add(mountStyle(document, 'data-dsc-right-panel-files-header', filesHeaderCss))
-    cleanup.add(mountStyle(document, 'data-dsc-right-panel-markdown', documentMarkdownCss))
     cleanup.add(mountStyle(document, 'data-dsc-right-panel-tree', filesTreeCss))
     cleanup.add(mountStyle(document, 'data-dsc-right-panel-motion', filesMotionCss))
     cleanup.add(mountStyle(document, 'data-dsc-right-panel-popover', filesPopoverCss))

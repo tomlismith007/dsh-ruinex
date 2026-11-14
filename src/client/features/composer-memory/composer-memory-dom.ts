@@ -7,8 +7,6 @@
  * delivers the same events a person would.
  */
 
-import type { Disposer } from '../../core/cleanup.ts'
-
 /** The host hooks the composer memory rides on. */
 export const HERO_PHASE_SELECTOR = '[data-phase="hero"]'
 export const SESSION_ATTRIBUTE = 'data-conversation-session'
@@ -191,21 +189,4 @@ export function applyComposerFiles(document: Document, input: HTMLInputElement, 
   if (view === null) return false
   input.dispatchEvent(new view.Event('change', { bubbles: true }))
   return true
-}
-
-/**
- * Watch the conversation root for the hero phase, session id, and host-driven
- * text restores. One observer; disconnected by the returned disposer.
- */
-export function watchComposer(document: Document, onChange: () => void): Disposer {
-  const Observer = document.defaultView?.MutationObserver
-  if (Observer === undefined) return () => {}
-  const observer = new Observer(() => onChange())
-  observer.observe(document.documentElement, {
-    subtree: true,
-    childList: true,
-    attributes: true,
-    attributeFilter: ['data-phase', SESSION_ATTRIBUTE],
-  })
-  return () => observer.disconnect()
 }

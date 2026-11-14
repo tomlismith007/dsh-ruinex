@@ -1,133 +1,285 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { FEATURE_GROUPS, FEATURE_TOGGLES } from '../../contracts/settings.ts'
 import { observeThemeLanguage } from '../../core/locale.ts'
+import { clearDraftMemory, readDraftMemorySummary } from '../../core/draft-memory.ts'
+import type { DraftMemorySummary } from '../../core/draft-memory.ts'
 import { DRAFT_MEMORY_CLEARED_EVENT } from '../../../shared/constants.ts'
-import type { HostServices } from '../../contracts/host.ts'
 import type { SettingsPort, SettingsSnapshot } from '../../contracts/settings.ts'
-import { Row, SegmentedControl, Toggle } from '../../ui/controls.tsx'
-import { clearDraftMemory } from '../../core/draft-memory.ts'
+import { Row, Toggle } from '../../ui/controls.tsx'
+
+export interface DraftMemorySettingsPort {
+  readSummary(): Promise<DraftMemorySummary | undefined>
+  clear(): Promise<boolean>
+}
 
 export interface ThemeSettingsProps {
   readonly port: SettingsPort
   readonly document: Document
-  readonly host?: HostServices
+  readonly draftMemory?: DraftMemorySettingsPort
 }
 
-export function ThemeSettings({ port, document, host }: ThemeSettingsProps) {
+type DraftSummaryState =
+  | { readonly status: 'loading' }
+  | { readonly status: 'ready'; readonly count: number }
+  | { readonly status: 'unavailable' }
+
+type DraftActionState = 'idle' | 'confirming' | 'clearing' | 'cleared' | 'failed'
+
+export function ThemeSettings({ port, document, draftMemory }: ThemeSettingsProps) {
   const snapshot = useSyncExternalStore(port.subscribe, port.getSnapshot, port.getSnapshot)
+  const transaction = useSyncExternalStore(port.subscribe, port.getTransaction, port.getTransaction)
   const locale = useMemo(() => observeThemeLanguage(document), [document])
   const language = useSyncExternalStore(locale.subscribe, locale.getSnapshot, locale.getSnapshot)
   const zh = language === 'zh'
   const copy = zh ? {
-    enabled: '启用', description: '应用 DeepSeek 工作台外观。',
-    enabledCount: '已开启', appearance: '界面',
-    density: '密度',
-    densityDescription: '选择主题表面的间距。', comfortable: '舒适', compact: '紧凑',
-    integrations: '已探测集成', on: '可用', off: '未安装',
-    section: 'DeepSeek 主题设置',
-    draftMemory: '已记住的草稿', draftMemoryDescription: '草稿记忆只保存在此设备；清除后无法恢复。',
-    clearDrafts: '清除', draftsCleared: '已清除', draftsFailed: '清除失败，请重试',
-    saveFailed: '保存失败，已还原为上次生效的值。',
-    integrationLabels: { search: '搜索', groups: '状态分组', editor: '编辑侧栏', bottom: '底部工作台', browser: '浏览器' },
+    section: 'DeepClaude 主题设置',
+    title: 'DeepClaude',
+    enabled: '启用主题',
+    active: '已启用',
+    inactive: '已暂停',
+    draftLabel: '本机草稿',
+    draftChecking: '检查中…',
+    draftUnavailable: '不可用',
+    draftNone: '无草稿',
+    draftCount: (count: number) => `${count} 份`,
+    clearDrafts: '清除…',
+    confirmClearWithCount: (count: number) => `清除 ${count} 份`,
+    confirmTitle: '清除全部本机草稿？',
+    cancel: '取消',
+    retryClear: '重试',
+    clearing: '清除中…',
+    draftsCleared: '已清除',
+    draftsFailed: '清除失败，请重试',
+    saveFailed: '保存失败，已还原。',
+    saveDiverged: '保存失败，部分值未能还原。',
+    hostLabel: '宿主',
+    themeLabel: '主题',
+    featuresLabel: '功能开关',
   } : {
-    enabled: 'Enabled', description: 'Apply the DeepSeek workbench layer.',
-    enabledCount: 'on', appearance: 'Appearance',
-    density: 'Density',
-    densityDescription: 'Choose the spacing of the theme surfaces.', comfortable: 'Comfortable', compact: 'Compact',
-    integrations: 'Detected integrations', on: 'available', off: 'not installed',
-    section: 'DeepSeek theme settings',
-    draftMemory: 'Remembered drafts', draftMemoryDescription: 'Draft memory stays on this device; clearing cannot be undone.',
-    clearDrafts: 'Clear', draftsCleared: 'Cleared', draftsFailed: 'Clear failed; try again',
-    saveFailed: 'Save failed; the last applied value is still in effect.',
-    integrationLabels: { search: 'Search', groups: 'Status groups', editor: 'Sidebar editor', bottom: 'Bottom workbench', browser: 'Browser' },
+    section: 'DeepClaude theme settings',
+    title: 'DeepClaude',
+    enabled: 'Enable theme',
+    active: 'Active',
+    inactive: 'Paused',
+    draftLabel: 'Drafts on this device',
+    draftChecking: 'Checking…',
+    draftUnavailable: 'Unavailable',
+    draftNone: 'None',
+    draftCount: (count: number) => `${count} draft${count === 1 ? '' : 's'}`,
+    clearDrafts: 'Clear…',
+    confirmClearWithCount: (count: number) => `Clear ${count}`,
+    confirmTitle: 'Clear all drafts on this device?',
+    cancel: 'Cancel',
+    retryClear: 'Retry',
+    clearing: 'Clearing…',
+    draftsCleared: 'Cleared',
+    draftsFailed: 'Clear failed. Try again.',
+    saveFailed: 'Save failed; the previous value is still in effect.',
+    saveDiverged: 'Save failed; some values could not be restored.',
+    hostLabel: 'Host',
+    themeLabel: 'Theme',
+    featuresLabel: 'Features',
   }
-  const integrations = [
-    { id: 'search', label: copy.integrationLabels.search, on: host?.search !== undefined },
-    { id: 'groups', label: copy.integrationLabels.groups, on: host?.sidebarGroups !== undefined },
-    { id: 'editor', label: copy.integrationLabels.editor, on: host?.sidebarPanels !== undefined },
-    { id: 'bottom', label: copy.integrationLabels.bottom, on: host?.bottomWorkbench?.getSnapshot().available === true },
-    { id: 'browser', label: copy.integrationLabels.browser, on: host?.browserEntry?.available === true },
-  ]
-  const groups = FEATURE_GROUPS.map(group => {
-    const toggles = FEATURE_TOGGLES.filter(toggle => toggle.group === group.id)
-    return {
-      group,
-      toggles,
-      enabled: toggles.filter(toggle => snapshot.features[toggle.id] !== false).length,
+
+  const sections = FEATURE_GROUPS.map(group => ({
+    group,
+    toggles: FEATURE_TOGGLES.filter(toggle => toggle.group === group.id),
+  }))
+  const [draftSummary, setDraftSummary] = useState<DraftSummaryState>({ status: 'loading' })
+  const [draftAction, setDraftAction] = useState<DraftActionState>('idle')
+  const divergence: string[] = []
+
+  if (transaction.status === 'diverged') {
+    const pair = (label: string, hostValue: string, portValue: string) => {
+      if (hostValue !== portValue) divergence.push(`${label}: ${copy.hostLabel} ${hostValue} · ${copy.themeLabel} ${portValue}`)
     }
-  })
-  const [cleared, setCleared] = useState(false)
-  const [clearError, setClearError] = useState(false)
-  const [saveError, setSaveError] = useState(false)
+    pair(copy.enabled, transaction.host.enabled ? copy.active : copy.inactive, transaction.port.enabled ? copy.active : copy.inactive)
+    const featureIds = new Set([...Object.keys(transaction.host.features), ...Object.keys(transaction.port.features)])
+    if ([...featureIds].some(id => transaction.host.features[id] !== transaction.port.features[id])) {
+      const enabled = (features: Readonly<Record<string, boolean>>) =>
+        Object.keys(features).filter(id => features[id] === true).sort().join(', ') || '—'
+      divergence.push(`${copy.featuresLabel}: ${copy.hostLabel} ${enabled(transaction.host.features)} · ${copy.themeLabel} ${enabled(transaction.port.features)}`)
+    }
+  }
+
+  const draftMemoryPort = useMemo<DraftMemorySettingsPort>(() => draftMemory ?? {
+    readSummary: () => readDraftMemorySummary(document.defaultView?.indexedDB),
+    clear: () => clearDraftMemory(document.defaultView?.indexedDB),
+  }, [document, draftMemory])
 
   useEffect(() => {
-    if (!cleared) return
-    const timer = window.setTimeout(() => setCleared(false), 2000)
+    let live = true
+    const read = async () => {
+      const summary = await draftMemoryPort.readSummary().catch(() => undefined)
+      if (!live) return
+      setDraftSummary(summary === undefined
+        ? { status: 'unavailable' }
+        : { status: 'ready', count: summary.count })
+    }
+    void read()
+    const onCleared = () => { void read() }
+    document.addEventListener(DRAFT_MEMORY_CLEARED_EVENT, onCleared)
+    return () => {
+      live = false
+      document.removeEventListener(DRAFT_MEMORY_CLEARED_EVENT, onCleared)
+    }
+  }, [document, draftMemoryPort])
+
+  useEffect(() => {
+    if (draftAction !== 'cleared') return
+    const timer = window.setTimeout(() => setDraftAction('idle'), 2000)
     return () => window.clearTimeout(timer)
-  }, [cleared])
+  }, [draftAction])
 
   const persist = (patch: Partial<SettingsSnapshot>) => {
-    setSaveError(false)
-    void port.write(patch).then(
-      ok => { if (!ok) setSaveError(true) },
-      () => setSaveError(true),
-    )
+    void port.write(patch).catch(() => undefined)
   }
 
   const clearDrafts = async () => {
-    setClearError(false)
+    if (draftSummary.status !== 'ready' || draftSummary.count === 0) return
+    setDraftAction('clearing')
     try {
-      await clearDraftMemory(document.defaultView?.indexedDB)
-      document.dispatchEvent(new CustomEvent(DRAFT_MEMORY_CLEARED_EVENT))
-      setCleared(true)
+      const cleared = await draftMemoryPort.clear()
+      if (!cleared) {
+        setDraftAction('failed')
+        return
+      }
+      const CustomEventType = document.defaultView?.CustomEvent ?? CustomEvent
+      document.dispatchEvent(new CustomEventType(DRAFT_MEMORY_CLEARED_EVENT))
+      setDraftSummary({ status: 'ready', count: 0 })
+      setDraftAction('cleared')
     } catch {
-      setClearError(true)
+      setDraftAction('failed')
     }
   }
+
+  const draftCount = draftSummary.status === 'ready' ? draftSummary.count : 0
+  const draftMeta = draftAction === 'cleared'
+    ? copy.draftsCleared
+    : draftAction === 'clearing'
+      ? copy.clearing
+      : draftAction === 'failed'
+        ? copy.draftsFailed
+        : draftAction === 'confirming'
+          ? copy.confirmTitle
+        : draftSummary.status === 'loading'
+          ? copy.draftChecking
+          : draftSummary.status === 'unavailable'
+            ? copy.draftUnavailable
+            : draftCount === 0
+              ? copy.draftNone
+              : copy.draftCount(draftCount)
+
+  const draftRow = (
+    <Row id="dsc-clear-drafts" label={copy.draftLabel} className="dsc-settings-draft-row">
+      <div
+        className="dsc-settings-draft"
+        aria-busy={draftAction === 'clearing' ? 'true' : undefined}
+      >
+        <span
+          className="dsc-settings-draft-meta"
+          role={draftAction === 'failed' ? 'alert' : 'status'}
+          aria-live={draftAction === 'failed' ? 'assertive' : 'polite'}
+        >
+          {draftMeta}
+        </span>
+        {draftAction === 'idle' && draftSummary.status === 'ready' && draftCount > 0 ? (
+          <button
+            type="button"
+            className="dsc-settings-text-button dsc-settings-button-danger"
+            id="dsc-clear-drafts"
+            aria-label={`${copy.clearDrafts} ${copy.draftLabel}`}
+            onClick={() => setDraftAction('confirming')}
+          >
+            {copy.clearDrafts}
+          </button>
+        ) : null}
+        {draftAction === 'confirming' && draftSummary.status === 'ready' && draftCount > 0 ? (
+          <div className="dsc-settings-confirm" role="group" aria-label={copy.confirmTitle}>
+            <button
+              type="button"
+              className="dsc-settings-action-button"
+              onClick={() => setDraftAction('idle')}
+            >
+              {copy.cancel}
+            </button>
+            <button
+              type="button"
+              className="dsc-settings-action-button dsc-settings-action-danger"
+              id="dsc-clear-drafts"
+              aria-label={`${copy.confirmTitle} ${copy.confirmClearWithCount(draftCount)}`}
+              onClick={() => void clearDrafts()}
+            >
+              {copy.confirmClearWithCount(draftCount)}
+            </button>
+          </div>
+        ) : null}
+        {draftAction === 'failed' ? (
+          <button
+            type="button"
+            className="dsc-settings-text-button dsc-settings-button-danger"
+            onClick={() => void clearDrafts()}
+          >
+            {copy.retryClear}
+          </button>
+        ) : null}
+      </div>
+    </Row>
+  )
 
   return (
     <section className="dsc-settings" data-dsc-settings aria-label={copy.section}>
       <header className="dsc-settings-header">
-        <div className="dsc-settings-brand">DeepClaude</div>
-        <div className="dsc-settings-hero" data-on={snapshot.enabled ? 'true' : 'false'}>
-          <div className="dsc-settings-hero-top">
-            <div className="dsc-settings-copy">
-              <div className="dsc-settings-hero-title">{copy.enabled}</div>
-              <div className="dsc-settings-hero-description">{copy.description}</div>
-            </div>
-            <Toggle
-              id="dsc-enabled"
-              label={copy.enabled}
-              checked={snapshot.enabled}
-              onChange={enabled => persist({ enabled })}
-            />
-          </div>
-          <div className="dsc-settings-integrations" aria-label={copy.integrations}>
-            {integrations.map(item => (
-              <span key={item.id} className="dsc-settings-integration" data-active={item.on ? 'true' : 'false'}>
-                {item.label} {item.on ? copy.on : copy.off}
-              </span>
-            ))}
-          </div>
+        <h1 className="dsc-settings-title">{copy.title}</h1>
+        <div className="dsc-settings-master" data-dsc-settings-master>
+          <span className="dsc-settings-master-copy">
+            <span className="dsc-settings-master-label">{copy.enabled}</span>
+            <span className="dsc-settings-master-state" role="status" aria-live="polite">
+              {snapshot.enabled ? copy.active : copy.inactive}
+            </span>
+          </span>
+          <Toggle
+            id="dsc-enabled"
+            label={copy.enabled}
+            checked={snapshot.enabled}
+            onChange={enabled => persist({ enabled })}
+          />
         </div>
       </header>
-      <div className="dsc-settings-body">
-        {saveError ? <div className="dsc-settings-error" role="alert">{copy.saveFailed}</div> : null}
-        {groups.map(({ group, toggles, enabled }) => (
-          <div className="dsc-settings-group" key={group.id}>
-            <div className="dsc-settings-group-head">
-              <div className="dsc-settings-group-title">{zh ? group.labelZh : group.label}</div>
-              <div className="dsc-settings-group-count">{enabled} / {toggles.length} {copy.enabledCount}</div>
-            </div>
-            <div className="dsc-settings-card">
-              {toggles.map(toggle => {
+
+      {transaction.status === 'rolledBack' || transaction.status === 'diverged' ? (
+        <div className="dsc-settings-error" role="alert">
+          {transaction.status === 'diverged' ? copy.saveDiverged : copy.saveFailed}
+          {transaction.status === 'diverged' && divergence.length > 0 ? <div>{divergence.join(' · ')}</div> : null}
+        </div>
+      ) : null}
+
+      <div className="dsc-settings-sections">
+        {sections.map(section => (
+          <section
+            className="dsc-settings-section"
+            id={`dsc-section-${section.group.id}`}
+            data-group={section.group.id}
+            key={section.group.id}
+          >
+            <h2 className="dsc-settings-group-title">{zh ? section.group.labelZh : section.group.label}</h2>
+            <div className="dsc-settings-list">
+              {section.toggles.map(toggle => {
                 const label = zh ? toggle.labelZh : toggle.label
+                const on = snapshot.features[toggle.id] !== false
                 return (
-                  <Row key={toggle.id} id={`dsc-feature-${toggle.id}`} label={label}>
+                  <Row
+                    key={toggle.id}
+                    id={`dsc-feature-${toggle.id}`}
+                    label={label}
+                    onActivate={() => persist({
+                      features: { ...snapshot.features, [toggle.id]: !on },
+                    })}
+                  >
                     <Toggle
                       id={`dsc-feature-${toggle.id}`}
                       label={label}
-                      checked={snapshot.features[toggle.id] !== false}
+                      checked={on}
                       onChange={checked => persist({
                         features: { ...snapshot.features, [toggle.id]: checked },
                       })}
@@ -135,40 +287,10 @@ export function ThemeSettings({ port, document, host }: ThemeSettingsProps) {
                   </Row>
                 )
               })}
-              {group.id === 'data' ? (
-                <Row id="dsc-clear-drafts" label={copy.draftMemory} description={copy.draftMemoryDescription}>
-                  <button
-                    type="button"
-                    className="dsc-settings-button"
-                    id="dsc-clear-drafts"
-                    onClick={() => void clearDrafts()}
-                  >
-                    {clearError ? copy.draftsFailed : cleared ? copy.draftsCleared : copy.clearDrafts}
-                  </button>
-                </Row>
-              ) : null}
+              {section.group.id === 'data' ? draftRow : null}
             </div>
-          </div>
+          </section>
         ))}
-        <div className="dsc-settings-group">
-          <div className="dsc-settings-group-head">
-            <div className="dsc-settings-group-title">{copy.appearance}</div>
-          </div>
-          <div className="dsc-settings-card">
-            <Row id="dsc-density" label={copy.density} description={copy.densityDescription}>
-              <SegmentedControl
-                id="dsc-density"
-                label={copy.density}
-                value={snapshot.density}
-                options={[
-                  { value: 'comfortable', label: copy.comfortable },
-                  { value: 'compact', label: copy.compact },
-                ]}
-                onChange={density => persist({ density })}
-              />
-            </Row>
-          </div>
-        </div>
       </div>
     </section>
   )

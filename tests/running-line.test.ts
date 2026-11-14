@@ -87,6 +87,12 @@ const FLOW = `<!doctype html><html lang="zh-CN"><head></head><body data-dsh-deep
  * from the attributes, after the whale.
  */
 function addHostRow(document: Document, text = '深度求索中 用时 3分42秒'): { row: Element; content: Element } {
+  const built = buildHostRow(document, text)
+  document.querySelector('#flow')!.append(built.row)
+  return built
+}
+
+function buildHostRow(document: Document, text = '深度求索中 用时 3分42秒'): { row: Element; content: Element } {
   const row = document.createElement('div')
   row.className = 'icaHSq_running'
   row.setAttribute('data-chat-running', '')
@@ -99,7 +105,6 @@ function addHostRow(document: Document, text = '深度求索中 用时 3分42秒
   words.textContent = text
   content.append(icon, words)
   row.append(content)
-  document.querySelector('#flow')!.append(row)
   return { row, content }
 }
 
@@ -169,6 +174,61 @@ test('a streaming answer renames the line, and releasing the stream gives it bac
     reply.remove()
     await flush()
     assert.equal(content?.getAttribute('data-dsc-running-phrase'), '大肥鱼正在思考')
+  })
+
+  assert.deepEqual(harness.failures, [])
+})
+
+test('a stream in another turn does not relabel this running row', async () => {
+  const dom = new JSDOM(FLOW, { url: 'http://localhost/' })
+  const document = dom.window.document
+  const flow = document.querySelector('#flow')!
+  const first = buildHostRow(document, '深度求索中 用时 2分')
+  flow.append(first.row)
+  const firstTurn = document.createElement('div')
+  firstTurn.setAttribute('data-chat-flow-kind', 'assistant-step')
+  firstTurn.setAttribute('data-chat-turn', 'turn-2')
+  const streaming = document.createElement('span')
+  streaming.setAttribute('data-streaming', '')
+  streaming.textContent = 'streaming elsewhere'
+  firstTurn.append(streaming)
+  flow.append(firstTurn)
+  const second = buildHostRow(document, '深度求索中 用时 1分')
+  flow.append(second.row)
+
+  const harness = createHarness()
+  await withTheme(dom, harness, async () => {
+    const first = document.querySelector('[data-chat-running]')
+    assert.ok(first)
+    assert.equal(first.getAttribute('data-dsc-running-line'), 'thinking')
+    assert.equal(second.row.getAttribute('data-dsc-running-line'), 'reply')
+  })
+
+  assert.deepEqual(harness.failures, [])
+})
+
+test('a running row without a turn anchor rests instead of borrowing a stream', async () => {
+  const dom = new JSDOM(FLOW, { url: 'http://localhost/' })
+  const document = dom.window.document
+  const flow = document.querySelector('#flow')!
+  const streaming = document.createElement('span')
+  streaming.setAttribute('data-streaming', '')
+  streaming.textContent = 'streaming elsewhere'
+  const other = document.createElement('div')
+  other.setAttribute('data-chat-flow-kind', 'assistant-step')
+  other.setAttribute('data-chat-turn', 'turn-2')
+  other.append(streaming)
+  flow.append(other)
+
+  const isolated = document.createElement('section')
+  const row = buildHostRow(document, '深度求索中 用时 1分')
+  isolated.append(row.row)
+  document.body.append(isolated)
+
+  const harness = createHarness()
+  await withTheme(dom, harness, async () => {
+    assert.equal(row.row.hasAttribute('data-dsc-running-line'), false)
+    assert.equal(row.content.hasAttribute('data-dsc-running-phrase'), false)
   })
 
   assert.deepEqual(harness.failures, [])

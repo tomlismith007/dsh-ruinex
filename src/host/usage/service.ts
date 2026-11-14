@@ -8,11 +8,13 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { PACKAGE_NAME } from '../../shared/constants.ts'
 import { USAGE_PATH, USAGE_VERSION } from '../../shared/usage.ts'
-import type { UsageSnapshot } from '../../shared/usage.ts'
+import type { UsageRecoveryReason, UsageSnapshot } from '../../shared/usage.ts'
 import { cacheBody, readCache, writeCache } from './cache.ts'
 import type { CachedSession } from './cache.ts'
 import { EMPTY_SESSION_USAGE, foldEvents } from './fold.ts'
-import type { UsageEvent } from './fold.ts'
+import type { SessionUsage, UsageEvent } from './fold.ts'
+import { COLD_FOLD, foldOffset, reduceFoldState, sameFoldListing } from './fold-state.ts'
+import type { FoldKey, FoldState } from './fold-state.ts'
 import { buildSnapshot } from './snapshot.ts'
 import type { SnapshotSession } from './snapshot.ts'
 
@@ -63,9 +65,14 @@ interface HostContext {
 type Warn = (message: string, error?: unknown) => void
 
 interface Candidate {
-  readonly id: string
-  readonly revision: string
-  readonly size: number | null
+  readonly key: FoldKey
+  readonly workspace: string
+}
+
+/** One session's state and the last value its valid offset produced. */
+interface SessionFold {
+  readonly state: FoldState
+  readonly usage: SessionUsage
   readonly workspace: string
 }
 
@@ -74,7 +81,13 @@ function revisionOf(row: StoredSession): string {
 }
 
 function sizeOf(row: StoredSession): number | null {
-  return typeof row.sizeBytes === 'number' && Number.isFinite(row.sizeBytes) ? row.sizeBytes : null
+  return typeof row.sizeBytes === 'number' && Number.isSafeInteger(row.sizeBytes) && row.sizeBytes >= 0
+    ? row.sizeBytes
+    : null
+}
+
+function foldKeyOf(id: string, row: StoredSession): FoldKey {
+  return { sessionId: id, revision: revisionOf(row), size: sizeOf(row) }
 }
 
 /**
@@ -104,13 +117,19 @@ class UsageAggregator {
   private readonly persistence: SessionPersistence
   private readonly warn: Warn
   private readonly cachePath: string | null
-  private readonly values = new Map<string, CachedSession>()
+  private readonly values = new Map<string, SessionFold>()
   private readonly failures = new Map<string, number>()
   private snapshot: UsageSnapshot
   private pass: Promise<UsageSnapshot> | null = null
+  private announcement: Promise<UsageSnapshot> | null = null
+  private ready: ((snapshot: UsageSnapshot) => void) | null = null
   private disposed = false
   private hydrated = false
   private published = false
+  private nextRequest = 0
+  private passId = 0
+  private recovery: UsageRecoveryReason | null = null
+  private recoveryPass = -1
   private lastCacheBody: string | null = null
   private cacheWarned = false
 
@@ -122,7 +141,14 @@ class UsageAggregator {
 
     const cached = readCache(cachePath)
     if (cached !== null) {
-      for (const [id, value] of cached) this.values.set(id, value)
+      for (const [id, value] of cached) {
+        const key = { sessionId: id, revision: value.revision, size: value.size }
+        const state = reduceFoldState(COLD_FOLD, {
+          type: 'hydrate',
+          offset: { key, consumed: value.consumed },
+        })
+        this.values.set(id, { state, usage: value.usage, workspace: value.workspace })
+      }
       this.hydrated = true
       this.snapshot = buildSnapshot(this.sessions(), { now: Date.now(), pending: 0 })
     }
@@ -141,16 +167,23 @@ class UsageAggregator {
    */
   refresh(): Promise<UsageSnapshot> {
     if (this.disposed) return Promise.resolve(this.snapshot)
-    if (this.pass !== null) return Promise.resolve(this.snapshot)
+    if (this.pass !== null) return this.announcement ?? Promise.resolve(this.snapshot)
+    const announcing = this.hydrated || this.published
+    const announcement = announcing
+      ? new Promise<UsageSnapshot>(ready => {
+        this.ready = ready
+      })
+      : null
+    this.announcement = announcement
     const run = this.collect().finally(() => {
       if (this.pass === run) this.pass = null
     })
     this.pass = run
-    /* A hydrated snapshot is complete as of the cache, so it is not pending.
-       A cold start has nothing to publish yet: mark it busy until the first
-       pass publishes. Only this start writes the marker; later polls read the
-       current snapshot. */
-    if (this.hydrated || this.published) return Promise.resolve(this.snapshot)
+    /* A hydrated snapshot answers unchanged logs with `pending: 0`. When the
+       listing holds work, collect() resolves this request with the cached
+       numbers marked pending before the fold starts. A cold start has nothing
+       to publish yet: mark it busy until the first pass publishes. */
+    if (announcement !== null) return announcement
     this.snapshot = { ...this.snapshot, pending: 1 }
     return Promise.resolve(this.snapshot)
   }
@@ -172,9 +205,19 @@ class UsageAggregator {
       rows = await this.persistence.list()
     } catch (error) {
       this.warn('session listing failed; the card keeps the last snapshot', error)
+      this.announce(0)
       return this.publish(0)
     }
-    if (this.disposed) return this.snapshot
+    if (this.disposed) {
+      this.announce(0)
+      return this.snapshot
+    }
+    this.passId += 1
+    /* A recovery is published by the pass that found it and survives the next
+       response, so the card can render it before the notice expires. */
+    if (this.recovery !== null && this.passId > this.recoveryPass + 1) {
+      this.recovery = null
+    }
 
     /* A session that left the listing left the library: drop its numbers. A
        session that merely failed this pass keeps its last value. */
@@ -184,20 +227,23 @@ class UsageAggregator {
       const id = row.header?.id
       if (typeof id !== 'string' || id === '') continue
       listed.add(id)
-      const revision = revisionOf(row)
+      const key = foldKeyOf(id, row)
+      const candidate = { key, workspace: workspaceOf(row) }
       const known = this.values.get(id)
-      if (known !== undefined && known.revision === revision) continue
-      candidates.push({ id, revision, size: sizeOf(row), workspace: workspaceOf(row) })
+      const consumed = known === undefined ? null : foldOffset(known.state)
+      if (consumed !== null && sameFoldListing(consumed, key)) continue
+      candidates.push(candidate)
     }
     for (const id of [...this.values.keys()]) if (!listed.has(id)) this.values.delete(id)
     for (const id of [...this.failures.keys()]) if (!listed.has(id)) this.failures.delete(id)
 
     const queue: Candidate[] = []
     for (const candidate of candidates) {
-      const failedAt = this.failures.get(candidate.id)
+      const failedAt = this.failures.get(candidate.key.sessionId)
       if (failedAt !== undefined && Date.now() - failedAt < RETRY_COOLDOWN_MS) continue
       queue.push(candidate)
     }
+    this.announce(queue.length)
 
     let remaining = queue.length
     const lanes = Math.min(FOLD_CONCURRENCY, queue.length)
@@ -217,42 +263,56 @@ class UsageAggregator {
 
   /** Fold one session from the events this service has not consumed yet. */
   private async fold(candidate: Candidate): Promise<void> {
-    const known = this.values.get(candidate.id)
+    const id = candidate.key.sessionId
+    const known = this.values.get(id)
+    let state = reduceFoldState(known?.state ?? COLD_FOLD, { type: 'inspect', key: candidate.key })
+    if (state.status === 'invalid') this.noteRecovery(state.reason)
+    const resume = foldOffset(state)
+    const requestId = ++this.nextRequest
+    state = reduceFoldState(state, { type: 'refold', key: candidate.key, requestId })
+    let activeRequest = requestId
     let handle: SessionHandle | null = null
     try {
-      handle = await this.persistence.open(candidate.id, 'read')
+      handle = await this.persistence.open(id, 'read')
       if (this.disposed) return
       const seed = inheritedCount(handle)
-      let consumed = Math.max(known?.consumed ?? 0, seed)
-      let usage = known?.usage ?? EMPTY_SESSION_USAGE
+      let consumed = resume !== null ? Math.max(resume.consumed, seed) : seed
+      let usage = resume !== null ? known?.usage ?? EMPTY_SESSION_USAGE : EMPTY_SESSION_USAGE
       let events = toEvents((await handle.read(consumed)).events)
-      /* A log that was rewritten can sit behind the cached offset: refold it. */
-      if (events.length === 0 && known !== undefined && consumed > seed) {
+      if (events.length === 0 && resume !== null && consumed > seed) {
+        this.noteRecovery('offsetOutOfRange')
+        state = reduceFoldState(state, {
+          type: 'invalidate',
+          key: candidate.key,
+          reason: 'offsetOutOfRange',
+        })
+        activeRequest = ++this.nextRequest
+        state = reduceFoldState(state, { type: 'refold', key: candidate.key, requestId: activeRequest })
         consumed = seed
         usage = EMPTY_SESSION_USAGE
         events = toEvents((await handle.read(seed)).events)
       }
-      if (events.length === 0) {
-        this.values.set(candidate.id, {
-          revision: candidate.revision,
-          consumed,
-          usage,
-          workspace: candidate.workspace,
-        })
-        this.failures.delete(candidate.id)
-        return
-      }
       const next = foldEvents(usage, events)
-      this.values.set(candidate.id, {
-        revision: candidate.revision,
-        consumed: consumed + events.length,
+      state = reduceFoldState(state, {
+        type: 'settle',
+        requestId: activeRequest,
+        offset: { key: candidate.key, consumed: consumed + events.length },
+      })
+      this.values.set(id, {
+        state,
         usage: next,
         workspace: candidate.workspace,
       })
-      this.failures.delete(candidate.id)
+      this.failures.delete(id)
     } catch (error) {
-      this.failures.set(candidate.id, Date.now())
-      this.warn(`fold failed for session ${candidate.id}`, error)
+      const abandoned = reduceFoldState(state, { type: 'abandon', requestId: activeRequest })
+      this.values.set(id, {
+        state: abandoned,
+        usage: known?.usage ?? EMPTY_SESSION_USAGE,
+        workspace: candidate.workspace,
+      })
+      this.failures.set(id, Date.now())
+      this.warn(`fold failed for session ${id}`, error)
     } finally {
       if (handle !== null) {
         try {
@@ -264,10 +324,23 @@ class UsageAggregator {
     }
   }
 
+  private announce(pending: number): void {
+    if (this.announcement === null) return
+    this.snapshot = buildSnapshot(this.sessions(), {
+      now: Date.now(),
+      pending,
+      recovery: this.recovery,
+    })
+    const ready = this.ready
+    this.ready = null
+    this.announcement = null
+    ready?.(this.snapshot)
+  }
+
   private publish(pending: number): UsageSnapshot {
     if (this.disposed) return this.snapshot
     const now = Date.now()
-    this.snapshot = buildSnapshot(this.sessions(), { now, pending })
+    this.snapshot = buildSnapshot(this.sessions(), { now, pending, recovery: this.recovery })
     this.published = true
     this.saveCache()
     return this.snapshot
@@ -275,13 +348,30 @@ class UsageAggregator {
 
   private saveCache(): void {
     if (this.cachePath === null) return
-    const body = cacheBody(this.values)
+    const sessions: [string, CachedSession][] = []
+    for (const [id, value] of this.values) {
+      const offset = foldOffset(value.state)
+      if (offset === null) continue
+      sessions.push([id, {
+        revision: offset.key.revision,
+        size: offset.key.size,
+        consumed: offset.consumed,
+        usage: value.usage,
+        workspace: value.workspace,
+      }])
+    }
+    const body = cacheBody(sessions)
     if (body === this.lastCacheBody) return
     this.lastCacheBody = body
     if (!writeCache(this.cachePath, body) && !this.cacheWarned) {
       this.cacheWarned = true
       this.warn('usage cache write failed; the next start will refold')
     }
+  }
+
+  private noteRecovery(reason: UsageRecoveryReason): void {
+    if (this.recovery === null || reason === 'offsetOutOfRange') this.recovery = reason
+    this.recoveryPass = this.passId
   }
 }
 

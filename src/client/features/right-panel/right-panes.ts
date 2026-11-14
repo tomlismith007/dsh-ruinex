@@ -1,12 +1,21 @@
 import { supportsPanes, type Disposer, type SidebarRightPort, type SidebarTabRecord } from '../../contracts/right-panel.ts';
 import { themeLanguageOf } from '../../core/locale.ts';
 import { frameScheduler } from '../../compat/frame.ts';
+import { CleanupScope } from '../../core/cleanup.ts';
+import { createSurfaceObserver } from '../../compat/surface-observer.ts';
 import { mountPaneChrome, type PaneChrome } from './pane-chrome.ts';
 import { relativeFilePath } from './relative-file-path.ts';
 import { paneLabels, paneLanguage } from './pane-labels.ts';
 import { hostSelectors } from '../../compat/host-dom.ts';
 import { detectHostBuild } from '../../compat/host-build.ts';
 import { EMPTY_LAYOUT, reconcilePanes, resizePanes, tilePanes, type PaneLayout, type PaneRect, type PaneSeam } from './pane-tiles.ts';
+import {
+  PANE_STATE_ATTRIBUTE,
+  reducePaneState,
+  type PaneEvent,
+  type PaneState,
+  type Surface,
+} from './pane-state.ts';
 
 /** DockLayout can only render two horizontal dock panes. Its floating leaves
  * have no such limit: retain those host-rendered bodies and controls, and give
@@ -43,7 +52,15 @@ const TERMINAL_GROUP = 'terminals';
 const BROWSER_GROUP = 'browsers';
 const EXPANDED = 'data-dsc-pane-expanded';
 const CLOSING = 'data-dsc-panes-closing';
+const PANEL_SURFACE = '\u0000panel';
+const OPENING_RETRY_MS = 1000;
 export const NAVIGATOR_MODE_ATTRIBUTE = 'data-dsc-files-navigator';
+const RELEVANT_ATTRIBUTES = new Set([
+  'lang', 'aria-expanded', 'hidden', 'data-conversation-session', 'data-rightbar-collapsed',
+  'data-sidebar-right-open', 'data-sidebar-right-panel', 'data-sidebar-right-session',
+  'data-dockkit-content', 'data-dockkit-float', 'data-dockkit-float-active',
+  'data-dockkit-pane', 'data-dockkit-host', 'data-dsc-files-tree',
+]);
 type NavigatorMode = 'host' | 'theme' | 'absent';
 
 interface SessionState {
@@ -63,6 +80,12 @@ interface SessionState {
   seeded: boolean;
   /** Size of the tab set read last, so a reconciliation is told from an open. */
   records: number;
+  /** The one float / surface / dock / close value for each theme-owned group. */
+  panes: Map<Surface, PaneState>;
+  /** The tab membership last seen for each group, used to recognise a newer open. */
+  groupTabs: Map<Surface, readonly string[]>;
+  /** Each tab's content last seen in a group, so a replacement counts as an open. */
+  groupContents: Map<Surface, ReadonlyMap<string, string>>;
 }
 interface Group {
   readonly id: string;
@@ -97,6 +120,17 @@ interface Drag {
   readonly fileShare: number;
   readonly controller: AbortController;
 }
+interface CloseWork {
+  readonly session: string;
+  readonly surface: Surface;
+  readonly token: number;
+  readonly ids: readonly string[];
+  index: number;
+}
+interface OpeningTimer {
+  readonly handle: number;
+  readonly token: number;
+}
 
 /**
  * Lay the right panel out as floating panes over the host's DockKit.
@@ -113,20 +147,23 @@ export function mountRightPanes(sidebar: SidebarRightPort | undefined, document:
 function createRightPanes(document: Document, sidebar: SidebarRightPort, report: (error: unknown) => void): Disposer {
   const host = hostSelectors(document);
   const sessions = new Map<string, SessionState>();
-  const floated = new Map<string, Set<string>>();
-  const asked = new Set<string>();
   const owned = new Set<HTMLElement>();
   const seams = new Map<string, HTMLElement>();
   const controls = new Map<HTMLElement, PaneChrome>();
+  const openingTimers = new Map<string, OpeningTimer>();
+  const closeWork = new Map<string, CloseWork>();
   let placement: Placement | null = null;
   let observed: HTMLElement | null = null;
   let dragging: Drag | null = null;
-  let observer: MutationObserver | undefined;
+  let closeTimer = 0;
+  let paneTokens = 0;
+  let activeSession: string | null = null;
   let resize: ResizeObserver | undefined;
-  let unsubscribe: Disposer = () => {};
-  let disposed = false;
   let syncing = false;
   let queued = false;
+  const lifecycle = new CleanupScope(report);
+  const control = new AbortController();
+  lifecycle.add(() => control.abort());
   const zh = () => themeLanguageOf(document) === 'zh';
 
   /**
@@ -143,15 +180,12 @@ function createRightPanes(document: Document, sidebar: SidebarRightPort, report:
     return detectHostBuild(document).filesNavigator ? 'host' : 'theme';
   };
 
-  /** Dock only the tabs this layer floated, exactly once per mode switch. */
-  const dockThemeFloats = (session: string, panel: HTMLElement) => {
-    const sessionFloats = floated.get(session);
-    if (sessionFloats === undefined) return;
-    for (const tab of [...sessionFloats]) {
-      sessionFloats.delete(tab);
-      const node = [...panel.querySelectorAll<HTMLElement>(host.dockFloat)]
-        .find(candidate => candidate.getAttribute('data-dockkit-content') === tab);
-      const paneId = node?.getAttribute('data-dockkit-float');
+  /** Dock only the theme floats whose content belongs to the changed surface. */
+  const dockThemeFloats = (panel: HTMLElement, only: ReadonlySet<string>) => {
+    for (const node of panel.querySelectorAll<HTMLElement>(host.dockFloat)) {
+      const tab = node.getAttribute('data-dockkit-content');
+      if (tab === null || !only.has(tab)) continue;
+      const paneId = node.getAttribute('data-dockkit-float');
       if (!paneId) continue;
       try { sidebar.dock?.(paneId); } catch (error) { report(error); }
     }
@@ -160,7 +194,25 @@ function createRightPanes(document: Document, sidebar: SidebarRightPort, report:
   const stateOf = (session: string): SessionState => {
     let state = sessions.get(session);
     if (state === undefined) {
-      state = { layout: EMPTY_LAYOUT, preview: null, terminal: null, browser: null, browsers: new Set(), terminals: new Set(), previews: new Set(), fileShare: 0.4, maximized: null, requestedFiles: false, hadViews: false, active: null, seeded: false, records: -1 };
+      state = {
+        layout: EMPTY_LAYOUT,
+        preview: null,
+        terminal: null,
+        browser: null,
+        browsers: new Set(),
+        terminals: new Set(),
+        previews: new Set(),
+        fileShare: 0.4,
+        maximized: null,
+        requestedFiles: false,
+        hadViews: false,
+        active: null,
+        seeded: false,
+        records: -1,
+        panes: new Map(),
+        groupTabs: new Map(),
+        groupContents: new Map(),
+      };
       sessions.set(session, state);
     }
     return state;
@@ -174,6 +226,144 @@ function createRightPanes(document: Document, sidebar: SidebarRightPort, report:
   const setProperty = (node: HTMLElement, name: string, value: string) => {
     if (node.style.getPropertyValue(name) !== value) node.style.setProperty(name, value);
   };
+  const paneKey = (session: string, surface: Surface) => `${session}\u0000${surface}`;
+  const nextPaneToken = () => ++paneTokens;
+  const paneOf = (state: SessionState, surface: Surface): PaneState => state.panes.get(surface) ?? { status: 'idle' };
+  /** The only writer of the pane-state enum. */
+  const renderPaneState = (node: HTMLElement, pane: PaneState) => {
+    if (pane.status === 'idle') {
+      if (node.hasAttribute(PANE_STATE_ATTRIBUTE)) node.removeAttribute(PANE_STATE_ATTRIBUTE);
+    } else if (node.getAttribute(PANE_STATE_ATTRIBUTE) !== pane.status) {
+      node.setAttribute(PANE_STATE_ATTRIBUTE, pane.status);
+    }
+  };
+  const renderPanelClosing = (panel: HTMLElement, pane: PaneState) => {
+    if (pane.status === 'closing') setAttribute(panel, CLOSING, '');
+    else panel.removeAttribute(CLOSING);
+  };
+  const clearOpeningTimer = (key: string) => {
+    const held = openingTimers.get(key);
+    if (held === undefined) return;
+    window.clearTimeout(held.handle);
+    openingTimers.delete(key);
+  };
+  const applyPane = (session: string, surface: Surface, event: PaneEvent): PaneState => {
+    const state = stateOf(session);
+    const before = paneOf(state, surface);
+    const next = reducePaneState(before, event);
+    if (next.status === 'idle') state.panes.delete(surface);
+    else state.panes.set(surface, next);
+    const key = paneKey(session, surface);
+    if (next.status !== 'opening') clearOpeningTimer(key);
+    if (next.status !== 'closing') closeWork.delete(key);
+    return next;
+  };
+  const ensureOpeningTimer = (session: string, surface: Surface, pane: PaneState) => {
+    const key = paneKey(session, surface);
+    if (pane.status !== 'opening') {
+      clearOpeningTimer(key);
+      return;
+    }
+    if (openingTimers.get(key)?.token === pane.token) return;
+    clearOpeningTimer(key);
+    const handle = window.setTimeout(() => {
+      openingTimers.delete(key);
+      if (control.signal.aborted) return;
+      const live = paneOf(stateOf(session), surface);
+      if (live.status !== 'opening' || live.token !== pane.token) return;
+      applyPane(session, surface, { type: 'timerFired', token: pane.token });
+      schedule();
+    }, OPENING_RETRY_MS);
+    openingTimers.set(key, { handle, token: pane.token });
+  };
+  const requestPaneClose = (session: string, surface: Surface, ids: readonly string[]) => {
+    const state = stateOf(session);
+    if (paneOf(state, surface).status === 'closing') return;
+    const token = nextPaneToken();
+    state.requestedFiles = true;
+    applyPane(session, surface, { type: 'closeRequested', surface, token });
+    closeWork.set(paneKey(session, surface), { session, surface, token, ids: [...ids], index: 0 });
+    const panel = panelForSession(session);
+    for (const id of ids) {
+      const node = panel?.querySelector<HTMLElement>(`[data-dockkit-content="${id}"]`);
+      if (node !== null && node !== undefined) renderPaneState(node, { status: 'closing', surface, token });
+    }
+    scheduleCloseWork();
+    schedule();
+  };
+  const resetPaneSession = (session: string) => {
+    const state = sessions.get(session);
+    if (state === undefined) return;
+    for (const surface of [...state.panes.keys()]) {
+      applyPane(session, surface, { type: 'sessionChanged', sessionId: session });
+    }
+    state.groupTabs.clear();
+    state.groupContents.clear();
+    for (const panel of document.querySelectorAll<HTMLElement>(host.rightbarPanel)) {
+      if (sessionOf(panel) === session) renderPanelClosing(panel, { status: 'idle' });
+    }
+  };
+  const panelForSession = (session: string): HTMLElement | null =>
+    [...document.querySelectorAll<HTMLElement>(host.rightbarPanel)]
+      .find(panel => sessionOf(panel) === session && panel.closest('[hidden]') === null) ?? null;
+  function scheduleCloseWork() {
+    if (control.signal.aborted || closeTimer !== 0 || closeWork.size === 0) return;
+    closeTimer = window.setTimeout(runCloseWork, 0);
+  }
+  function runCloseWork() {
+    closeTimer = 0;
+    if (control.signal.aborted) return;
+    let more = false;
+    let changed = false;
+    for (const [key, work] of [...closeWork]) {
+      const sessionState = sessions.get(work.session);
+      const pane = sessionState?.panes.get(work.surface);
+      if (sessionState === undefined || pane?.status !== 'closing' || pane.token !== work.token) {
+        closeWork.delete(key);
+        continue;
+      }
+      if (work.surface === PANEL_SURFACE) {
+        const live = (sidebar.openTabs?.getSnapshot?.() ?? []).filter(record => record.sessionId === work.session);
+        if (!live.some(record => record.kind !== 'guide')) {
+          try { sidebar.toggleExpanded?.(); } catch (error) { report(error); }
+        }
+        applyPane(work.session, work.surface, { type: 'closed', token: work.token });
+        closeWork.delete(key);
+        changed = true;
+        continue;
+      }
+      const id = work.ids[work.index];
+      if (id === undefined) {
+        applyPane(work.session, work.surface, { type: 'closed', token: work.token });
+        closeWork.delete(key);
+        changed = true;
+        continue;
+      }
+      work.index += 1;
+      const live = (sidebar.openTabs?.getSnapshot?.() ?? []).filter(record => record.sessionId === work.session);
+      if (live.some(record => record.tabId === id)) {
+        if (sidebar.close) {
+          try { sidebar.close(id); } catch (error) { report(error); }
+        } else {
+          const panel = panelForSession(work.session);
+          const close = panel?.querySelector<HTMLButtonElement>(`[data-dockkit-content="${id}"] [data-dockkit-float-close]`);
+          if (close) {
+            close.setAttribute('data-dsc-close-tab', '');
+            close.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+            close.removeAttribute('data-dsc-close-tab');
+          }
+        }
+      }
+      if (work.index < work.ids.length) more = true;
+      else {
+        applyPane(work.session, work.surface, { type: 'closed', token: work.token });
+        closeWork.delete(key);
+        changed = true;
+      }
+    }
+    if (changed) schedule();
+    if (more) scheduleCloseWork();
+  }
   /* The tree's half of the card opens and closes through a control of its own,
      so this layer never sees that click — only the flip of the hidden state it
      reads on every pass. Marking the surface for the length of the sheet's
@@ -237,7 +427,7 @@ function createRightPanes(document: Document, sidebar: SidebarRightPort, report:
     if (!opened || state.requestedFiles || records.some(record => record.kind === 'files')) return;
     state.requestedFiles = true;
     window.setTimeout(() => {
-      if (disposed || !panel.isConnected || sessionOf(panel) !== session) return;
+      if (control.signal.aborted || !panel.isConnected || sessionOf(panel) !== session) return;
       /* Re-read the tab set: the host may have opened the tree by another path,
          or dropped the preview that asked for it, since this pass. */
       const live = (sidebar.openTabs?.getSnapshot?.() ?? []).filter(record => record.sessionId === session);
@@ -301,6 +491,7 @@ function createRightPanes(document: Document, sidebar: SidebarRightPort, report:
   const clearNode = (node: HTMLElement) => {
     for (const attr of [PANE_ATTRIBUTE, INACTIVE, TREE, PREVIEW, JOINED, LEADING, COMPACT]) node.removeAttribute(attr);
     for (const property of [PANE_LEFT_PROPERTY, PANE_TOP_PROPERTY, PANE_WIDTH_PROPERTY, PANE_HEIGHT_PROPERTY, TREE_WIDTH]) node.style.removeProperty(property);
+    renderPaneState(node, { status: 'idle' });
     controls.get(node)?.release();
     controls.delete(node);
     chromeSignatures.delete(node);
@@ -321,12 +512,19 @@ function createRightPanes(document: Document, sidebar: SidebarRightPort, report:
     for (const root of document.querySelectorAll<HTMLElement>(`[${PANES_ATTRIBUTE}]`)) root.removeAttribute(PANES_ATTRIBUTE);
     for (const panel of document.querySelectorAll(`[${EXPANDED}]`)) panel.removeAttribute(EXPANDED);
   };
+  const clearHostFileNodes = (tabs: ReadonlySet<string>) => {
+    for (const node of [...owned]) {
+      const content = node.matches('[data-dockkit-content]') ? node : node.closest<HTMLElement>('[data-dockkit-content]');
+      const tab = content?.getAttribute('data-dockkit-content');
+      if (tab !== null && tab !== undefined && tabs.has(tab)) clearNode(node);
+    }
+  };
 
   /** Exact reference chrome; native bodies and the close control stay intact. */
-  const decorate = (node: HTMLElement, group: Group, root: HTMLElement, state: SessionState, records: readonly SidebarTabRecord[]) => {
+  const decorate = (session: string, node: HTMLElement, group: Group, root: HTMLElement, state: SessionState, records: readonly SidebarTabRecord[]) => {
     let chrome = controls.get(node);
     if (chrome === undefined) {
-      const created = mountPaneChrome(node);
+      const created = mountPaneChrome(node, report);
       if (created === null) return;
       chrome = created;
       controls.set(node, chrome);
@@ -362,18 +560,16 @@ function createRightPanes(document: Document, sidebar: SidebarRightPort, report:
         sidebar.focus(group.browser ?? group.terminal ?? group.preview ?? group.tree ?? group.tabs[0]!);
         endDrag(); schedule();
       },
-      onNew: () => {
-        if (kind === 'browser') sidebar.openTab('browser', { revealIfOpened: false });
-        else sidebar.openTab('terminal');
-      },
-      closeTabs: group.tabs,
-      ...(sidebar.close ? { onCloseGroup: () => {
-        // Use host ids rather than DOM close buttons: React can commit the
-        // final group in one turn, without painting or focusing each survivor.
-        state.requestedFiles = true;
-        for (const id of group.tabs) sidebar.close!(id);
-        schedule();
+      ...(typeof sidebar.openTab === 'function' ? { onNew: () => {
+        const opened: unknown = kind === 'browser'
+          ? sidebar.openTab('browser', { revealIfOpened: false })
+          : sidebar.openTab('terminal');
+        return opened !== null && typeof opened === 'object' && 'then' in opened
+          && typeof (opened as PromiseLike<void>).then === 'function'
+          ? Promise.resolve(opened as PromiseLike<void>).then(() => undefined)
+          : undefined;
       } } : {}),
+      onCloseGroup: () => requestPaneClose(session, group.id, group.tabs),
       onSelect: id => { if (group.id === TERMINAL_GROUP) state.terminal = id; else if (group.id === BROWSER_GROUP) state.browser = id; else state.preview = id; sidebar.focus(id); schedule(); },
       onClose: id => {
         if (state.browser === id) {
@@ -478,16 +674,14 @@ function createRightPanes(document: Document, sidebar: SidebarRightPort, report:
     if (root === null || panel === null || session === null) return;
     if (!panel.hasAttribute('data-sidebar-right-open')) panel.removeAttribute(CLOSING);
     const state = stateOf(session);
-    if (mode === 'host') {
-      dockThemeFloats(session, panel);
-      clear();
-      panel.removeAttribute(CLOSING);
-      state.layout = EMPTY_LAYOUT;
-      state.maximized = null;
-      state.hadViews = false;
-      state.requestedFiles = false;
-      return;
+    if (activeSession !== null && activeSession !== session) {
+      resetPaneSession(activeSession);
+      resetPaneSession(session);
     }
+    activeSession = session;
+    const hostFileTabs = new Set(records
+      .filter(record => record.kind === 'files' || isFile(record))
+      .map(record => record.tabId));
     const active = root.querySelector<HTMLElement>('[data-dockkit-float-active]')?.getAttribute('data-dockkit-content') ?? null;
     /* Read before `groupsOf` consumes it: what this pass holds that the last one
        did not is a tab the reader opened, while a smaller set is the host
@@ -497,8 +691,103 @@ function createRightPanes(document: Document, sidebar: SidebarRightPort, report:
     state.seeded = true;
     state.records = records.length;
     const groups = groupsOf(records, state, active);
-    const ids = groups.map(group => group.id);
-    const activeGroup = groups.find(group => group.tabs.includes(active ?? ''));
+    const visibleGroups = mode === 'host' ? groups.filter(group => group.id !== FILE_GROUP) : groups;
+    const nodes = new Map([...root.querySelectorAll<HTMLElement>(host.dockContent)]
+      .map(node => [node.getAttribute('data-dockkit-content') ?? '', node]));
+    const panelPane = paneOf(state, PANEL_SURFACE);
+    if (visibleGroups.length > 0 && panelPane.status === 'closing') {
+      applyPane(session, PANEL_SURFACE, { type: 'closed', token: panelPane.token });
+    }
+    renderPanelClosing(panel, paneOf(state, PANEL_SURFACE));
+
+    const paneStates = new Map<Surface, PaneState>();
+    const openingNow = new Set<Surface>();
+    for (const group of groups) {
+      const current = paneOf(state, group.id);
+      const previousTabs = state.groupTabs.get(group.id) ?? [];
+      const previousContents = state.groupContents.get(group.id);
+      const newTabs = group.tabs.filter(tab => !previousTabs.includes(tab));
+      const contents = new Map(group.tabs.map(tab => {
+        const record = recordByTab.get(tab);
+        return [tab, `${record?.kind ?? ''}:${record?.contentId ?? ''}`] as const;
+      }));
+      const replaced = group.tabs.some(tab =>
+        previousContents?.has(tab) === true && previousContents.get(tab) !== contents.get(tab));
+      const newerOpen = newTabs.length > 0 || replaced;
+      state.groupTabs.set(group.id, [...group.tabs]);
+      state.groupContents.set(group.id, contents);
+      const allFloated = group.tabs.length > 0 && group.tabs.every(tab =>
+        nodes.get(tab)?.hasAttribute('data-dockkit-float') === true);
+      const unfloated = group.tabs.some(tab => {
+        const node = nodes.get(tab);
+        return node !== undefined && !node.hasAttribute('data-dockkit-float');
+      });
+      let next = current;
+      let request = false;
+      if (mode === 'host' && group.id === FILE_GROUP) {
+        if (current.status === 'idle' || (current.status === 'closing' && newerOpen)) {
+          next = applyPane(session, group.id, { type: 'opened', surface: group.id, token: nextPaneToken() });
+        }
+        next = applyPane(session, group.id, { type: 'navigatorSeen', mode: 'host' });
+      } else if (current.status === 'closing' && !newerOpen) {
+        next = current;
+      } else if (current.status === 'unavailable' && !newerOpen) {
+        next = current;
+      } else if ((current.status === 'floating' || current.status === 'open') && unfloated) {
+        next = applyPane(session, group.id, { type: 'opened', surface: group.id, token: nextPaneToken() });
+        request = true;
+      } else if (newerOpen || current.status === 'idle' || current.status === 'docked') {
+        next = applyPane(session, group.id, { type: 'opened', surface: group.id, token: nextPaneToken() });
+        request = true;
+      }
+      if (next.status === 'opening' && allFloated) {
+        next = applyPane(session, group.id, { type: 'hostFloated', token: next.token });
+      }
+      if (next.status === 'open' && allFloated) {
+        next = applyPane(session, group.id, { type: 'hostFloated' });
+      }
+      paneStates.set(group.id, next);
+      ensureOpeningTimer(session, group.id, next);
+      if (request && next.status === 'opening') openingNow.add(group.id);
+    }
+    for (const surface of [...state.panes.keys()]) {
+      if (surface === PANEL_SURFACE || groups.some(group => group.id === surface)) continue;
+      state.panes.delete(surface);
+      state.groupTabs.delete(surface);
+      state.groupContents.delete(surface);
+      clearOpeningTimer(paneKey(session, surface));
+      closeWork.delete(paneKey(session, surface));
+    }
+
+    if (mode === 'host') {
+      dockThemeFloats(panel, hostFileTabs);
+      clearHostFileNodes(hostFileTabs);
+      state.requestedFiles = false;
+      if (state.maximized === FILE_GROUP) state.maximized = null;
+      const files = groups.find(group => group.id === FILE_GROUP);
+      const filePane = files === undefined ? null : paneStates.get(files.id) ?? null;
+      if (files !== undefined && filePane !== null) {
+        for (const tab of files.tabs) {
+          const node = nodes.get(tab);
+          if (node !== undefined) renderPaneState(node, filePane);
+        }
+      }
+      /* The host navigator changes the Files surface, not every pane in the
+         column. With no other pane to lay out, the old card can go; with one,
+         keep its floats and geometry running while Files stays host-owned. */
+      if (visibleGroups.length === 0) {
+        clear();
+        if (files !== undefined && filePane !== null) {
+          for (const tab of files.tabs) {
+            const node = nodes.get(tab);
+            if (node !== undefined) renderPaneState(node, filePane);
+          }
+        }
+        return;
+      }
+    }
+    const ids = visibleGroups.map(group => group.id);
+    const activeGroup = visibleGroups.find(group => group.tabs.includes(active ?? ''));
     if (state.maximized !== null && active !== state.active && activeGroup !== undefined) state.maximized = activeGroup.id;
     state.active = active;
     if (state.maximized !== null) {
@@ -511,33 +800,27 @@ function createRightPanes(document: Document, sidebar: SidebarRightPort, report:
       const oldIds = new Set(dragging.layout.columns.flatMap(column => column.ids));
       if (dragging.placement.session !== session || oldIds.size !== ids.length || ids.some(id => !oldIds.has(id))) endDrag();
     }
-    if (groups.length === 0) {
+    if (visibleGroups.length === 0) {
       clear();
       /* The host's own `closeTab` plan already collapses the column when the last
          docked tab goes; this catches the case where the last cards were floats.
-         It is deferred out of this pass and re-reads the column first, so the
-         write can neither land inside the host's commit sequence nor collapse a
-         column a newer open has already filled. */
-      if (state.hadViews && panel.hasAttribute('data-sidebar-right-open')) {
-        // Keep the native guide covered until the deferred collapse commits.
-        setAttribute(panel, CLOSING, '');
-        window.setTimeout(() => {
-          if (disposed || !panel.isConnected || !panel.hasAttribute('data-sidebar-right-open')) return;
-          /* The host's own records are the authority on whether anything is left
-             to look at: the DOM keeps nodes this module moved while a commit
-             settles, and a newer open has already added its record by now. */
-          const live = (sidebar.openTabs?.getSnapshot?.() ?? []).filter(record => record.sessionId === session);
-          if (live.some(record => record.kind !== 'guide')) return;
-          try { sidebar.toggleExpanded?.(); } catch (error) { report(error); }
-        }, 0);
+         The close pump re-reads the records, so a newer open supersedes it by
+         state token rather than by a callback racing the host commit. */
+      if (state.hadViews && panel.hasAttribute('data-sidebar-right-open')
+        && paneOf(state, PANEL_SURFACE).status !== 'closing') {
+        const token = nextPaneToken();
+        applyPane(session, PANEL_SURFACE, { type: 'closeRequested', surface: PANEL_SURFACE, token });
+        closeWork.set(paneKey(session, PANEL_SURFACE), { session, surface: PANEL_SURFACE, token, ids: [], index: 0 });
+        scheduleCloseWork();
       }
+      renderPanelClosing(panel, paneOf(state, PANEL_SURFACE));
       state.hadViews = false;
       state.requestedFiles = false;
       return;
     }
-    panel.removeAttribute(CLOSING);
+    renderPanelClosing(panel, paneOf(state, PANEL_SURFACE));
     state.hadViews = true;
-    pairPreviewWithTree(session, panel, state, records, previews, opened);
+    if (mode !== 'host') pairPreviewWithTree(session, panel, state, records, previews, opened);
     const box = root.getBoundingClientRect();
     let area: PaneRect = { x: box.x, y: box.y, width: box.width, height: box.height };
     if (state.maximized !== null) {
@@ -560,11 +843,8 @@ function createRightPanes(document: Document, sidebar: SidebarRightPort, report:
       const value = seam.axis === 'row' ? (column?.sizes.slice(0, seam.index + 1).reduce((sum, size) => sum + size, 0) ?? 0.5) : state.layout.column;
       return { key: `${seam.axis}:${seam.column}:${seam.index}`, seam, extent, minimum: Math.min(0.15, (seam.axis === 'row' ? 96 : 160) / extent), files: false, value };
     }) : [];
-    const nodes = new Map([...root.querySelectorAll<HTMLElement>(host.dockContent)].map(node => [node.getAttribute('data-dockkit-content') ?? '', node]));
     const liveNodes = new Set<HTMLElement>();
-    const sessionFloats = floated.get(session) ?? new Set<string>();
-    floated.set(session, sessionFloats);
-    for (const group of groups) {
+    for (const group of visibleGroups) {
       const rect = state.maximized === group.id ? area : layout.rects.get(group.id);
       if (rect === undefined) continue;
       const hiddenGroup = state.maximized !== null && state.maximized !== group.id;
@@ -589,21 +869,30 @@ function createRightPanes(document: Document, sidebar: SidebarRightPort, report:
       const compact = !combined && rect.width < 420;
       const width = treeHidden ? 0 : compact ? rect.width : Math.min(Math.max(140, rect.width * state.fileShare), Math.max(0, rect.width - 140));
       const groupSignature = group.tabs.join(',');
+      let pane = paneStates.get(group.id) ?? paneOf(state, group.id);
       for (const tabId of group.tabs) {
         const node = nodes.get(tabId);
         if (node === undefined) continue;
         const treeNode = combined && tabId === group.tree;
         const paneRect = treeNode ? { x: rect.x + 1, y: rect.y + HEADER, width: Math.max(width, 1), height: Math.max(0, rect.height - HEADER - 1) } : rect;
+        renderPaneState(node, pane);
         if (!node.hasAttribute('data-dockkit-float')) {
-          const request = `${session}:${tabId}`;
-          if (!asked.has(request)) {
-            asked.add(request);
-            try { sidebar.float?.(tabId, paneRect); sessionFloats.add(tabId); }
-            catch (error) { asked.delete(request); report(error); }
+          if (pane.status === 'opening' && openingNow.has(group.id)) {
+            const token = pane.token;
+            try { sidebar.float?.(tabId, paneRect); }
+            catch (error) {
+              pane = applyPane(session, group.id, {
+                type: 'portRefused',
+                reason: 'refused',
+                surface: group.id,
+                token,
+              });
+              paneStates.set(group.id, pane);
+              report(error);
+            }
           }
           continue;
         }
-        asked.delete(`${session}:${tabId}`);
         liveNodes.add(node);
         place(node, group.id, paneRect);
         if (paneRect.x === area.x && paneRect.y === area.y) setAttribute(node, LEADING, ''); else node.removeAttribute(LEADING);
@@ -634,7 +923,7 @@ function createRightPanes(document: Document, sidebar: SidebarRightPort, report:
           const signature = `${recordByTab.get(tabId)?.kind ?? ''}|${group.id}|${group.preview}|${group.terminal}|${group.browser}|${state.maximized === group.id}|${paneLanguage(document)}|${treeHidden}|${treeRoot?.getAttribute('data-files-root') ?? ''}|${node.querySelector('[data-dockkit-tab-title]')?.textContent ?? ''}|${recordsSignature}|${groupSignature}`;
           if (!controls.has(node) || chromeSignatures.get(node) !== signature) {
             chromeSignatures.set(node, signature);
-            decorate(node, group, root, state, records);
+            decorate(session, node, group, root, state, records);
           }
         } else {
           controls.get(node)?.release();
@@ -658,7 +947,7 @@ function createRightPanes(document: Document, sidebar: SidebarRightPort, report:
         if (!node.isConnected || ![...liveNodes].some(pane => pane.contains(node))) clearNode(node);
       } else if (!liveNodes.has(node)) clearNode(node);
     }
-    setAttribute(root, PANES_ATTRIBUTE, String(groups.length));
+    setAttribute(root, PANES_ATTRIBUTE, String(visibleGroups.length));
     placeSeams(root, boundaries);
     placement = { root, session, boundaries };
   };
@@ -666,7 +955,7 @@ function createRightPanes(document: Document, sidebar: SidebarRightPort, report:
   /** A service commit can notify synchronously from float(). Drain that work
    * after the current pass, and ignore our own marker/style mutations. */
   const run = () => {
-    if (disposed) return;
+    if (control.signal.aborted) return;
     if (syncing) {
       if (!queued) {
         queued = true;
@@ -684,11 +973,11 @@ function createRightPanes(document: Document, sidebar: SidebarRightPort, report:
      nothing reads a stale layout after asking for one. */
   const frames = frameScheduler(run);
   const schedule = () => {
-    if (disposed) return;
+    if (control.signal.aborted) return;
     if (dragging !== null) { frames.schedule(); return; }
     run();
   };
-  const scheduleFrame = () => { if (disposed) return; frames.schedule(); };
+  const scheduleFrame = () => { if (control.signal.aborted) return; frames.schedule(); };
 
   const boundaryUnder = (target: EventTarget | null): Boundary | undefined => {
     const node = target instanceof Element ? target.closest(`[${SEAM_ATTRIBUTE}]`) : null;
@@ -781,18 +1070,49 @@ function createRightPanes(document: Document, sidebar: SidebarRightPort, report:
     }
   };
 
+  const relevantMutation = (mutations: readonly MutationRecord[]): boolean => mutations.some(mutation => {
+    /* `<html lang>` sits outside the body and is not the panel's business
+       except for one thing: the words the panel writes are read from it. */
+    if (mutation.type === 'attributes'
+      && (mutation.attributeName === null || !RELEVANT_ATTRIBUTES.has(mutation.attributeName))) return false;
+    if (mutation.type === 'attributes' && mutation.attributeName === 'lang'
+      && mutation.target === document.documentElement) return true;
+    const target = mutation.target instanceof Element ? mutation.target : mutation.target.parentElement;
+    if (target === null) return false;
+    if (mutation.type === 'attributes' && (mutation.attributeName === 'data-rightbar-collapsed'
+      || mutation.attributeName === 'data-conversation-session')) return true;
+    if (mutation.type === 'childList' && [...mutation.addedNodes].some(node => node instanceof Element
+      && (node.matches('[data-dsc-header-view]') || node.querySelector('[data-dsc-header-view]') !== null))) return true;
+    if (mutation.type === 'attributes' && mutation.attributeName === 'hidden') return target.matches(host.rightbarSession);
+    if (target.closest(host.rightbarPanel) !== null) {
+      if (target.matches('[data-files-navigator-toggle]')) return true;
+      if (mutation.type === 'childList' && [...mutation.addedNodes, ...mutation.removedNodes].some(node =>
+        node instanceof Element && (node.matches('[data-files-navigator]') || node.querySelector('[data-files-navigator]')))) return true;
+      if (target.closest(host.dockFloatGrip) !== null) return true;
+      const body = target.closest(host.dockContent);
+      return body === null || body === target || (mutation.type === 'attributes' && mutation.attributeName === 'data-dsc-files-tree');
+    }
+    // Replacement/removal of the panel itself is a mutation on its parent.
+    return [...mutation.addedNodes, ...mutation.removedNodes].some(node => node instanceof Element
+      && (node.matches(`${host.rightbarPanel}, ${host.rightbarSession}`) || node.querySelector(host.rightbarPanel) !== null));
+  });
+
   const release = () => {
-    if (disposed) return;
-    disposed = true;
-    observer?.disconnect(); resize?.disconnect(); unsubscribe();
-    document.removeEventListener('pointerdown', onPointerDown, true);
-    document.removeEventListener('click', onHeaderClick, true);
-    document.removeEventListener('keydown', onKeyDown, true);
-    window.removeEventListener('resize', scheduleFrame);
-    frames.cancel();
+    if (control.signal.aborted) return;
+    control.abort();
+    lifecycle.dispose();
     const panel = panelOnScreen();
-    const session = panel === null ? null : sessionOf(panel);
+    const paneIds = panel === null ? [] : [...panel.querySelectorAll<HTMLElement>(host.dockFloat)]
+      .filter(node => node.hasAttribute(PANE_ATTRIBUTE)
+        || node.getAttribute(PANE_STATE_ATTRIBUTE) === 'opening'
+        || node.getAttribute(PANE_STATE_ATTRIBUTE) === 'floating')
+      .map(node => node.getAttribute('data-dockkit-float'))
+      .filter((paneId): paneId is string => paneId !== null);
     window.clearTimeout(motionTimer);
+    window.clearTimeout(closeTimer);
+    closeTimer = 0;
+    for (const [key] of openingTimers) clearOpeningTimer(key);
+    closeWork.clear();
     motionRoot?.removeAttribute(MOTION_ATTRIBUTE);
     motionRoot = null;
     collapsed.clear();
@@ -800,56 +1120,39 @@ function createRightPanes(document: Document, sidebar: SidebarRightPort, report:
     paintedChips.clear();
     chipSignature = '';
     clear();
+    for (const node of document.querySelectorAll<HTMLElement>(`[${PANE_STATE_ATTRIBUTE}]`)) renderPaneState(node, { status: 'idle' });
     for (const button of document.querySelectorAll('[data-dsc-header-view]')) button.removeAttribute('aria-pressed');
-    for (const node of document.querySelectorAll(`[${CLOSING}]`)) node.removeAttribute(CLOSING);
+    for (const current of document.querySelectorAll<HTMLElement>(host.rightbarPanel)) renderPanelClosing(current, { status: 'idle' });
     for (const panel of document.querySelectorAll(host.rightbarPanel)) panel.removeAttribute(NAVIGATOR_MODE_ATTRIBUTE);
-    // dock() addresses the on-screen session. Never send another session's ids.
-    if (panel !== null && session !== null) {
-      for (const tab of floated.get(session) ?? []) {
-        const node = [...panel.querySelectorAll<HTMLElement>(host.dockFloat)].find(node => node.getAttribute('data-dockkit-content') === tab);
-        const paneId = node?.getAttribute('data-dockkit-float');
-        if (paneId) { try { sidebar.dock?.(paneId); } catch (error) { report(error); } }
-      }
+    // clear() removes the ownership marker first; the captured ids still name
+    // every float this mount asked the host to create.
+    for (const paneId of paneIds) {
+      try { sidebar.dock?.(paneId); } catch (error) { report(error); }
     }
   };
   try {
-    observer = new MutationObserver(mutations => {
-      const relevant = mutations.some(mutation => {
-        /* `<html lang>` sits outside the body and is not the panel's business
-           except for one thing: the words the panel writes are read from it. */
-        if (mutation.type === 'attributes' && mutation.attributeName === 'lang'
-          && mutation.target === document.documentElement) return true;
-        const target = mutation.target instanceof Element ? mutation.target : mutation.target.parentElement;
-        if (target === null) return false;
-        if (mutation.type === 'attributes' && (mutation.attributeName === 'data-rightbar-collapsed'
-          || mutation.attributeName === 'data-conversation-session')) return true;
-        if (mutation.type === 'childList' && [...mutation.addedNodes].some(node => node instanceof Element
-          && (node.matches('[data-dsc-header-view]') || node.querySelector('[data-dsc-header-view]') !== null))) return true;
-        if (mutation.type === 'attributes' && mutation.attributeName === 'hidden') return target.matches(host.rightbarSession);
-        if (target.closest(host.rightbarPanel) !== null) {
-          if (target.matches('[data-files-navigator-toggle]')) return true;
-          if (mutation.type === 'childList' && [...mutation.addedNodes, ...mutation.removedNodes].some(node =>
-            node instanceof Element && (node.matches('[data-files-navigator]') || node.querySelector('[data-files-navigator]')))) return true;
-          if (target.closest(host.dockFloatGrip) !== null) return true;
-          const body = target.closest(host.dockContent);
-          return body === null || body === target || (mutation.type === 'attributes' && mutation.attributeName === 'data-dsc-files-tree');
-        }
-        // Replacement/removal of the panel itself is a mutation on its parent.
-        return [...mutation.addedNodes, ...mutation.removedNodes].some(node => node instanceof Element
-          && (node.matches(`${host.rightbarPanel}, ${host.rightbarSession}`) || node.querySelector(host.rightbarPanel) !== null));
-      });
-      if (relevant) schedule();
-    });
-    observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true,
-      attributeFilter: ['aria-expanded', 'hidden', 'data-conversation-session', 'data-rightbar-collapsed', 'data-sidebar-right-open', 'data-sidebar-right-panel', 'data-sidebar-right-session',
-        'data-dockkit-content', 'data-dockkit-float', 'data-dockkit-float-active', 'data-dockkit-pane', 'data-dockkit-host', 'data-dsc-files-tree'] });
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
-    if (typeof ResizeObserver === 'function') resize = new ResizeObserver(schedule);
-    unsubscribe = sidebar.openTabs?.subscribe?.(schedule) ?? (() => {});
+    const surface = createSurfaceObserver(document, report);
+    if (surface !== null) {
+      lifecycle.add(() => surface.dispose());
+      lifecycle.add(surface.subscribe(records => {
+        if (relevantMutation(records)) schedule();
+      }));
+    }
+    if (typeof ResizeObserver === 'function') {
+      resize = new ResizeObserver(schedule);
+      lifecycle.add(() => resize?.disconnect());
+    }
+    const unsubscribe = sidebar.openTabs?.subscribe?.(schedule);
+    if (unsubscribe !== undefined) lifecycle.add(unsubscribe);
     document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('click', onHeaderClick, true);
     document.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('resize', scheduleFrame);
+    lifecycle.add(() => document.removeEventListener('pointerdown', onPointerDown, true));
+    lifecycle.add(() => document.removeEventListener('click', onHeaderClick, true));
+    lifecycle.add(() => document.removeEventListener('keydown', onKeyDown, true));
+    lifecycle.add(() => window.removeEventListener('resize', scheduleFrame));
+    lifecycle.add(() => frames.cancel());
     schedule();
   } catch (error) { release(); report(error); }
   return release;

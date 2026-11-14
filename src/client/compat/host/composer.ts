@@ -1,5 +1,5 @@
 import type { RuntimeHostContext } from './context.ts'
-import { createLazySurfaceObserver, service } from './context.ts'
+import { service } from './context.ts'
 import type {
   ComposerModelPort,
   ComposerModelSurfacePort,
@@ -23,10 +23,9 @@ import type {
   ComposerContextSurfacePort,
   ContextRingSnapshot,
 } from '../../contracts/composer-context.ts'
-import type { ComposerHostSurfacesPort } from '../../contracts/composer-host-surfaces.ts'
 import { persistMount } from '../../core/persistent.ts'
 
-function activeSessionId(context: RuntimeHostContext, document: Document): string | null {
+export function activeSessionId(context: RuntimeHostContext, document: Document): string | null {
   const fromDom = document.querySelector<HTMLElement>('[data-conversation-session]')
     ?.getAttribute('data-conversation-session')
   if (fromDom !== null && fromDom !== undefined && fromDom !== '') return fromDom
@@ -50,6 +49,14 @@ interface DirectoryPort {
   directoryFor(): { sessionId: string; directory: ModelDirectory } | null
   subscribe(listener: () => void): () => void
   load(): void
+}
+
+interface DeferredDirectoryPort {
+  current(): DirectoryPort | null
+  isReady(): boolean
+  load(): void
+  subscribe(listener: () => void): () => void
+  subscribeReady(listener: () => void): () => void
 }
 
 /**
@@ -98,9 +105,86 @@ export function createDirectoryPort(context: RuntimeHostContext, document: Docum
   }
 }
 
-export function createComposerModelPort(context: RuntimeHostContext, document: Document): ComposerModelPort | null {
-  const port = createDirectoryPort(context, document)
-  if (port === null) return null
+/**
+ * The host now registers `modelDirectories` from a dedicated client plugin.
+ * That service can arrive after this theme's first activation, so wait for it
+ * through Cordis instead of treating one early miss as a permanent fallback.
+ */
+function createDeferredDirectoryPort(
+  context: RuntimeHostContext,
+  document: Document,
+): DeferredDirectoryPort {
+  const listeners = new Set<() => void>()
+  const readyListeners = new Set<() => void>()
+  let current: DirectoryPort | null = null
+  let offDirectory: (() => void) | undefined
+  let loadRequested = false
+  let ready = false
+
+  const notify = () => {
+    for (const listener of [...listeners]) listener()
+  }
+  const notifyReady = () => {
+    const next = current !== null
+    if (next === ready) return
+    ready = next
+    for (const listener of [...readyListeners]) listener()
+  }
+  const attach = (next: DirectoryPort) => {
+    offDirectory?.()
+    current = next
+    offDirectory = next.subscribe(notify)
+    if (loadRequested) next.load()
+    notify()
+    notifyReady()
+  }
+  const detach = (target: DirectoryPort) => {
+    if (current !== target) return
+    offDirectory?.()
+    offDirectory = undefined
+    current = null
+    notify()
+    notifyReady()
+  }
+  const tryImmediate = () => {
+    const next = createDirectoryPort(context, document)
+    if (next !== null) attach(next)
+  }
+
+  if (typeof context.inject === 'function') {
+    try {
+      context.inject(['modelDirectories'], scope => {
+        const next = createDirectoryPort(scope, document)
+        if (next === null) return
+        attach(next)
+        return () => detach(next)
+      })
+    } catch {
+      tryImmediate()
+    }
+  } else {
+    tryImmediate()
+  }
+
+  return {
+    current: () => current,
+    isReady: () => current !== null,
+    load() {
+      loadRequested = true
+      current?.load()
+    },
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    subscribeReady(listener) {
+      readyListeners.add(listener)
+      return () => readyListeners.delete(listener)
+    },
+  }
+}
+
+function modelPortFromDirectory(port: DirectoryPort, document: Document): ComposerModelPort {
   const { directoryFor } = port
   const empty: ModelSnapshot = { providers: [], selected: null }
   const selectedBySession = new Map<string, ModelEntry>()
@@ -148,18 +232,7 @@ export function createComposerModelPort(context: RuntimeHostContext, document: D
   }
 }
 
-export function createComposerModelSurface(document: Document): ComposerModelSurfacePort {
-  return {
-    mount(element) {
-      return persistMount(() => document.querySelector<HTMLElement>('[data-slot="conversation.input.model"]'), element, { hideNative: true })
-    },
-  }
-}
-
-
-export function createComposerEffortPort(context: RuntimeHostContext, document: Document): ComposerEffortPort | null {
-  const port = createDirectoryPort(context, document)
-  if (port === null) return null
+function effortPortFromDirectory(port: DirectoryPort): ComposerEffortPort {
   const { directoryFor } = port
   const empty: EffortSnapshot = { options: [], selected: undefined }
   let cache: { source: unknown; value: EffortSnapshot } | null = null
@@ -202,6 +275,135 @@ export function createComposerEffortPort(context: RuntimeHostContext, document: 
     },
     load: port.load,
   }
+}
+
+function deferredSurface(
+  directory: DeferredDirectoryPort,
+  mount: (element: HTMLElement) => () => void,
+): { mount(element: HTMLElement): () => void } {
+  return {
+    mount(element) {
+      let dispose: (() => void) | null = null
+      const sync = () => {
+        if (directory.isReady() && dispose === null) {
+          dispose = mount(element)
+        } else if (!directory.isReady() && dispose !== null) {
+          dispose()
+          dispose = null
+        }
+      }
+      sync()
+      const off = directory.subscribeReady(sync)
+      return () => {
+        off()
+        dispose?.()
+        dispose = null
+      }
+    },
+  }
+}
+
+/**
+ * Build the model and effort faces against one late-bound directory. The
+ * surfaces stay dormant while the service is absent, leaving the host's own
+ * controls visible; they take over only after `modelDirectories` arrives.
+ */
+export function createDeferredComposerPorts(
+  context: RuntimeHostContext,
+  document: Document,
+): {
+  readonly model: ComposerModelPort
+  readonly modelSurface: ComposerModelSurfacePort
+  readonly effort: ComposerEffortPort
+  readonly effortSurface: ComposerEffortSurfacePort
+} {
+  const directory = createDeferredDirectoryPort(context, document)
+  const emptyModel: ModelSnapshot = { providers: [], selected: null }
+  const emptyEffort: EffortSnapshot = { options: [], selected: undefined }
+  const modelListeners = new Set<() => void>()
+  const effortListeners = new Set<() => void>()
+  let bound: DirectoryPort | null = null
+  let model: ComposerModelPort | null = null
+  let effort: ComposerEffortPort | null = null
+  let offModel: (() => void) | undefined
+  let offEffort: (() => void) | undefined
+  const notifyModel = () => {
+    for (const listener of [...modelListeners]) listener()
+  }
+  const notifyEffort = () => {
+    for (const listener of [...effortListeners]) listener()
+  }
+  const sync = () => {
+    const next = directory.current()
+    if (next === bound) return
+    bound = next
+    offModel?.()
+    offEffort?.()
+    model = next === null ? null : modelPortFromDirectory(next, document)
+    effort = next === null ? null : effortPortFromDirectory(next)
+    offModel = model?.subscribe(notifyModel)
+    offEffort = effort?.subscribe(notifyEffort)
+    notifyModel()
+    notifyEffort()
+  }
+  directory.subscribe(sync)
+  sync()
+
+  return {
+    model: {
+      getSnapshot: () => model?.getSnapshot() ?? emptyModel,
+      subscribe(listener) {
+        modelListeners.add(listener)
+        return () => modelListeners.delete(listener)
+      },
+      select(entry) {
+        model?.select(entry)
+      },
+      load() {
+        directory.load()
+      },
+    },
+    modelSurface: deferredSurface(
+      directory,
+      element => createComposerModelSurface(document).mount(element),
+    ),
+    effort: {
+      getSnapshot: () => effort?.getSnapshot() ?? emptyEffort,
+      subscribe(listener) {
+        effortListeners.add(listener)
+        return () => effortListeners.delete(listener)
+      },
+      select(effortId) {
+        effort?.select(effortId)
+      },
+      load() {
+        directory.load()
+      },
+    },
+    effortSurface: deferredSurface(
+      directory,
+      element => createComposerEffortSurface(document).mount(element),
+    ),
+  }
+}
+
+export function createComposerModelPort(context: RuntimeHostContext, document: Document): ComposerModelPort | null {
+  const port = createDirectoryPort(context, document)
+  return port === null ? null : modelPortFromDirectory(port, document)
+}
+
+export function createComposerModelSurface(document: Document): ComposerModelSurfacePort {
+  return {
+    mount(element) {
+      return persistMount(() => document.querySelector<HTMLElement>('[data-slot="conversation.input.model"]'), element, { hideNative: true })
+    },
+  }
+}
+
+
+export function createComposerEffortPort(context: RuntimeHostContext, document: Document): ComposerEffortPort | null {
+  const port = createDirectoryPort(context, document)
+  return port === null ? null : effortPortFromDirectory(port)
 }
 
 export function createComposerEffortSurface(document: Document): ComposerEffortSurfacePort {
@@ -292,21 +494,3 @@ export function createComposerContextSurface(document: Document): ComposerContex
     },
   }
 }
-
-
-export function createComposerHostSurfaces(document: Document): ComposerHostSurfacesPort {
-  const root = document.querySelector<HTMLElement>('[data-slot="main.conversation"]') ?? document.body
-  const surface = createLazySurfaceObserver(root, document)
-  return {
-    attachments() {
-      return [...root.querySelectorAll<HTMLElement>('[data-slot="conversation.input.attachments"], [data-composer-attachment]')]
-    },
-    questionCards() {
-      return [...root.querySelectorAll<HTMLElement>('[data-question-key]')]
-    },
-    subscribe: surface.subscribe,
-  }
-}
-
-
-

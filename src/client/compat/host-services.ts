@@ -1,5 +1,4 @@
 import type { HostServices } from '../contracts/host.ts'
-import { createMascotSignals } from './mascot-signals.ts'
 import type { RuntimeHostContext } from './host/context.ts'
 export type { RuntimeHostContext } from './host/context.ts'
 import { SETTINGS_ENTRY, service } from './host/context.ts'
@@ -21,26 +20,22 @@ import {
 import {
   createConversationHeaderPort,
   createConversationHeaderSurface,
-  createConversationNoticesSurface,
-  createConversationScrollSurface,
 } from './host/conversation.ts'
 import {
   createComposerContextPort,
   createComposerContextSurface,
-  createComposerEffortPort,
-  createComposerEffortSurface,
-  createComposerHostSurfaces,
-  createComposerModelPort,
-  createComposerModelSurface,
+  createDeferredComposerPorts,
   createComposerPermissionPort,
   createComposerPermissionSurface,
 } from './host/composer.ts'
+import { createComposerAgentTeamPort } from './host/composer-agent-team.ts'
 import {
-  createBottomWorkbenchPort,
   createBrowserEntryPort,
   createFileActionsPort,
   createRightPanelPort,
 } from './host/panels.ts'
+import { createAccountCardPort } from './host/account.ts'
+import { createThemePort } from './host/theme.ts'
 
 export function createHostServices(context: RuntimeHostContext, document: Document): HostServices {
   const services: { -readonly [K in keyof HostServices]?: HostServices[K] } = {}
@@ -85,17 +80,16 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
   // body observer and mounts into the header as soon as it renders.
   services.conversationHeader = createConversationHeaderPort(document)
   services.conversationHeaderSurface = createConversationHeaderSurface(document)
-  services.conversationNotices = createConversationNoticesSurface(document)
-  services.conversationScroll = createConversationScrollSurface(document)
-  const composerModel = createComposerModelPort(context, document)
-  if (composerModel !== null) {
-    services.composerModel = composerModel
-    services.composerModelSurface = createComposerModelSurface(document)
-  }
-  const composerEffort = createComposerEffortPort(context, document)
-  if (composerEffort !== null) {
-    services.composerEffort = composerEffort
-    services.composerEffortSurface = createComposerEffortSurface(document)
+  const composer = createDeferredComposerPorts(context, document)
+  services.composerModel = composer.model
+  services.composerModelSurface = composer.modelSurface
+  services.composerEffort = composer.effort
+  services.composerEffortSurface = composer.effortSurface
+  try {
+    const composerAgentTeam = createComposerAgentTeamPort(context, document)
+    if (composerAgentTeam !== null) services.composerAgentTeam = composerAgentTeam
+  } catch {
+    // The Team option is optional; never take the composer down with it.
   }
   const composerPermission = createComposerPermissionPort(context)
   if (composerPermission !== null) {
@@ -107,15 +101,19 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
     services.composerContext = composerContext
     services.composerContextSurface = createComposerContextSurface(document)
   }
-  services.composerHostSurfaces = createComposerHostSurfaces(document)
   const sidebarActions = createSidebarActionsPort(context)
   if (sidebarActions !== undefined) services.sidebarActions = sidebarActions
   const rightPanel = createRightPanelPort(context)
   if (rightPanel !== null) services.rightPanel = rightPanel
-  services.bottomWorkbench = createBottomWorkbenchPort(context)
   services.browserEntry = createBrowserEntryPort(context)
   services.fileActions = createFileActionsPort(context)
-  services.mascotSignals = createMascotSignals(context, document)
+  services.accountCard = createAccountCardPort(context, document)
+  try {
+    const theme = createThemePort(context, document)
+    if (theme !== undefined) services.theme = theme
+  } catch {
+    // Theme switching is optional; a missing host theme keeps its stock controls.
+  }
 
   try {
     const panels = createSidebarPanelsPort(context, document)

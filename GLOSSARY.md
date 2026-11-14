@@ -52,14 +52,6 @@ _Avoid_: "owner" without naming the tier.
 The host's native right-side column and its DockKit tabs and panes.
 _Avoid_: "right panel" when the host column is meant.
 
-**底部工作台 (Bottom workbench)**:
-The self-drawn bottom panel provided by `dsh-better-sidebar`, used for terminal tabs and split panes.
-_Avoid_: "bottom panel" when the plugin-owned workbench is meant.
-
-**双工作台 (Dual workbench)**:
-The combined right sidebar + bottom workbench layout.
-_Avoid_: "workbench" alone.
-
 **预览文件导航树 (Preview Files navigator)**:
 The host-owned tree DSH 0.2.2 draws inside a file preview as `[data-files-navigator]`. It owns the preview's tree/content split, resize divider, placement mode and show/hide state; the theme may paint it on the leading edge and make the Files tab's existing mark a forwarding control, but must not float the Files tab set around it or adopt it as the Files page.
 _Avoid_: "Files tree" when the preview-owned navigator is meant.
@@ -107,12 +99,35 @@ _Avoid_: "host internals" as a synonym for the contract.
 A named visual value (`--dsc-*`) shared by CSS and TypeScript. Tokens are the theme's styling contract.
 _Avoid_: "CSS variable" when the contract is meant.
 
+**表面状态 (Surface state)**:
+The one discriminated union a converted theme surface owns for its modes. It carries any
+token needed to reject a late reply (request, generation, revision, turn or session id) and
+is the sole input to that surface's render step.
+_Avoid_: "flags", "mode variables", or state inferred by reading back theme-written DOM.
+
+**状态归约器 (Reducer)**:
+A pure `(state, event) -> state` function with no DOM, clock, timer, randomness or I/O.
+Adapters translate host events into reducer events and perform effects after reducing.
+_Avoid_: "handler" when the pure transition is meant.
+
+**状态转移表 (Transition table)**:
+The test-owned list of start states, event sequences and every expected intermediate state.
+It is executed by `tests/support/transitions.ts`; adding a mode without a table row is an
+incomplete change.
+_Avoid_: "state test" when only one final state is asserted.
+
+**记录端口替身 (Recording port double)**:
+An in-memory implementation used by tests whose method calls are recorded in order by
+`tests/support/port-double.ts`. It replaces hand-built call arrays so write/remove and
+read/close ordering remains observable.
+_Avoid_: "mock" when the real in-memory behaviour is still exercised.
+
 **根标记 (Root marker)**:
 The document attributes that identify the theme as installed: `data-dsh-deepclaude` and `data-dsc-theme`.
 _Avoid_: "theme class".
 
 **折叠缓存 (Fold cache)**:
-The host-half per-session usage cache at the harness home's `cache/dsh-deepclaude/usage-v2.json` (`$DSH_HOME` when set, otherwise `~/.dsh`), keyed by session id and storing revision, consumed offset, folded usage, and workspace. A warm start answers from it while changed revisions refold.
+The host-half per-session usage cache at the harness home's `cache/dsh-deepclaude/usage-v2.json` (`$DSH_HOME` when set, otherwise `~/.dsh`), keyed by session id and storing revision, log size, consumed offset, folded usage, and workspace. An offset is trusted only with the revision and size it was cut from; changed or shrinking logs refold from zero.
 _Avoid_: "snapshot cache" (the cache stores folds, not whole snapshots).
 **工作步骤 (Work steps)**:
 The process rows a turn produces — thoughts, notes, tool calls, records — gathered by the host into one process group above the answer. The theme folds that group once the turn settles.
@@ -123,8 +138,11 @@ The host's own group element that carries a turn's work steps: a disclosure head
 _Avoid_: "tool list" when the group is meant.
 
 **相位 (Phase)**:
-One stretch of a process group: running while the header shimmers, settled once the answer row exists. A reader's own open/close choice belongs to one phase and is dropped when the phase changes.
-_Avoid_: "state" when the running/settled stretch is meant; the thinking row's `data-state` is a different signal.
+One stretch of conversation work in the shared `running | settled | unknown` vocabulary.
+The process header's shimmer and the thinking row's `data-state` are two host signals that
+map to this one phase value. A reader's own disclosure choice belongs to one phase and is
+dropped when the phase changes.
+_Avoid_: giving the process fold and thinking rows separate phase vocabularies.
 
 **思考行 (Thinking row)**:
 The host's leaf row for one reasoning block, marked `[data-variant="think"]`. It carries `data-state` (`running` while the model reasons, `ok` when it stops) and `data-expanded` while the detail is open. The theme follows that state; the reader's own open/close choice belongs to the current state.

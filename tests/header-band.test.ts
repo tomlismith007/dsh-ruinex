@@ -120,7 +120,18 @@ function install(document: Document): () => void {
   return () => scope.dispose()
 }
 
-const settle = () => new Promise(resolve => setTimeout(resolve, 80))
+const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+
+async function settle(document: Document): Promise<void> {
+  await sleep(120)
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    if (!document.documentElement.hasAttribute('data-windows-titlebar')) return
+    const state = document.querySelector<HTMLElement>('.host-header')
+      ?.getAttribute('data-dsc-header-band-state')
+    if (state === 'settled' || state === 'fallback') return
+    await sleep(40)
+  }
+}
 
 function finish(document: Document, dispose: () => void): void {
   dispose()
@@ -130,7 +141,7 @@ function finish(document: Document, dispose: () => void): void {
 test('the Windows header lifts its host pieces into the caption row without reparenting them', async () => {
   const document = createDocument()
   const dispose = install(document)
-  await settle()
+  await settle(document)
 
   const header = document.querySelector<HTMLElement>('.host-header')
   const titleRow = document.querySelector<HTMLElement>('.title-row')
@@ -141,6 +152,7 @@ test('the Windows header lifts its host pieces into the caption row without repa
   assert.ok(header && titleRow && title && utilities && corner && tabs)
 
   assert.equal(header.hasAttribute('data-dsc-header-band'), true)
+  assert.equal(header.getAttribute('data-dsc-header-band-state'), 'settled')
   assert.equal(title.hasAttribute('data-dsc-header-band-title'), true)
   assert.equal(utilities.hasAttribute('data-dsc-header-band-utilities'), true)
   assert.equal(corner.hasAttribute('data-dsc-header-band-corner'), true)
@@ -164,6 +176,7 @@ test('the Windows header lifts its host pieces into the caption row without repa
 
   finish(document, dispose)
   assert.equal(header.hasAttribute('data-dsc-header-band'), false)
+  assert.equal(header.hasAttribute('data-dsc-header-band-state'), false)
   assert.equal(title.hasAttribute('data-dsc-header-band-title'), false)
   assert.equal(title.style.getPropertyValue('--dsc-band-top'), '')
   assert.equal(document.querySelector('style[data-dsc-header-band-style]'), null)
@@ -172,13 +185,14 @@ test('the Windows header lifts its host pieces into the caption row without repa
 test('a narrow caption row hands the header back to its host row', async () => {
   const document = createDocument({ width: 900 })
   const dispose = install(document)
-  await settle()
+  await settle(document)
 
   const header = document.querySelector<HTMLElement>('.host-header')
   const title = document.querySelector<HTMLElement>('.title-cluster')
   const tabs = document.querySelector<HTMLElement>('.tabs-row')
   assert.ok(header && title && tabs)
   assert.equal(header.hasAttribute('data-dsc-header-band'), false)
+  assert.equal(header.getAttribute('data-dsc-header-band-state'), 'fallback')
   assert.equal(title.hasAttribute('data-dsc-header-band-title'), false)
   assert.equal(tabs.hasAttribute('data-dsc-header-band-tabs'), false)
   assert.equal(title.parentElement, document.querySelector('.title-row'))
@@ -189,7 +203,7 @@ test('a narrow caption row hands the header back to its host row', async () => {
 test('a sidebar width change re-measures the fixed title', async () => {
   const document = createDocument()
   const dispose = install(document)
-  await settle()
+  await settle(document)
 
   const header = document.querySelector<HTMLElement>('.host-header')
   const title = document.querySelector<HTMLElement>('.title-cluster')
@@ -197,7 +211,7 @@ test('a sidebar width change re-measures the fixed title', async () => {
   stubBox(header, { left: 0, top: 40, width: 1920, height: 48 })
   stubBox(title, { left: 16, top: 49, width: 330, height: 30 })
   document.defaultView?.dispatchEvent(new document.defaultView.Event('resize'))
-  await settle()
+  await settle(document)
 
   assert.equal(title.style.getPropertyValue('--dsc-band-left'), '124px')
 
@@ -207,7 +221,7 @@ test('a sidebar width change re-measures the fixed title', async () => {
 test('web pages and shells without the Windows titlebar marker are untouched', async () => {
   const document = createDocument({ windows: false })
   const dispose = install(document)
-  await settle()
+  await settle(document)
 
   assert.equal(document.querySelector('[data-dsc-header-band]'), null)
   assert.equal(document.querySelector('[data-dsc-header-band-title]'), null)
@@ -219,7 +233,7 @@ test('web pages and shells without the Windows titlebar marker are untouched', a
 test('a missing controls overlay uses the host caption fallbacks', async () => {
   const document = createDocument({ overlay: false, headerLeft: 48 })
   const dispose = install(document)
-  await settle()
+  await settle(document)
 
   const header = document.querySelector<HTMLElement>('.host-header')
   const title = document.querySelector<HTMLElement>('.title-cluster')
@@ -228,6 +242,40 @@ test('a missing controls overlay uses the host caption fallbacks', async () => {
   assert.equal(header.hasAttribute('data-dsc-header-band'), true)
   assert.equal(title.style.getPropertyValue('--dsc-band-left'), '124px')
   assert.equal(corner.style.getPropertyValue('--dsc-band-right'), '148px')
+
+  finish(document, dispose)
+})
+
+test('a narrow window falls back from state and returns to the same geometry', async () => {
+  const document = createDocument()
+  const dispose = install(document)
+  await settle(document)
+
+  const header = document.querySelector<HTMLElement>('.host-header')
+  const title = document.querySelector<HTMLElement>('.title-cluster')
+  const tabs = document.querySelector<HTMLElement>('.tabs-row')
+  assert.ok(header && title && tabs)
+  const fitted = {
+    left: title.style.getPropertyValue('--dsc-band-left'),
+    max: title.style.getPropertyValue('--dsc-band-max'),
+    tabs: tabs.style.getPropertyValue('--dsc-band-left'),
+  }
+
+  Object.defineProperty(document.defaultView, 'innerWidth', { configurable: true, value: 900 })
+  document.defaultView?.dispatchEvent(new document.defaultView.Event('resize'))
+  await settle(document)
+  assert.equal(header.getAttribute('data-dsc-header-band-state'), 'fallback')
+  assert.equal(title.hasAttribute('data-dsc-header-band-title'), false)
+
+  Object.defineProperty(document.defaultView, 'innerWidth', { configurable: true, value: 1920 })
+  document.defaultView?.dispatchEvent(new document.defaultView.Event('resize'))
+  await settle(document)
+  assert.equal(header.getAttribute('data-dsc-header-band-state'), 'settled')
+  assert.deepEqual({
+    left: title.style.getPropertyValue('--dsc-band-left'),
+    max: title.style.getPropertyValue('--dsc-band-max'),
+    tabs: tabs.style.getPropertyValue('--dsc-band-left'),
+  }, fitted)
 
   finish(document, dispose)
 })

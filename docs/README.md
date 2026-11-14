@@ -42,7 +42,6 @@ When documents disagree, the higher item wins. A release note does not override 
 - [adr/0014-summary-shape-and-row-preview.md](adr/0014-summary-shape-and-row-preview.md) — a collapsed run counts its edits, and a work-step row keeps its preview.
 - [adr/0015-one-running-line.md](adr/0015-one-running-line.md) — one running line names what the fish is doing.
 - [adr/0016-files-tree-row-affordances.md](adr/0016-files-tree-row-affordances.md) — tree rows say where they point, and act on it.
-- [adr/0017-mascot-clips-from-gifs.md](adr/0017-mascot-clips-from-gifs.md) — the composer mascot plays build-time WebP clips, not the source GIFs.
 - [adr/0018-composer-draft-memory.md](adr/0018-composer-draft-memory.md) — the New Session draft memory replays the composer's own input, not host session state.
 - [adr/0019-work-steps-fold-by-default.md](adr/0019-work-steps-fold-by-default.md) — a settled turn folds its work, and the closed line counts it.
 - [adr/0020-thinking-rows-follow-the-model.md](adr/0020-thinking-rows-follow-the-model.md) — a thinking row opens while the model reasons, closes when it settles, and draws its detail as prose.
@@ -55,7 +54,6 @@ When documents disagree, the higher item wins. A release note does not override 
 - [adr/0027-preview-tree-leading-edge.md](adr/0027-preview-tree-leading-edge.md) — the preview tree paints on the leading edge, the Files mark is its switch, and the host keeps its state.
 - [adr/0028-windows-header-band.md](adr/0028-windows-header-band.md) — the Windows conversation header rises into the native caption row without reparenting its host nodes.
 - [adr/0029-preview-tree-collapse-at-floor.md](adr/0029-preview-tree-collapse-at-floor.md) — a pull past the host preview tree's floor closes it through the native toggle.
-- [gifs/README.md](gifs/README.md) — the mascot's source GIFs, state map, and asset rebuild.
 
 ## Historical documents
 

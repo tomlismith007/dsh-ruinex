@@ -9,6 +9,7 @@ import { clamp } from '../../core/numbers.ts'
 import type { ThemeLanguage } from '../../core/locale.ts'
 import { sortEffortOptions } from './ladder.ts'
 import { drawEffortPixels } from './pixels.ts'
+import { usePopover } from '../use-popover.ts'
 
 export interface EffortSliderProps {
   readonly port: ComposerEffortPort
@@ -32,11 +33,9 @@ interface PendingSelection {
 
 export function EffortSlider({ port, language }: EffortSliderProps) {
   const snapshot = useSyncExternalStore(port.subscribe, port.getSnapshot, port.getSnapshot)
-  const [open, setOpen] = useState(false)
+  const { open, setOpen, root, trigger } = usePopover()
   const [live, setLive] = useState<number | null>(null)
   const [dragging, setDragging] = useState(false)
-  const root = useRef<HTMLSpanElement>(null)
-  const trigger = useRef<HTMLButtonElement>(null)
   const track = useRef<HTMLDivElement>(null)
   const pixels = useRef<HTMLCanvasElement>(null)
   const liveValue = useRef<number | null>(null)
@@ -90,28 +89,6 @@ export function EffortSlider({ port, language }: EffortSliderProps) {
   useEffect(() => () => {
     if (pending.current !== null) clearTimeout(pending.current.timer)
   }, [])
-
-  useEffect(() => {
-    if (!open) return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      event.preventDefault()
-      setOpen(false)
-      trigger.current?.focus()
-    }
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target
-      const view = root.current?.ownerDocument.defaultView
-      if (view !== null && view !== undefined && target instanceof view.Node && root.current?.contains(target) === true) return
-      setOpen(false)
-    }
-    document.addEventListener('keydown', onKey, true)
-    document.addEventListener('pointerdown', onPointerDown, true)
-    return () => {
-      document.removeEventListener('keydown', onKey, true)
-      document.removeEventListener('pointerdown', onPointerDown, true)
-    }
-  }, [open])
 
   useEffect(() => {
     if (!open || !apex) return

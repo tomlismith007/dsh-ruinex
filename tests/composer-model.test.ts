@@ -9,6 +9,7 @@ import type {
   ComposerModelPort, ComposerModelSurfacePort, ModelEntry, ModelSnapshot,
 } from '../src/client/contracts/composer-model.ts'
 import type { ComposerEffortPort, EffortSnapshot } from '../src/client/contracts/composer-effort.ts'
+import type { AgentTeamSnapshot, ComposerAgentTeamPort } from '../src/client/contracts/composer-agent-team.ts'
 import { composerEffortFeature } from '../src/client/features/composer-effort/mount.ts'
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -319,5 +320,78 @@ test('provider submenu collapses and expands its model rows', async () => {
   await act(async () => provider.click())
   assert.equal(provider.getAttribute('aria-expanded'), 'false')
   assert.equal(document.querySelectorAll('.dsc-model-row').length, 0)
+  harness.dispose()
+})
+
+test('the custom model menu keeps the host agent-team switch', async () => {
+  const document = createDocument()
+  const harness = createHarness()
+  const model = createPort()
+  const listeners = new Set<() => void>()
+  const writes: boolean[] = []
+  let state: AgentTeamSnapshot = {
+    available: true,
+    enabled: false,
+    disabled: false,
+    requiresConfirmation: true,
+  }
+  const agentTeam: ComposerAgentTeamPort = {
+    getSnapshot: () => state,
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    async setEnabled(enabled) {
+      writes.push(enabled)
+      state = { ...state, enabled }
+      for (const listener of listeners) listener()
+      return { ok: true }
+    },
+  }
+
+  await act(async () => {
+    activateTheme(harness.ctx, {
+      document,
+      features: [composerModelFeature],
+      host: {
+        composerModel: model.port,
+        composerModelSurface: createSurface(document),
+        composerAgentTeam: agentTeam,
+      },
+      logger: harness.logger,
+    })
+  })
+
+  const trigger = document.querySelector<HTMLButtonElement>('.dsc-model-trigger')
+  assert.ok(trigger)
+  await act(async () => trigger.click())
+
+  const toggle = document.querySelector<HTMLButtonElement>('.dsc-agent-team-switch')
+  assert.ok(toggle)
+  assert.equal(toggle.getAttribute('aria-checked'), 'false')
+  assert.equal(document.querySelector('.dsc-agent-team-row')?.textContent, 'Enable agent teamwork')
+  await act(async () => toggle.click())
+  await act(async () => { await Promise.resolve() })
+  assert.deepEqual(writes, [true])
+  assert.equal(toggle.getAttribute('aria-checked'), 'true')
+  assert.equal(toggle.disabled, false)
+
+  await act(async () => toggle.click())
+  await act(async () => { await Promise.resolve() })
+  assert.equal(document.querySelector('.dsc-agent-team-confirm') !== null, true)
+  const cancel = document.querySelector<HTMLButtonElement>('.dsc-agent-team-actions button')
+  assert.ok(cancel)
+  await act(async () => cancel.click())
+  assert.equal(document.querySelector('.dsc-agent-team-confirm'), null)
+
+  const currentToggle = document.querySelector<HTMLButtonElement>('.dsc-agent-team-switch')
+  assert.ok(currentToggle)
+  await act(async () => currentToggle.click())
+  const disable = document.querySelector<HTMLButtonElement>('.dsc-agent-team-danger')
+  assert.ok(disable)
+  await act(async () => disable.click())
+  assert.deepEqual(writes, [true, false])
+  assert.equal(document.querySelector<HTMLButtonElement>('.dsc-agent-team-switch')?.getAttribute('aria-checked'), 'false')
+
   harness.dispose()
 })

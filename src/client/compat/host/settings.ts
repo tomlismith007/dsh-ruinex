@@ -14,22 +14,36 @@ import type {
   SettingsSectionPort,
   SettingsSnapshot,
   SettingsSurfacePort,
+  SettingsTransaction,
+  SettingsWriteResult,
 } from '../../contracts/settings.ts'
 import { persistMount } from '../../core/persistent.ts'
+import {
+  CLEAN_SETTINGS_TRANSACTION,
+  reduceSettingsTransaction,
+} from '../../core/settings-transaction.ts'
 
 function normalizeSettings(source: unknown): SettingsSnapshot {
   const value = (source ?? {}) as {
     enabled?: unknown
-    density?: unknown
     features?: Record<string, unknown>
     accent?: unknown
     radius?: unknown
     font?: unknown
   }
+  const storedFeatures = value.features ?? {}
+  const features = {
+    ...Object.fromEntries(
+      Object.entries(storedFeatures).filter((entry): entry is [string, boolean] => typeof entry[1] === 'boolean'),
+    ),
+    ...Object.fromEntries(FEATURE_TOGGLES.map(toggle => [
+      toggle.id,
+      storedFeatures[toggle.id] === undefined ? DEFAULT_FEATURE_FLAGS[toggle.id] : storedFeatures[toggle.id] !== false,
+    ])),
+  }
   return {
     enabled: value.enabled !== false,
-    density: value.density === 'compact' ? 'compact' : 'comfortable',
-    features: Object.fromEntries(FEATURE_TOGGLES.map(toggle => [toggle.id, value.features?.[toggle.id] === undefined ? DEFAULT_FEATURE_FLAGS[toggle.id] : value.features[toggle.id] !== false])),
+    features,
     accent: typeof value.accent === 'string' && /^#[0-9a-f]{6}$/i.test(value.accent)
       ? value.accent : DEFAULT_APPEARANCE.accent,
     radius: typeof value.radius === 'number' && Number.isFinite(value.radius)
@@ -40,11 +54,25 @@ function normalizeSettings(source: unknown): SettingsSnapshot {
 
 function sameSettings(left: SettingsSnapshot, right: SettingsSnapshot): boolean {
   return left.enabled === right.enabled
-    && left.density === right.density
     && left.accent === right.accent
     && left.radius === right.radius
     && left.font === right.font
     && FEATURE_TOGGLES.every(toggle => left.features[toggle.id] === right.features[toggle.id])
+}
+
+function fieldValue(settings: SettingsSnapshot, field: string): unknown {
+  switch (field) {
+    case 'enabled': return settings.enabled
+    case 'features': return settings.features
+    case 'accent': return settings.accent
+    case 'radius': return settings.radius
+    case 'font': return settings.font
+    default: return undefined
+  }
+}
+
+function isThenable(value: unknown): value is PromiseLike<unknown> {
+  return value !== null && typeof value === 'object' && 'then' in value
 }
 
 export function createSettingsPort(form: ConfigFormPort): SettingsPort {
@@ -52,6 +80,9 @@ export function createSettingsPort(form: ConfigFormPort): SettingsPort {
   const listeners = new Set<() => void>()
   let applying = 0
   let reported = false
+  let revision = 0
+  let transaction: SettingsTransaction = CLEAN_SETTINGS_TRANSACTION
+  let writeTail: Promise<void> = Promise.resolve()
 
   const notify = () => {
     for (const listener of listeners) {
@@ -80,11 +111,17 @@ export function createSettingsPort(form: ConfigFormPort): SettingsPort {
 
   return {
     getSnapshot: () => current,
+    getTransaction: () => transaction,
     subscribe(listener) {
       listeners.add(listener)
       return () => listeners.delete(listener)
     },
-    async write(patch) {
+    async write(patch): Promise<SettingsWriteResult> {
+      const previous = writeTail
+      let release = () => {}
+      writeTail = new Promise<void>(resolve => { release = resolve })
+      await previous
+      try {
       const next: SettingsSnapshot = {
         ...current,
         ...patch,
@@ -92,7 +129,6 @@ export function createSettingsPort(form: ConfigFormPort): SettingsPort {
       }
       const fields: [string, unknown][] = []
       if (patch.enabled !== undefined) fields.push(['enabled', patch.enabled])
-      if (patch.density !== undefined) fields.push(['density', patch.density])
       // Persist the merged map, not the partial patch: a host that replaces the
       // object would otherwise drop every flag this write did not mention.
       if (patch.features !== undefined) fields.push(['features', next.features])
@@ -100,42 +136,100 @@ export function createSettingsPort(form: ConfigFormPort): SettingsPort {
       if (patch.radius !== undefined) fields.push(['radius', patch.radius])
       if (patch.font !== undefined) fields.push(['font', patch.font])
 
-      const pending: Promise<unknown>[] = []
+      const before = current
+      const attempted: string[] = []
+      let failedField = ''
       let failure: unknown
+      revision += 1
+      const writeRevision = revision
+      transaction = reduceSettingsTransaction(transaction, {
+        type: 'begin',
+        revision: writeRevision,
+        field: fields[0]?.[0] ?? '',
+        before,
+        after: next,
+      })
       applying += 1
-      try {
-        for (const [field, value] of fields) {
-          let result: unknown
+      for (const [field, value] of fields) {
+        let result: unknown
+        attempted.push(field)
+        try {
+          result = form.set(field, value)
+        } catch (error) {
+          failure = error
+          failedField = field
+          break
+        }
+        if (result === false) {
+          failure = new Error(`the host settings form rejected ${field}`)
+          failedField = field
+          break
+        }
+        if (isThenable(result)) {
           try {
-            result = form.set(field, value)
+            if (await result === false) throw new Error(`the host settings form rejected ${field}`)
           } catch (error) {
             failure = error
+            failedField = field
             break
-          }
-          if (result === false) {
-            failure = new Error(`the host settings form rejected ${field}`)
-            break
-          }
-          if (result !== null && typeof result === 'object' && 'then' in result) {
-            pending.push(Promise.resolve(result as PromiseLike<unknown>).then(resolved => {
-              if (resolved === false) throw new Error(`the host settings form rejected ${field}`)
-              return resolved
-            }))
           }
         }
-        if (failure === undefined && pending.length > 0) await Promise.all(pending)
-      } catch (error) {
-        failure = error
-      } finally {
-        applying -= 1
+        transaction = reduceSettingsTransaction(transaction, { type: 'fieldWritten', field })
       }
 
       if (failure !== undefined) {
+        let rollbackFailure: unknown
+        for (const field of [...attempted].reverse()) {
+          try {
+            const result = form.set(field, fieldValue(before, field))
+            if (result === false || (isThenable(result) && await result === false)) {
+              throw new Error(`the host settings form rejected restoring ${field}`)
+            }
+          } catch (error) {
+            rollbackFailure = error
+          }
+        }
+        applying -= 1
         report(failure)
-        return false
+        const host = normalizeSettings(form.getSnapshot().value)
+        if (sameSettings(host, before)) {
+          transaction = reduceSettingsTransaction(transaction, {
+            type: 'rolledBack',
+            revision: writeRevision,
+            field: failedField,
+          })
+          current = before
+          notify()
+          return { status: 'rolledBack', field: failedField }
+        }
+        transaction = reduceSettingsTransaction(transaction, {
+          type: 'diverged',
+          revision: writeRevision,
+          field: failedField,
+          host,
+          port: before,
+        })
+        current = host
+        notify()
+        return {
+          status: 'diverged',
+          field: failedField,
+          host,
+          port: before,
+          failure: rollbackFailure ?? failure,
+        }
       }
-      commit(next)
-      return true
+      applying -= 1
+      transaction = reduceSettingsTransaction(transaction, {
+        type: 'applied',
+        revision: writeRevision,
+      })
+      current = next
+      notify()
+      return { status: 'applied' }
+      } finally {
+        release()
+      }
     },
   }
 }

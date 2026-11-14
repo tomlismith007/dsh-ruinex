@@ -1,5 +1,6 @@
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
+import { mountStyle } from '../../core/cleanup.ts'
 import type { ThemeFeature } from '../../activation.ts'
 import type { ComposerEffortPort, ComposerEffortSurfacePort } from '../../contracts/composer-effort.ts'
 import { themeLanguageOf } from '../../core/locale.ts'
@@ -389,11 +390,7 @@ export const composerEffortFeature: ThemeFeature = {
     const surface: ComposerEffortSurfacePort | undefined = env.host.composerEffortSurface
     if (port === undefined) return
 
-    const style = env.document.createElement('style')
-    style.setAttribute('data-dsc-effort-style', 'true')
-    style.textContent = STYLE
-    env.document.head.append(style)
-    env.cleanup.add(() => style.remove())
+    env.cleanup.add(mountStyle(env.document, 'data-dsc-effort-style', STYLE))
 
     // Some host builds merge effort into the model seat. The model feature
     // renders the control there; this feature only needs to publish the style.

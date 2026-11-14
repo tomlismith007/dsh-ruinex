@@ -18,6 +18,12 @@ export const inject: string[] = ['slots', 'theme', 'locale']
 function resolveHost(ctx: ThemeHostContext, document: Document): HostServices {
   try {
     const runtime = ctx as unknown as RuntimeHostContext
+    const inject = typeof runtime.inject === 'function'
+      ? runtime.inject.bind(runtime) as NonNullable<RuntimeHostContext['inject']>
+      : undefined
+    const on = typeof runtime.on === 'function'
+      ? runtime.on.bind(runtime) as NonNullable<RuntimeHostContext['on']>
+      : undefined
     const lazy: RuntimeHostContext = {
       get(name) {
         try {
@@ -28,6 +34,8 @@ function resolveHost(ctx: ThemeHostContext, document: Document): HostServices {
         }
         return (runtime as unknown as Record<string, unknown>)[name]
       },
+      ...(inject === undefined ? {} : { inject }),
+      ...(on === undefined ? {} : { on }),
     }
     return createHostServices(lazy, document)
   } catch (error) {

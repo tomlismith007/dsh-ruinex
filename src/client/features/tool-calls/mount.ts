@@ -8,6 +8,7 @@
  * and its clock stay the host's nodes, and no call row is marked, folded or
  * repainted (ADR 0023).
  */
+import { mountStyle } from '../../core/cleanup.ts'
 import type { ThemeFeature } from '../../activation.ts'
 import { observerAvailable } from '../../compat/dom-observer.ts'
 import { mountRunningLine } from './running-line.ts'
@@ -18,11 +19,7 @@ export const toolCallsFeature: ThemeFeature = {
   install(env) {
     const { document, logger, cleanup } = env
 
-    const line = document.createElement('style')
-    line.setAttribute('data-dsc-running-line-style', 'true')
-    line.textContent = runningLineCss
-    document.head.append(line)
-    cleanup.add(() => line.remove())
+    cleanup.add(mountStyle(document, 'data-dsc-running-line-style', runningLineCss))
 
     // The line reads a live transcript through the ambient observer API; a DOM
     // without it keeps the host row untouched.

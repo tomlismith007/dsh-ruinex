@@ -1,5 +1,8 @@
+import { CleanupScope } from '../../core/cleanup.ts';
 import type { Disposer } from '../../core/cleanup.ts';
+import { frameScheduler } from '../../compat/frame.ts';
 import { hostSelectors } from '../../compat/host-dom.ts';
+import { createSurfaceObserver } from '../../compat/surface-observer.ts';
 
 interface TextHighlight {
   add(range: Range): void;
@@ -15,8 +18,18 @@ interface Batch {
   readonly highlight: TextHighlight;
   readonly born: number;
   readonly start: number;
-  readonly end: number;
+  end: number;
   readonly rule: CSSStyleRule;
+}
+
+export interface ReplyStreamState {
+  readonly baseline: string;
+}
+
+export interface ReplyStreamStep {
+  readonly state: ReplyStreamState;
+  readonly action: 'seed' | 'unchanged' | 'append' | 'replay';
+  readonly start: number | null;
 }
 
 let instance = 0;
@@ -37,6 +50,15 @@ export function streamingAppendStart(previous: string, text: string): number | n
   return start > 0 && /[\uD800-\uDBFF]/u.test(text[start - 1]!) && /[\uDC00-\uDFFF]/u.test(text[start]!) ? start - 1 : start;
 }
 
+/** The append/replay decision and the baseline that produced it move together. */
+export function advanceReplyStream(state: ReplyStreamState | null, text: string): ReplyStreamStep {
+  if (state === null) return { state: { baseline: text }, action: 'seed', start: null };
+  if (text === state.baseline) return { state, action: 'unchanged', start: null };
+  const start = streamingAppendStart(state.baseline, text);
+  if (start !== null) return { state: { baseline: text }, action: 'append', start };
+  return { state: { baseline: text }, action: 'replay', start: null };
+}
+
 /** Fade new reply text through native Ranges: never wrap, clone or delay Markdown. */
 export function mountConversationStream(document: Document, report: (error: unknown) => void): Disposer {
   const view = document.defaultView;
@@ -52,13 +74,14 @@ export function mountConversationStream(document: Document, report: (error: unkn
   document.head.append(style);
   const sheet = style.sheet;
   if (!sheet) { style.remove(); return () => {}; }
-  const previous = new Map<Element, string>();
+  const previous = new Map<Element, ReplyStreamState>();
   const dirty = new Set<Element>();
   const batches: Batch[] = [];
+  const lifecycle = new CleanupScope(report);
+  const control = new AbortController();
+  lifecycle.add(() => control.abort());
   let serial = 0;
-  let frame = 0;
   let pending = false;
-  let released = false;
 
   const live = (root: Element) => {
     const marker = root.closest('[data-streaming]') ?? root.querySelector('[data-streaming]');
@@ -95,8 +118,7 @@ export function mountConversationStream(document: Document, report: (error: unkn
     }
   };
   const paint = () => {
-    frame = 0;
-    if (released) return;
+    if (control.signal.aborted) return;
     const now = view.performance.now();
     for (const root of previous.keys()) if (!live(root)) previous.delete(root);
     for (let index = batches.length - 1; index >= 0; index--) {
@@ -112,35 +134,46 @@ export function mountConversationStream(document: Document, report: (error: unkn
       const opacity = Math.round(100 - (100 - FADE_FROM) * (1 - (now - batch.born) / FADE_MS) ** 2);
       batch.rule.style.color = `color-mix(in srgb,var(--dsc-tx-text) ${opacity}%,transparent)`;
     }
-    if (batches.length) frame = view.requestAnimationFrame(paint);
+    if (batches.length) frames.schedule();
   };
-  const schedulePaint = () => { if (!frame) frame = view.requestAnimationFrame(paint); };
+  const frames = frameScheduler(paint, view);
+  const schedulePaint = () => { frames.schedule(); };
   const flush = () => {
     pending = false;
-    if (released) return;
+    if (control.signal.aborted) return;
     try {
       for (const root of dirty) {
         if (!live(root)) { previous.delete(root); continue; }
         const { text, nodes } = read(root);
-        const old = previous.get(root) ?? '';
-        const start = streamingAppendStart(old, text);
-        previous.set(root, text);
+        const prior = previous.get(root) ?? null;
+        const step = advanceReplyStream(prior, text);
+        previous.set(root, step.state);
         // React can replace a Text node or set nodeValue, which collapses live
         // Range endpoints. Rebind existing cohorts without restarting the fade.
         for (let index = batches.length - 1; index >= 0; index--) {
           const batch = batches[index]!;
           if (batch.root !== root) continue;
-          if (text.startsWith(old)) bind(batch.highlight, nodes, batch.start, batch.end);
-          else { remove(batch); batches.splice(index, 1); }
+          if (step.action === 'append' || step.action === 'unchanged') {
+            bind(batch.highlight, nodes, batch.start, batch.end);
+          } else {
+            remove(batch);
+            batches.splice(index, 1);
+          }
         }
-        if (start === null || media.matches) continue;
+        if (step.action !== 'append' || step.start === null || media.matches) continue;
+        const active = [...batches].reverse().find(batch => batch.root === root);
+        if (active !== undefined) {
+          active.end = text.length;
+          bind(active.highlight, nodes, active.start, active.end);
+          continue;
+        }
         const name = `${prefix}${++serial}`;
         const highlight = new Highlight();
-        bind(highlight, nodes, start, text.length);
+        bind(highlight, nodes, step.start, text.length);
         const index = sheet.insertRule(`body[data-dsh-deepclaude]::highlight(${name}){color:color-mix(in srgb,var(--dsc-tx-text) ${FADE_FROM}%,transparent);}`);
         const rule = sheet.cssRules[index] as CSSStyleRule;
         registry.set(name, highlight);
-        batches.push({ root, name, highlight, rule, born: view.performance.now(), start, end: text.length });
+        batches.push({ root, name, highlight, rule, born: view.performance.now(), start: step.start, end: text.length });
         // Bound work even if a provider emits unusually tiny chunks.
         while (batches.length > 32) remove(batches.shift()!);
       }
@@ -158,36 +191,38 @@ export function mountConversationStream(document: Document, report: (error: unkn
   // Seed the rendered conversation, including a reply already in progress.
   // Mounting or reloading the theme never replays the existing text.
   for (const root of document.querySelectorAll(host.markdownBody)) {
-    if (live(root)) previous.set(root, read(root).text);
+    if (live(root)) previous.set(root, { baseline: read(root).text });
   }
-  const observer = new MutationObserver(records => {
-    if (released) return;
-    for (const record of records) {
-      collect(record.target, record.type === 'attributes');
-      for (const node of record.addedNodes) collect(node);
-    }
-    if (!pending && (dirty.size || batches.length)) {
-      pending = true;
-      queueMicrotask(flush);
-    }
-  });
-  observer.observe(document.body, { subtree: true, childList: true, characterData: true,
-    attributes: true, attributeFilter: ['data-streaming'] });
+  const observer = createSurfaceObserver(document, report);
+  if (observer !== null) {
+    lifecycle.add(() => observer.dispose());
+    lifecycle.add(observer.subscribe(records => {
+      if (control.signal.aborted) return;
+      for (const record of records) {
+        if (record.type === 'attributes' && record.attributeName !== 'data-streaming') continue;
+        collect(record.target, record.type === 'attributes');
+        for (const node of record.addedNodes) collect(node);
+      }
+      if (!pending && (dirty.size || batches.length)) {
+        pending = true;
+        queueMicrotask(flush);
+      }
+    }));
+  }
   const motionChanged = () => {
     // Seed again before reenabling, so text received in reduced motion is old.
-    for (const root of previous.keys()) if (live(root)) previous.set(root, read(root).text);
+    for (const root of previous.keys()) if (live(root)) previous.set(root, { baseline: read(root).text });
     schedulePaint();
   };
   media.addEventListener('change', motionChanged);
-  return () => {
-    released = true;
-    observer.disconnect();
-    media.removeEventListener('change', motionChanged);
-    view.cancelAnimationFrame(frame);
+  lifecycle.add(() => media.removeEventListener('change', motionChanged));
+  lifecycle.add(() => {
+    frames.cancel();
     batches.forEach(remove);
     batches.length = 0;
     previous.clear();
     dirty.clear();
     style.remove();
-  };
+  });
+  return () => lifecycle.dispose();
 }

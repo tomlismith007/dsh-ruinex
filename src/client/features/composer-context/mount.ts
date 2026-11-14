@@ -1,5 +1,6 @@
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
+import { mountStyle } from '../../core/cleanup.ts'
 import type { ThemeFeature } from '../../activation.ts'
 import { observeContextMeters } from './context-meter.ts'
 import type { ComposerContextPort, ComposerContextSurfacePort } from '../../contracts/composer-context.ts'
@@ -54,10 +55,7 @@ export const composerContextFeature: ThemeFeature = {
     const port: ComposerContextPort | undefined = env.host.composerContext
     const surface: ComposerContextSurfacePort | undefined = env.host.composerContextSurface
 
-    const style = env.document.createElement('style')
-    style.setAttribute('data-dsc-context-style', 'true')
-    style.textContent = STYLE
-    env.document.head.append(style)
+    const removeStyle = mountStyle(env.document, 'data-dsc-context-style', STYLE)
 
     const stopMeters = observeContextMeters(env.document)
 
@@ -103,7 +101,7 @@ export const composerContextFeature: ThemeFeature = {
       off?.()
       unmountControl()
       stopMeters()
-      style.remove()
+      removeStyle()
       throw error
     }
 
@@ -111,7 +109,7 @@ export const composerContextFeature: ThemeFeature = {
       off?.()
       unmountControl()
       stopMeters()
-      style.remove()
+      removeStyle()
     })
   },
 }

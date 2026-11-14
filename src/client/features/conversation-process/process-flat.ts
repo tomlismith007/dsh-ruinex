@@ -21,9 +21,11 @@
  * attribute changes and structural insertions, and each subscriber re-reads only
  * what it owns. Streaming text nodes never reach the pass.
  */
+import { CleanupScope } from '../../core/cleanup.ts'
 import type { Disposer } from '../../core/cleanup.ts'
 import { ANCHOR } from '../../compat/host-dom.ts'
 import type { ProcessObserver } from './observer.ts'
+import { processPhase, type ConversationPhase } from './phase.ts'
 import {
   compactSentence,
   countProcessRows,
@@ -45,26 +47,23 @@ const GROUP = ANCHOR.stepProcessGroup
 const HEADER = ANCHOR.stepProcessHeader
 const CONTENT = ANCHOR.stepProcessContent
 const ROW = ANCHOR.chatFlowItem
-const SHIMMER = ANCHOR.shimmer
 const EXPANDED_MODE = 'data-group-expanded-mode'
 const TURN_ATTRIBUTE = 'data-chat-turn'
 const ANSWER_ROW = '[data-chat-flow-kind="assistant-step"]:not([data-chat-group-part="reasoning"])'
 
-export type Phase = 'running' | 'closed'
-
 interface ReaderChoice {
-  readonly phase: Phase
+  readonly phase: ConversationPhase
   readonly open: boolean
 }
 
 interface PressAttempt {
-  readonly phase: Phase
+  readonly phase: ConversationPhase
   readonly open: boolean
 }
 
 /** The phase a group is in, read only from the host's own shimmer mark. */
-export function phaseOf(button: Element): Phase {
-  return button.querySelector(SHIMMER) === null ? 'closed' : 'running'
+export function phaseOf(button: Element): ConversationPhase {
+  return processPhase(button.querySelector(ANCHOR.shimmer) !== null)
 }
 
 /** Whether the host itself asked for this group to stay expanded. */
@@ -95,10 +94,12 @@ export function answerFor(group: Element): boolean {
   const turn = turnOf(group)
   for (const row of group.ownerDocument.querySelectorAll(ANSWER_ROW)) {
     if (!row.isConnected || row.closest(GROUP) !== null) continue
+    if (turn !== null) {
+      if (turnOf(row) === turn) return true
+      continue
+    }
     // Bit 4 is DOCUMENT_POSITION_FOLLOWING: the row must follow the group.
     if ((group.compareDocumentPosition(row) & 4) === 0) continue
-    const owner = turnOf(row)
-    if (turn !== null && owner !== null && owner !== turn) continue
     return true
   }
   return false
@@ -159,10 +160,12 @@ export function mountProcessFlat(
   report: (error: unknown) => void,
   observer: ProcessObserver,
 ): Disposer {
-  let released = false
+  const lifecycle = new CleanupScope(report)
+  const control = new AbortController()
+  lifecycle.add(() => control.abort())
   let reentrant = false
   const choices = new WeakMap<Element, ReaderChoice>()
-  const phases = new WeakMap<Element, Phase>()
+  const phases = new WeakMap<Element, ConversationPhase>()
   const attempts = new WeakMap<Element, PressAttempt>()
   const moved: { button: HTMLButtonElement; from: boolean }[] = []
 
@@ -207,7 +210,7 @@ export function mountProcessFlat(
     } else if (span.textContent !== full) {
       span.textContent = full
     }
-    group.setAttribute(SUMMARY_ATTRIBUTE, '')
+    if (!group.hasAttribute(SUMMARY_ATTRIBUTE)) group.setAttribute(SUMMARY_ATTRIBUTE, '')
     // Measure against the room the host's own words had. A document without a
     // browsing context lays nothing out; the full sentence stays.
     const label = wordingOf(button)[0]?.parentElement ?? null
@@ -277,8 +280,8 @@ export function mountProcessFlat(
       if (typeof element.matches !== 'function') continue
       // The counted sentence is this adapter's own output. Treating it as
       // transcript structure would schedule another pass for every write.
-      if (element.matches(`.${SUMMARY_CLASS}, [${SUMMARY_WORDS_ATTRIBUTE}]`)) continue
-      if (element.closest(`.${SUMMARY_CLASS}, [${SUMMARY_WORDS_ATTRIBUTE}]`) !== null) continue
+      if (element.matches(`.${SUMMARY_CLASS}, .${SUMMARY_CLASS}-measure, [${SUMMARY_WORDS_ATTRIBUTE}], [${SUMMARY_FIT_ATTRIBUTE}]`)) continue
+      if (element.closest(`.${SUMMARY_CLASS}, .${SUMMARY_CLASS}-measure, [${SUMMARY_WORDS_ATTRIBUTE}], [${SUMMARY_FIT_ATTRIBUTE}]`) !== null) continue
       if (element.matches(`${ROW}, ${GROUP}`)) return true
       if (element.closest(HEADER) !== null) return true
       if (element.querySelector(GROUP) !== null) return true
@@ -294,7 +297,7 @@ export function mountProcessFlat(
   ))
 
   const run = () => {
-    if (released) return
+    if (control.signal.aborted) return
     for (const group of document.querySelectorAll(GROUP)) {
       try {
         passGroup(group)
@@ -305,7 +308,7 @@ export function mountProcessFlat(
   }
 
   const onReaderClick = (event: Event) => {
-    if (released) return
+    if (control.signal.aborted) return
     if (reentrant) return
     const target = event.target as Element | null
     if (target === null || typeof target.closest !== 'function') return
@@ -320,17 +323,14 @@ export function mountProcessFlat(
     })
   }
 
-  const unsubscribe = observer.subscribe(records => {
+  lifecycle.add(observer.subscribe(records => {
     if (interesting(records)) run()
-  })
+  }))
   document.addEventListener('click', onReaderClick, true)
+  lifecycle.add(() => document.removeEventListener('click', onReaderClick, true))
   run()
 
-  return () => {
-    if (released) return
-    released = true
-    unsubscribe()
-    document.removeEventListener('click', onReaderClick, true)
+  lifecycle.add(() => {
     // Put each moved disclosure back where it was, but only while it still sits
     // where this adapter left it; a later reader click wins over the restore.
     for (const entry of [...moved].reverse()) {
@@ -350,5 +350,6 @@ export function mountProcessFlat(
         words.removeAttribute(WORDS_ATTRIBUTE)
       }
     }
-  }
+  })
+  return () => lifecycle.dispose()
 }

@@ -15,6 +15,8 @@ import type { SessionUsage } from './fold.ts'
 /** One session's folded state, as it survives a host restart. */
 export interface CachedSession {
   readonly revision: string
+  /** Bytes in the log when {@link consumed} was cut; absent in older caches. */
+  readonly size: number | null
   readonly consumed: number
   readonly usage: SessionUsage
   readonly workspace: string
@@ -55,9 +57,11 @@ function readSession(value: unknown): CachedSession | null {
   if (!isRecord(value)) return null
   const { revision, consumed, workspace } = value
   if (typeof revision !== 'string' || !isCount(consumed) || typeof workspace !== 'string') return null
+  const size = value.size
+  if (size !== undefined && size !== null && !isCount(size)) return null
   const usage = readUsage(value.usage)
   if (usage === null) return null
-  return { revision, consumed, usage, workspace }
+  return { revision, size: typeof size === 'number' ? size : null, consumed, usage, workspace }
 }
 
 /**

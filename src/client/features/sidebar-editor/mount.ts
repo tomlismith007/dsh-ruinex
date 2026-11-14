@@ -1,5 +1,6 @@
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
+import { mountStyle } from '../../core/cleanup.ts'
 import type { ThemeFeature } from '../../activation.ts'
 import type { SidebarPanelsPort, SidebarPanelsSurfacePort } from '../../contracts/sidebar-panels.ts'
 import { themeLanguageOf } from '../../core/locale.ts'
@@ -137,10 +138,7 @@ export const sidebarEditorFeature: ThemeFeature = {
     const surface: SidebarPanelsSurfacePort | undefined = env.host.sidebarPanelsSurface
     if (port === undefined || surface === undefined) return
 
-    const style = env.document.createElement('style')
-    style.setAttribute('data-dsc-sidebar-editor-style', 'true')
-    style.textContent = STYLE
-    env.document.head.append(style)
+    const removeStyle = mountStyle(env.document, 'data-dsc-sidebar-editor-style', STYLE)
 
     const state = createState()
     let previousFocus: HTMLElement | null = null
@@ -201,7 +199,7 @@ export const sidebarEditorFeature: ThemeFeature = {
         offPort()
         root.unmount()
         container.remove()
-        style.remove()
+        removeStyle()
         throw error
       }
     }
@@ -220,7 +218,7 @@ export const sidebarEditorFeature: ThemeFeature = {
         for (const row of env.document.querySelectorAll<HTMLElement>('.dsc-sidebar-action-row, [data-dsc-edit-sidebar]')) row.remove()
         root.unmount()
         container.remove()
-        style.remove()
+        removeStyle()
       }
     })
   },

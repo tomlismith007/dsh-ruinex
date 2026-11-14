@@ -4,7 +4,7 @@
  * streak.
  */
 import { localDayKey, shiftDayKey, USAGE_VERSION, usageWindowStart } from '../../shared/usage.ts'
-import type { UsageDay, UsageSnapshot, UsageWorkspace } from '../../shared/usage.ts'
+import type { UsageDay, UsageRecoveryReason, UsageSnapshot, UsageWorkspace } from '../../shared/usage.ts'
 import type { SessionUsage } from './fold.ts'
 
 /** A folded session plus the folder it belongs to; an unknown folder is empty. */
@@ -17,6 +17,8 @@ export interface SnapshotOptions {
   readonly now: number
   /** Sessions still waiting for a fold; the card polls faster while non-zero. */
   readonly pending: number
+  /** A cached offset that this pass had to discard. */
+  readonly recovery?: UsageRecoveryReason | null
 }
 
 /** Consecutive active days ending today, or yesterday while today is still quiet. */
@@ -97,6 +99,7 @@ export function buildSnapshot(sessions: Iterable<SnapshotSession>, options: Snap
       streak: streakOf(active, today),
     },
     pending: options.pending,
+    recovery: options.recovery ?? null,
     computedAt: options.now,
   }
 }

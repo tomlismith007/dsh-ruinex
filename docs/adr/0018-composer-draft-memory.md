@@ -20,7 +20,7 @@ The host already keeps a New Session's text draft, but only for the exact sessio
 
 - `tests/composer-memory.test.ts` (10 tests) mounts the runtime over a host-shaped hero in jsdom with a fake store: typed text is snapshotted under the hero session id, pasted files are snapshotted before the host clears the transfer, an empty composer offers and restores a snapshot (`execCommand` fallback), a failed replay keeps the copy panel and the snapshot, host-restored text offers attachments only, a different session offers its newest snapshot, discarding a previous snapshot hides it without deleting it, the same session turning active clears its snapshot, teardown removes the chip and stops capturing, and the store's clamp/prune path holds its caps.
 - `src/client/compat/composer-memory-dom.ts` is the only new module that owns a `MutationObserver`; `scripts/check-architecture.mjs` allows it explicitly. The runtime reads host DOM hooks only (`data-phase`, `data-conversation-session`, `data-composer-card`, `data-composer-input`, the hidden file input) and calls no host session/composer service.
-- `npm run check`: typecheck, architecture, mascot, both port checks, build, 221 tests, and the 1.5 MB bundle gate (`Client bundle is 724885 bytes`).
+- `npm run check`: typecheck, architecture, both port checks, build, tests, and the 1.5 MB bundle gate.
 
 ## Rejected
 

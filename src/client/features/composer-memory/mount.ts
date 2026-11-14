@@ -6,17 +6,14 @@
  * feature's cleanup scope.
  */
 
+import { mountStyle } from '../../core/cleanup.ts'
 import type { ThemeFeature, ThemeFeatureEnvironment } from '../../activation.ts'
 import { DRAFT_MEMORY_CSS } from '../../theme/composer-memory.ts'
 import { mountComposerMemory } from './runtime.ts'
 import { openDraftMemory } from './store.ts'
 
 async function installComposerMemory(env: ThemeFeatureEnvironment): Promise<void> {
-  const style = env.document.createElement('style')
-  style.setAttribute('data-dsc-draft-memory-style', 'true')
-  style.textContent = DRAFT_MEMORY_CSS
-  env.document.head.append(style)
-  env.cleanup.add(() => style.remove())
+  env.cleanup.add(mountStyle(env.document, 'data-dsc-draft-memory-style', DRAFT_MEMORY_CSS))
 
   const store = await openDraftMemory()
   if (store === undefined) return

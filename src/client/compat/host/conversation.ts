@@ -3,9 +3,6 @@ import type {
   ConversationHeaderSurfacePort,
   HeaderSnapshot,
 } from '../../contracts/conversation-header.ts'
-import type { ConversationNoticesSurfacePort } from '../../contracts/conversation-notices.ts'
-import type { ConversationScrollSurfacePort } from '../../contracts/conversation-scroll.ts'
-import { createLazySurfaceObserver } from './context.ts'
 import { persistMount } from '../../core/persistent.ts'
 
 function readHeaderSnapshot(document: Document): HeaderSnapshot {
@@ -63,31 +60,3 @@ export function createConversationHeaderSurface(document: Document): Conversatio
     },
   }
 }
-
-
-export function createConversationNoticesSurface(document: Document): ConversationNoticesSurfacePort {
-  const root = document.querySelector<HTMLElement>('[data-slot="main.conversation"]') ?? document.body
-  const surface = createLazySurfaceObserver(root, document)
-  return {
-    toolCalls() {
-      return [...root.querySelectorAll<HTMLElement>('[data-chat-flow-kind="tool-call"], [data-chat-call-id]')]
-    },
-    notices() {
-      return [...root.querySelectorAll<HTMLElement>('[data-plan-notice], [data-plan], [data-task-notice]')]
-    },
-    subscribe: surface.subscribe,
-  }
-}
-
-export function createConversationScrollSurface(document: Document): ConversationScrollSurfacePort {
-  const root = document.querySelector<HTMLElement>('[data-slot="main.conversation"]') ?? document.body
-  const surface = createLazySurfaceObserver(root, document)
-  return {
-    scrollers() {
-      return [...root.querySelectorAll<HTMLElement>('[data-conversation-scroll]')]
-    },
-    subscribe: surface.subscribe,
-  }
-}
-
-

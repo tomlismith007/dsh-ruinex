@@ -39,6 +39,7 @@ export interface UsageCopy {
   readonly less: string
   readonly more: string
   readonly pending: string
+  readonly recovered: string
   readonly empty: string
   /** Gutter labels for Monday, Wednesday and Friday. */
   readonly weekdays: readonly [string, string, string]
@@ -78,6 +79,7 @@ export function copyOf(language: ThemeLanguage): UsageCopy {
       less: '少',
       more: '多',
       pending: '统计中',
+      recovered: '已重新统计',
       empty: '还没有用量记录',
       weekdays: ['一', '三', '五'],
       weekdayNames: ['日', '一', '二', '三', '四', '五', '六'],
@@ -112,6 +114,7 @@ export function copyOf(language: ThemeLanguage): UsageCopy {
     less: 'Less',
     more: 'More',
     pending: 'Counting',
+    recovered: 'Recounted',
     empty: 'No usage yet',
     weekdays: ['M', 'W', 'F'],
     weekdayNames: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],

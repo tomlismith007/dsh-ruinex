@@ -54,7 +54,6 @@ export const Config = Schema === null
   ? undefined
   : Schema.object({
       enabled: editable(Schema.boolean().default(true)),
-      density: editable(Schema.string().default('comfortable')),
       features: editable(Schema.any().default({})),
       accent: editable(Schema.string().default('')),
       radius: editable(Schema.number().default(0)),

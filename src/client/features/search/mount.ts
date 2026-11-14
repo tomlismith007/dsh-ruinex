@@ -1,5 +1,6 @@
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
+import { mountStyle } from '../../core/cleanup.ts'
 import type { ThemeFeature } from '../../activation.ts'
 import { SearchSurface } from './SearchSurface.tsx'
 
@@ -271,10 +272,7 @@ export const searchFeature: ThemeFeature = {
       target?.focus()
     }
 
-    const style = document.createElement('style')
-    style.setAttribute('data-dsc-search-style', 'true')
-    style.textContent = SEARCH_CSS
-    document.head.append(style)
+    const removeStyle = mountStyle(document, 'data-dsc-search-style', SEARCH_CSS)
 
     const container = document.createElement('div')
     document.body.append(container)
@@ -287,7 +285,7 @@ export const searchFeature: ThemeFeature = {
     } catch (error) {
       root.unmount()
       container.remove()
-      style.remove()
+      removeStyle()
       throw error
     }
 
@@ -307,7 +305,7 @@ export const searchFeature: ThemeFeature = {
         for (const entry of document.querySelectorAll<HTMLElement>('[data-dsc-search-entry]')) entry.remove()
         root.unmount()
         container.remove()
-        style.remove()
+        removeStyle()
         listeners.clear()
       }
     })

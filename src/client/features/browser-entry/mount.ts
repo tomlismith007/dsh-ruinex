@@ -1,3 +1,4 @@
+import { mountStyle } from '../../core/cleanup.ts'
 import type { ThemeFeature } from '../../activation.ts'
 import type { BrowserEntryPort } from '../../contracts/browser-entry.ts'
 import { persistMount } from '../../core/persistent.ts'
@@ -49,10 +50,7 @@ export const browserEntryFeature: ThemeFeature = {
     const port: BrowserEntryPort | undefined = env.host.browserEntry
     if (port === undefined || !port.available) return
 
-    const style = env.document.createElement('style')
-    style.setAttribute('data-dsc-browser-style', 'true')
-    style.textContent = STYLE
-    env.document.head.append(style)
+    const removeStyle = mountStyle(env.document, 'data-dsc-browser-style', STYLE)
 
     const button = env.document.createElement('button')
     button.type = 'button'
@@ -68,7 +66,7 @@ export const browserEntryFeature: ThemeFeature = {
 
     env.cleanup.add(() => {
       unmount()
-      style.remove()
+      removeStyle()
     })
   },
 }

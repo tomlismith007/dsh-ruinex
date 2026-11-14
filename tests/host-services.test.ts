@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { createHostServices } from '../src/client/compat/host-services.ts'
 import type { RuntimeHostContext } from '../src/client/compat/host/context.ts'
-import { DEFAULT_FEATURE_FLAGS } from '../src/client/contracts/settings.ts'
+import { DEFAULT_APPEARANCE, DEFAULT_FEATURE_FLAGS } from '../src/client/contracts/settings.ts'
 
-test('host services adapt settings and search catalogs without writing session state', () => {
+test('host services adapt settings and search catalogs without writing session state', async () => {
   const document = new JSDOM(
     '<!doctype html><html><head></head><body><aside data-slot="sidebar"><button id="new-session">新会话</button></aside><section data-slot="settings.section"></section></body></html>',
   ).window.document
@@ -13,7 +13,7 @@ test('host services adapt settings and search catalogs without writing session s
   const opened: string[] = []
   const panels: string[] = []
   const form = {
-    value: { enabled: true, density: 'compact' },
+    value: { enabled: true },
     getSnapshot() {
       return { value: this.value }
     },
@@ -60,10 +60,9 @@ test('host services adapt settings and search catalogs without writing session s
 
   assert.equal(services.settings.getSnapshot(), services.settings.getSnapshot())
   assert.equal(services.settings.getSnapshot().enabled, true)
-  assert.equal(services.settings.getSnapshot().density, 'compact')
   assert.equal(services.settings.getSnapshot().features['sidebar-search'], true)
-  services.settings.write({ enabled: false, density: 'comfortable' })
-  assert.deepEqual(writes, [['enabled', false], ['density', 'comfortable']])
+  await services.settings.write({ enabled: false })
+  assert.deepEqual(writes, [['enabled', false]])
 
   const snapshot = services.search.getSnapshot()
   assert.deepEqual(snapshot.recent.map(item => item.id), ['s1', 's2'])
@@ -122,7 +121,7 @@ test('the settings fallback mounts into a visible host and reports once without 
 
 test('settings survive a reload through the host config form', async () => {
   const form = {
-    value: { enabled: true, density: 'comfortable' } as Record<string, unknown>,
+    value: { enabled: true } as Record<string, unknown>,
     getSnapshot() {
       return { value: this.value }
     },
@@ -140,12 +139,12 @@ test('settings survive a reload through the host config form', async () => {
   const first = new JSDOM('<!doctype html><html><body></body></html>').window.document
   const before = createHostServices(context, first)
   assert.ok(before.settings)
-  assert.equal(await before.settings.write({
+  assert.equal((await before.settings.write({
     accent: '#123456',
     radius: 12,
     font: 'Inter',
     features: { ...DEFAULT_FEATURE_FLAGS, 'sidebar-search': false },
-  }), true)
+  })).status, 'applied')
 
   const second = new JSDOM('<!doctype html><html><body></body></html>').window.document
   const after = createHostServices(context, second)
@@ -155,7 +154,6 @@ test('settings survive a reload through the host config form', async () => {
   assert.equal(snapshot.radius, 12)
   assert.equal(snapshot.font, 'Inter')
   assert.equal(snapshot.features['sidebar-search'], false)
-  assert.equal(snapshot.features['sidebar-groups'], false)
 })
 
 test('a rejected host write keeps the last persisted snapshot and reports once', async () => {
@@ -179,11 +177,10 @@ test('a rejected host write keeps the last persisted snapshot and reports once',
       configForms: { get: id => id === 'ui-skin-deepclaude' ? form : undefined },
     }, document)
     assert.ok(services.settings)
-    assert.equal(await services.settings.write({ enabled: false, density: 'compact', accent: '#123456' }), false)
-    assert.equal(await services.settings.write({ enabled: false, density: 'compact' }), false)
+    assert.equal((await services.settings.write({ enabled: false, accent: '#123456' })).status, 'rolledBack')
+    assert.equal((await services.settings.write({ enabled: false })).status, 'rolledBack')
     const snapshot = services.settings.getSnapshot()
     assert.equal(snapshot.enabled, true)
-    assert.equal(snapshot.density, 'comfortable')
     assert.notEqual(snapshot.accent, '#123456')
     assert.equal(errors.length, 1)
   } finally {
@@ -191,11 +188,133 @@ test('a rejected host write keeps the last persisted snapshot and reports once',
   }
 })
 
+test('a partial settings write restores every field it already changed', async () => {
+  const document = new JSDOM('<!doctype html><html><body></body></html>').window.document
+  const writes: [string, unknown][] = []
+  const form = {
+    value: { enabled: true } as Record<string, unknown>,
+    getSnapshot() {
+      return { value: this.value }
+    },
+    subscribe() {
+      return () => {}
+    },
+    set(field: string, value: unknown) {
+      writes.push([field, value])
+      this.value = { ...this.value, [field]: value }
+      if (field === 'accent' && value === '#123456') throw new Error('accent is unavailable')
+      return true
+    },
+  }
+  const services = createHostServices({
+    configForms: { get: id => id === 'ui-skin-deepclaude' ? form : undefined },
+  }, document)
+  assert.ok(services.settings)
+
+  const outcome = await services.settings.write({ enabled: false, accent: '#123456' })
+
+  assert.equal(outcome.status, 'rolledBack')
+  assert.deepEqual(writes, [
+    ['enabled', false],
+    ['accent', '#123456'],
+    ['accent', DEFAULT_APPEARANCE.accent],
+    ['enabled', true],
+  ])
+  assert.equal(form.value.enabled, true)
+  assert.equal(form.value.accent, DEFAULT_APPEARANCE.accent)
+  assert.equal(services.settings.getSnapshot().enabled, true)
+  assert.equal(services.settings.getSnapshot().accent, DEFAULT_APPEARANCE.accent)
+})
+
+test('a failed rollback exposes both sides of a settings divergence', async () => {
+  const document = new JSDOM('<!doctype html><html><body></body></html>').window.document
+  const form = {
+    value: { enabled: true } as Record<string, unknown>,
+    getSnapshot() {
+      return { value: this.value }
+    },
+    subscribe() {
+      return () => {}
+    },
+    set(field: string, value: unknown) {
+      if (field === 'accent') {
+        this.value = { ...this.value, accent: '#123456' }
+        throw new Error('accent is unavailable')
+      }
+      if (field === 'enabled' && value === true) {
+        throw new Error('enabled cannot be restored')
+      }
+      this.value = { ...this.value, [field]: value }
+      return true
+    },
+  }
+  const services = createHostServices({
+    configForms: { get: id => id === 'ui-skin-deepclaude' ? form : undefined },
+  }, document)
+  assert.ok(services.settings)
+
+  const outcome = await services.settings.write({ enabled: false, accent: '#123456' })
+
+  assert.equal(outcome.status, 'diverged')
+  if (outcome.status !== 'diverged') return
+  assert.equal(outcome.port.enabled, true)
+  assert.equal(outcome.port.accent, DEFAULT_APPEARANCE.accent)
+  assert.equal(outcome.host.enabled, false)
+  assert.equal(outcome.host.accent, '#123456')
+  assert.deepEqual(services.settings.getSnapshot(), outcome.host)
+})
+
+test('overlapping settings writes apply in order without an older commit', async () => {
+  const document = new JSDOM('<!doctype html><html><body></body></html>').window.document
+  let release = (): void => {}
+  const gate = new Promise<void>(resolve => { release = resolve })
+  const writes: [string, unknown][] = []
+  const form = {
+    value: { enabled: true } as Record<string, unknown>,
+    getSnapshot() {
+      return { value: this.value }
+    },
+    subscribe() {
+      return () => {}
+    },
+    set(field: string, value: unknown) {
+      writes.push([field, value])
+      if (field === 'enabled') {
+        return gate.then(() => {
+          this.value = { ...this.value, enabled: value }
+          return true
+        })
+      }
+      this.value = { ...this.value, [field]: value }
+      return true
+    },
+  }
+  const services = createHostServices({
+    configForms: { get: id => id === 'ui-skin-deepclaude' ? form : undefined },
+  }, document)
+  assert.ok(services.settings)
+
+  const first = services.settings.write({ enabled: false })
+  const second = services.settings.write({ accent: '#123456' })
+  await new Promise(resolve => setTimeout(resolve, 0))
+  assert.deepEqual(writes, [['enabled', false]])
+
+  release()
+  assert.equal((await first).status, 'applied')
+  assert.equal((await second).status, 'applied')
+  assert.deepEqual(writes, [['enabled', false], ['accent', '#123456']])
+  assert.equal(services.settings.getSnapshot().enabled, false)
+  assert.equal(services.settings.getSnapshot().accent, '#123456')
+})
+
 test('a partial feature write persists the merged map and isolates listener failures', async () => {
   const document = new JSDOM('<!doctype html><html><body></body></html>').window.document
   const writes: [string, unknown][] = []
   const form = {
-    value: { enabled: true, density: 'comfortable', features: { 'sidebar-search': false, 'sidebar-groups': false } } as Record<string, unknown>,
+    value: {
+      enabled: true,
+      features: { 'sidebar-search': false, 'sidebar-groups': false, 'conversation-notices': true },
+    } as Record<string, unknown>,
     getSnapshot() {
       return { value: this.value }
     },
@@ -222,7 +341,7 @@ test('a partial feature write persists the merged map and isolates listener fail
   const original = console.error
   console.error = (...args: unknown[]) => { errors.push(args) }
   try {
-    assert.equal(await services.settings.write({ features: { mascot: false } }), true)
+    assert.equal((await services.settings.write({ features: { 'composer-memory': false } })).status, 'applied')
   } finally {
     console.error = original
   }
@@ -232,7 +351,8 @@ test('a partial feature write persists the merged map and isolates listener fail
   const persisted = writes[0]?.[1] as Record<string, boolean>
   assert.equal(persisted['sidebar-search'], false)
   assert.equal(persisted['sidebar-groups'], false)
-  assert.equal(persisted.mascot, false)
+  assert.equal(persisted['conversation-notices'], true)
+  assert.equal(persisted['composer-memory'], false)
   assert.equal(persisted['tool-calls'], true)
   assert.deepEqual(seen, ['bad', 'good'])
   assert.match(String(errors[0]?.[0]), /settings listener failed/)
@@ -240,7 +360,7 @@ test('a partial feature write persists the merged map and isolates listener fail
 
 test('an external host form change reaches the theme settings', () => {
   const document = new JSDOM('<!doctype html><html><body></body></html>').window.document
-  let value: Record<string, unknown> = { enabled: true, density: 'comfortable' }
+  let value: Record<string, unknown> = { enabled: true }
   let listener: (() => void) | undefined
   const form = {
     getSnapshot() {
@@ -259,11 +379,11 @@ test('an external host form change reaches the theme settings', () => {
     configForms: { get: id => id === 'ui-skin-deepclaude' ? form : undefined },
   }, document)
   assert.ok(services.settings)
-  assert.equal(services.settings.getSnapshot().density, 'comfortable')
+  assert.equal(services.settings.getSnapshot().enabled, true)
 
-  value = { ...value, density: 'compact', enabled: false }
+  value = { ...value, accent: '#123456', enabled: false }
   listener?.()
-  assert.equal(services.settings.getSnapshot().density, 'compact')
+  assert.equal(services.settings.getSnapshot().accent, '#123456')
   assert.equal(services.settings.getSnapshot().enabled, false)
 })
 

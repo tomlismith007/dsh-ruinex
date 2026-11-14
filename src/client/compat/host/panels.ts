@@ -1,18 +1,8 @@
 import type { RawSidebarTab, RemoteWorkspacePaths, RuntimeHostContext } from './context.ts'
 import { service } from './context.ts'
 import type { RightPanelRect, SidebarRightPort, SidebarTabRecord } from '../../contracts/right-panel.ts'
-import type { BottomWorkbenchPort } from '../../contracts/bottom-workbench.ts'
 import type { BrowserEntryPort } from '../../contracts/browser-entry.ts'
 import type { FileActionOutcome, FileActionsPort } from '../../contracts/file-actions.ts'
-
-export function createBottomWorkbenchPort(context: RuntimeHostContext): BottomWorkbenchPort {
-  const sidebarPlugin = service(context, 'betterSidebar')
-  const available = sidebarPlugin !== undefined && sidebarPlugin !== null
-  const features = Array.isArray(sidebarPlugin?.features)
-    ? sidebarPlugin.features.filter((item): item is string => typeof item === 'string')
-    : []
-  return { getSnapshot: () => ({ available, features }) }
-}
 
 /**
  * Reach the workspace-path remote without naming `remote.session` in the client

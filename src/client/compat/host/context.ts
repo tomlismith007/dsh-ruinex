@@ -62,6 +62,12 @@ export interface ListStore<T> {
 /** The live event feed a session binding exposes; only `subscribe` is used. */
 export interface SessionBindingLike {
   readonly eventSource?: ListStore<unknown>
+  readonly session?: {
+    getSnapshot?(): { readonly subagent?: unknown; readonly blank?: boolean }
+    readonly projections?: {
+      faceOf?(key: string): ListStore<unknown>
+    }
+  }
 }
 
 /** The chat target a conversation binding exposes; read-only structural view. */
@@ -76,6 +82,27 @@ export interface RawSidebarTab {
   readonly tabId?: string
   readonly kind?: string
   readonly contentId?: string
+}
+
+/** The account snapshot the host publishes to the settings launcher. */
+export interface HostAccountSnapshot {
+  readonly view?: {
+    readonly status?: string
+  }
+  readonly details?: {
+    readonly profile?: {
+      readonly status?: string
+      readonly value?: {
+        readonly name?: string
+        readonly contact?: string
+        readonly avatarUrl?: string
+      }
+    }
+  }
+}
+
+export interface HostAccountUi {
+  getSnapshot(): HostAccountSnapshot
 }
 
 /** The host's right-sidebar controller; only `openTab` is guaranteed. */
@@ -121,10 +148,33 @@ export interface RuntimeHostContext {
     selectPanel?(id: string): void
   }
   readonly get?: (name: string) => unknown
-  readonly betterSidebar?: { readonly version?: string; readonly features?: readonly string[] }
-  readonly remote?: { readonly session?: RemoteWorkspacePaths }
+  /** Wait for services that a host plugin registers after this client loads. */
+  readonly inject?: (
+    dependencies: readonly string[],
+    run: (context: RuntimeHostContext) => (() => void) | void,
+  ) => unknown
+  readonly remote?: {
+    readonly session?: RemoteWorkspacePaths
+    readonly agentTeams?: {
+      setEnabled?(
+        sessionId: string,
+        enabled: boolean,
+      ): Promise<
+        | { readonly ok: true; readonly value?: unknown }
+        | { readonly ok: false; readonly error: { readonly code: string; readonly message: string } }
+      >
+    }
+  }
   readonly sidebarRight?: RawSidebarRight
   readonly sidebarRightTabs?: { get?(kind: string): unknown }
+  readonly accountUi?: HostAccountUi
+  readonly theme?: {
+    getTheme(): {
+      readonly active?: { readonly colorScheme?: string }
+    }
+    setTheme(id: string): void
+  }
+  readonly on?: (event: string, listener: (...args: unknown[]) => void) => unknown
   readonly uiSession?: {
     readonly sessionStatus?: ListStore<ReadonlyMap<string, SessionStatus>>
     readonly currentSessionId?: string | null
@@ -199,7 +249,7 @@ export interface SettingsShellHandle {
 export type SettingsShellStoreDecl = SettingsShellHandle | (() => SettingsShellHandle)
 
 /** Read a Cordis service without requiring it in the client fiber's inject list. */
-type ServiceName = Exclude<keyof RuntimeHostContext, 'get'>
+type ServiceName = Exclude<keyof RuntimeHostContext, 'get' | 'inject'>
 export function service<K extends ServiceName>(context: RuntimeHostContext, name: K): RuntimeHostContext[K] | undefined {
   try {
     const get = context.get

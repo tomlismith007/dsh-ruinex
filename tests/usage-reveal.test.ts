@@ -30,6 +30,7 @@ function snapshotOf(tokens: number): UsageSnapshot {
       streak: 1,
     },
     pending: 0,
+    recovery: null,
     computedAt: NOON,
   }
 }

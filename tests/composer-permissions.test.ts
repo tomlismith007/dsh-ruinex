@@ -111,9 +111,23 @@ test('permission card lists risk levels, writes selection, and restores the nati
   assert.equal(document.querySelector('[role="dialog"]'), null)
   assert.equal(trigger.getAttribute('aria-expanded'), 'false')
 
+  await act(async () => trigger.click())
+  await act(async () => trigger.dispatchEvent(new document.defaultView!.Event('pointerdown', { bubbles: true })))
+  assert.equal(trigger.getAttribute('aria-expanded'), 'true', 'an inside press keeps the card open')
+  await act(async () => document.dispatchEvent(new document.defaultView!.KeyboardEvent('keydown', { key: 'Escape', cancelable: true })))
+  assert.equal(trigger.getAttribute('aria-expanded'), 'false')
+  assert.equal(document.activeElement, trigger)
+  await act(async () => trigger.click())
+  await act(async () => document.body.dispatchEvent(new document.defaultView!.Event('pointerdown', { bubbles: true })))
+  assert.equal(trigger.getAttribute('aria-expanded'), 'false', 'an outside press closes the card')
+
+  await act(async () => trigger.click())
   act(() => dispose?.())
   assert.equal(document.querySelector('[data-dsc-permission]'), null)
   assert.equal(native.hidden, false)
+  const escape = new document.defaultView!.KeyboardEvent('keydown', { key: 'Escape', cancelable: true })
+  document.dispatchEvent(escape)
+  assert.equal(escape.defaultPrevented, false, 'unmount removes the Escape listener')
 })
 
 test('missing permission host leaves the native picker visible', () => {

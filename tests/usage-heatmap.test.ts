@@ -16,7 +16,7 @@ import { createUsageSource } from '../src/client/features/usage-heatmap/source.t
 import { copyOf } from '../src/client/features/usage-heatmap/copy.ts'
 import { ioSlices, ringGradient, wholePercents, workspaceSlices } from '../src/client/features/usage-heatmap/Distribution.tsx'
 import { UsageHeatmap } from '../src/client/features/usage-heatmap/Heatmap.tsx'
-import { niceMax, weekView } from '../src/client/features/usage-heatmap/WeekChart.tsx'
+import { weekView } from '../src/client/features/usage-heatmap/WeekChart.tsx'
 import { formatTokens, levelOf } from '../src/client/features/usage-heatmap/format.ts'
 import { EMPTY_SESSION_USAGE, foldEvents, rawTokens } from '../src/host/usage/fold.ts'
 import { buildSnapshot } from '../src/host/usage/snapshot.ts'
@@ -25,6 +25,7 @@ import { mountUsage, resolveUsageCachePath } from '../src/host/usage/service.ts'
 import {
   localDayKey,
   readUsageSnapshot,
+  sameUsageSnapshot,
   shiftDayKey,
   USAGE_PATH,
   USAGE_VERSION,
@@ -165,8 +166,13 @@ test('the snapshot windows the days, keeps whole-history totals and ends the str
 test('a snapshot a reader can see unchanged is not drawn again', () => {
   const body = buildSnapshot([session([[dayAt(0), 12, 1]])], { now: NOON, pending: 0 })
   const parsed = readUsageSnapshot(JSON.parse(JSON.stringify(body)))
+  const legacy = JSON.parse(JSON.stringify(body)) as Record<string, unknown>
+  delete legacy.recovery
 
   assert.deepEqual(parsed, body)
+  assert.deepEqual(readUsageSnapshot(legacy), body)
+  assert.equal(sameUsageSnapshot(body, { ...body, recovery: 'revisionChanged' }), false)
+  assert.equal(readUsageSnapshot({ ...JSON.parse(JSON.stringify(body)), recovery: 'unknown' }), null)
   assert.equal(readUsageSnapshot({ ...JSON.parse(JSON.stringify(body)), version: 9 }), null)
   assert.equal(readUsageSnapshot({ ...JSON.parse(JSON.stringify(body)), days: [['2026-11-03', -1]] }), null)
   assert.equal(readUsageSnapshot({ ...JSON.parse(JSON.stringify(body)), totals: {} }), null)
@@ -647,6 +653,19 @@ test('the card draws 26 weeks, two rings and seven bars from the host snapshot',
   assert.equal(waitingLines.match(/<span/g)?.length, 1)
 })
 
+test('the card names the recount that recovered an invalid fold offset', () => {
+  const snapshot = buildSnapshot(
+    [session([[dayAt(0), 42, 1]])],
+    { now: NOON, pending: 0, recovery: 'revisionChanged' },
+  )
+  const markup = renderToStaticMarkup(createElement(UsageHeatmap, { snapshot, language: 'zh', now: NOON }))
+
+  assert.match(markup, /data-state="recovered"/)
+  assert.match(markup, /data-recovery="revisionChanged"/)
+  assert.match(markup, /已重新统计/)
+  assert.doesNotMatch(markup, /统计中/)
+})
+
 test('the card arms one reveal on the first snapshot and none while waiting', () => {
   const snapshot: UsageSnapshot = buildSnapshot(
     [session([[dayAt(0), 1_000, 1], [dayAt(1), 250, 1]], { workspace: 'dsh-deepclaude' })],
@@ -711,9 +730,10 @@ test('the week view fills quiet days, finds the peak and rounds the axis', () =>
   assert.equal(view.bars[6]?.percent, 100)
   assert.equal(view.step, 5)
   assert.deepEqual(view.ticks, [20, 15, 10, 5, 0])
-  assert.equal(niceMax(20), 20)
-  assert.equal(niceMax(0), 1)
-  assert.equal(niceMax(124_800_000), 125_000_000)
+  assert.equal(view.max, 20)
+  assert.equal(weekView([], NOON, 'zh').max, 1)
+  assert.equal(weekView([[dayAt(0), 124_800_000]], NOON, 'en').max, 125_000_000)
+  assert.equal(weekView([], NOON, 'en').bars[6]?.weekday, 'Tue')
 })
 
 test('the axis labels every step and rules the top reading', () => {

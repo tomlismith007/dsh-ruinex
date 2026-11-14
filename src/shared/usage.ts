@@ -49,6 +49,9 @@ export interface UsageTotals {
   readonly streak: number
 }
 
+/** Why a cached fold offset was discarded and recounted. */
+export type UsageRecoveryReason = 'revisionChanged' | 'offsetOutOfRange'
+
 /** One snapshot of the fold, as the card receives it. */
 export interface UsageSnapshot {
   readonly version: number
@@ -57,6 +60,8 @@ export interface UsageSnapshot {
   readonly workspaces: readonly UsageWorkspace[]
   readonly totals: UsageTotals
   readonly pending: number
+  /** Set for the pass that recounted an invalid cached offset. */
+  readonly recovery?: UsageRecoveryReason | null
   readonly computedAt: number
 }
 
@@ -178,16 +183,19 @@ export function readUsageSnapshot(value: unknown): UsageSnapshot | null {
   const workspaces = readWorkspaces(body['workspaces'])
   const totals = readTotals(body['totals'])
   const pending = body['pending']
+  const recovery = body['recovery'] ?? null
   const computedAt = body['computedAt']
   if (days === null || workspaces === null || totals === null || !isCount(pending)) return null
+  if (recovery !== null && recovery !== 'revisionChanged' && recovery !== 'offsetOutOfRange') return null
   if (!isCount(computedAt)) return null
-  return { version: USAGE_VERSION, days, workspaces, totals, pending, computedAt }
+  return { version: USAGE_VERSION, days, workspaces, totals, pending, recovery, computedAt }
 }
 
 /** Draw only when the numbers a reader can see changed. */
 export function sameUsageSnapshot(left: UsageSnapshot | null, right: UsageSnapshot | null): boolean {
   if (left === null || right === null) return left === right
   if (left.pending !== right.pending) return false
+  if ((left.recovery ?? null) !== (right.recovery ?? null)) return false
   if (left.totals.tokens !== right.totals.tokens) return false
   if (left.totals.cacheTokens !== right.totals.cacheTokens) return false
   if (left.totals.outputTokens !== right.totals.outputTokens) return false

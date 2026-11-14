@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { localDayKey, shiftDayKey, USAGE_WEEKS, usageWindowStart } from '../../../shared/usage.ts'
-import type { UsageSnapshot } from '../../../shared/usage.ts'
+import type { UsageRecoveryReason, UsageSnapshot } from '../../../shared/usage.ts'
 import type { ThemeLanguage } from '../../core/locale.ts'
 import { copyOf } from './copy.ts'
 import type { UsageCopy } from './copy.ts'
@@ -51,13 +51,14 @@ interface UsageHeadProps {
   readonly total: number
   readonly waiting: boolean
   readonly pending: boolean
+  readonly recovery: UsageRecoveryReason | null
 }
 
 /**
  * The title row owns the total's count-up, so the calendar grid below it does
  * not re-render on every animation frame.
  */
-function UsageHead({ copy, total, waiting, pending }: UsageHeadProps) {
+function UsageHead({ copy, total, waiting, pending, recovery }: UsageHeadProps) {
   const totalText = useRevealText(total, formatTokens, !waiting, 0, REVEAL_MS, '—')
   return (
     <header className="dsc-usage-head">
@@ -68,7 +69,11 @@ function UsageHead({ copy, total, waiting, pending }: UsageHeadProps) {
       <div className="dsc-usage-total">
         <span className="dsc-usage-total-value">{totalText}</span>
         <span className="dsc-usage-total-unit">{copy.cumulativeUnit}</span>
-        {pending ? <span className="dsc-usage-pending">{copy.pending}</span> : null}
+        {pending ? (
+          <span className="dsc-usage-pending">{copy.pending}</span>
+        ) : recovery !== null ? (
+          <span className="dsc-usage-pending" data-recovery={recovery}>{copy.recovered}</span>
+        ) : null}
       </div>
     </header>
   )
@@ -127,7 +132,12 @@ export function UsageHeatmap({ snapshot, language, now }: UsageHeatmapProps) {
   const streak = totals?.streak ?? 0
   const total = totals?.tokens ?? 0
   const pending = snapshot !== null && snapshot.pending > 0
-  const state = snapshot === null ? 'waiting' : pending ? 'counting' : 'ready'
+  const recovery = snapshot?.recovery ?? null
+  const state = snapshot === null
+    ? 'waiting'
+    : pending
+      ? 'counting'
+      : recovery !== null ? 'recovered' : 'ready'
 
   const showTooltip = (event: ReactPointerEvent<HTMLSpanElement>, cell: HeatCell) => {
     const box = plot.current
@@ -154,7 +164,13 @@ export function UsageHeatmap({ snapshot, language, now }: UsageHeatmapProps) {
     >
       <div className="dsc-usage-board">
         <div className="dsc-usage-main">
-          <UsageHead copy={copy} total={total} waiting={waiting} pending={pending} />
+          <UsageHead
+            copy={copy}
+            total={total}
+            waiting={waiting}
+            pending={pending}
+            recovery={recovery}
+          />
           <UsageDistribution snapshot={snapshot} copy={copy} waiting={waiting} />
           <section className="dsc-usage-heat" aria-label={copy.heatTitle}>
             <div className="dsc-usage-section-head">

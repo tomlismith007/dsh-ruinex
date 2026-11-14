@@ -31,13 +31,12 @@ Status: v1 implemented. Rows reflect the assembled feature set; see the [release
 | Workbench canvas fill | yes | Theme-owned | host `--dsw-specific-sidebar-fill` | the theme's own sidebar token | the page behind the transcript takes the sidebar's fill, so the two panes read as one surface; the Composer face and the right panel keep their own surfaces |
 | Sidebar container and session rows | yes | Host-owned | sessions store / host DOM | stock | host row behavior and order remain |
 | Sidebar navigation icons | yes | Host-owned + theme CSS | host icons | stock | `currentColor`/stroke styling only |
-| Status groups, pinned, empty groups | conditional | Host-slot extension | sessions store | host order | grouping is reversible; no session state writes |
 | Workspace/project grouping | yes | Host-owned | workspace store | stock | host order preserved |
 | View options card | no | Host-owned | host menu | stock | not built in v1 |
 | Search entry and search palette | yes | Theme-owned | host search/catalog services | host search | keyboard/ARIA; no result-state writes |
 | Edit sidebar / panel visibility | yes | Theme-owned | host sidebar panels | host default | persists and is reversible |
 | Brand row | yes | Host-owned | host | stock | no custom brand takeover |
-| Account row and footer actions | yes | Host-owned + theme slot entry | host `sidebar.settings` store | stock | gear is one `sidebar.footer.action` entry that opens the host settings shell; slot wrappers preserved; no cost/balance UI |
+| Account row and footer actions | yes | Host-owned + theme slot entry | host `sidebar.settings` store, optional `accountUi` profile and `theme` service | stock | one `sidebar.footer.action` entry turns the foot into a 79px light glass card with a 32px account row, a 1px rule and a 24px action row; the host row keeps its avatar, name and account menu, Remote and the settings gear take the top-right icon seats, the desktop updater takes the bottom-left seat, feedback, sign-in/out and the sun/moon theme toggle stay right-aligned icons, their actions forward the host account menu's pinned rows or write the host theme preference, the toggle follows `theme/change` and shows the resolved palette, the contact line is optional, and slot wrappers stay untouched; no cost/balance UI |
 | Hover peek / collapsed rail | no | Host-owned + theme CSS | host | stock | later |
 | Settings and Plugins entries | yes | Host-owned | host | stock | generic panel-list rendering |
 
@@ -53,13 +52,12 @@ Status: v1 implemented. Rows reflect the assembled feature set; see the [release
 | Conversation/trajectory view tabs | yes | Host-owned + theme caption geometry | host tablist, window controls overlay | stock | on Windows the existing tab row is fixed into the caption row's free middle, remains visible, and returns to the host row when it cannot fit; web/macOS are CSS-only stock |
 | Process fold and summary | yes | Host-slot extension | host DOM | theme default (folded); host wording while running | closes a settled group through the host's own activity button and appends a counted header line; the host's wording is marked, not rewritten; detailed tiers and answerless rounds stay open; no message rewrite |
 | Tool-call rows and details | yes | Host-owned | host DOM | stock | the theme writes no selector inside a tool row: rows, titles, details, expanded bodies and inspectors are the host's own again, so grouping, labels, row compaction and detail affordances are not shipped ([ADR 0023](adr/0023-tool-rows-return-to-host.md)); no tool data ownership |
-| Plan/task notices | yes | Host/plugin-owned | host/plugin | stock | CSS only |
+| Plan/task notices | yes | Host/plugin-owned | host/plugin | stock | host rendering; no annotation observer |
 | Reply signature mark | no | Not shipped (reference-only) | — | host turn tail only | the reference seats a decorative mark under the latest reply; this repo does not port that adapter, its rules or its starburst art |
 | Turn clock, usage button, usage panel | yes | Host-owned | host `[data-clock]` / `[data-turn-usage-details]` | host chrome | restyled only; the host opens the panel |
 | Running status line | yes | Host-owned + theme attributes | `[data-chat-running]` | host row, theme words | the host row stays in place with its whale, words and live region; the theme sets the phrase and clock as attributes and the sheet collapses the host's own text, so no node is moved, cloned or appended ([ADR 0023](adr/0023-tool-rows-return-to-host.md)); the phrase names thinking or reply (大肥鱼…), the clock reads the host's own duration; the port's star variant stays off |
 | Changed-files summary | yes | Host-owned | `[data-changed-files]` | host summary | the host owns the card, its list and its chrome; the theme paints nothing around it |
 | Transcript edge fade | yes | Theme-owned | scroll metrics | no fade | one observer; attributes cleared on teardown; the host stays the scroll owner |
-| Scroll pill | yes | Theme-owned | scroll containers | native scrollbar | one observer; cleanup on unmount |
 | Conversation width | yes | Host-owned | host clamp + both handles | stock | the host keeps its clamp and the user's drag; the Composer boxes measure `var(--dsh-chat-content-width, 770px)` so the input follows the column ([ADR 0021](adr/0021-reply-surface-follows-claude-style.md)) |
 | Session info cards | no | Host/plugin-owned | host/plugin | hide | later |
 | Empty, loading, error states | yes | Host-owned | host | stock | CSS only |
@@ -72,18 +70,18 @@ Status: v1 implemented. Rows reflect the assembled feature set; see the [release
 | Model picker | yes | Theme-owned | `modelDirectories` service | host picker | search, keyboard, no duplicate selection state |
 | Model icons | yes | Theme-owned | model IDs | text label | fallback icon when unknown |
 | Effort slider | yes | Theme-owned | host reasoning efforts | host control | keyboard; the reading's colour follows the rung, top rung = slider end; no > 50 ms long task target |
+| Agent teamwork option (0.2.2+) | conditional | Host-owned state + theme menu | `agentTeam` / `modelSelection` projections; `remote.agentTeams` | native host menu | the custom model menu carries the same per-session switch, hides it for subagent sessions, asks before disabling after a model has run, and surfaces write failures |
 | Permission card/menu | yes | Theme-owned | permission services/projection | host picker | risk labels and confirmation preserved |
 | Context ring | yes | Theme-owned + host meter | `contextPressure` projection; host meter DOM | hide | matches host reading; both rings warm at 40/80% |
 | Context breakdown panel | no | Host/plugin-owned | host/plugin | hide | no custom panel in v1 |
-| Attachment rail and thumbnails | yes | Host-owned | host attachment state | stock | CSS only; no drag ownership |
-| Interactive question card | yes | Host-owned + theme CSS | `[data-question-key]` + plan-review actions | host card | no custom card in v1 |
+| Attachment rail and thumbnails | yes | Host-owned | host attachment state | stock | CSS only; no annotation observer or drag ownership |
+| Interactive question card | yes | Host-owned + theme CSS | `[data-question-key]` + plan-review actions | host card | CSS only; no annotation observer or custom card in v1 |
 | Send/stop and placeholder | yes | Host-owned | host | stock | CSS only |
 | Hero menu, chips, workspace | yes | Host/plugin-owned | host/plugin | stock | preserve dock orders |
 | Blank-session hero layout | yes | Theme-owned geometry | `[data-phase="hero"]`, `[data-composer-seat]`, `_composerHero`, `_heroWorkspaceRow` | host centring | the block takes the free height; greeting at the top, the Composer group on the bottom edge; the workspace row is measured against the card, so the chips share the Composer's column; no host node moves |
 | Worktree chip | yes | Plugin-owned | plugin | host | preserve plugin behavior |
 | Blank-session usage card | yes | Theme-owned card over a host-half fold | `GET /api/dsc-usage` snapshot ([ADR 0007](adr/0007-token-heatmap-host-fold.md)) | no card | two whole-history donuts (workspace top three + `其他`; input/output with cache excluded and reported separately), a 26-week heatmap, and a seven-day bar chart whose values appear at the bar top on hover or keyboard focus; totals, active days, streak and session count come from the same snapshot; a first-snapshot reveal sweeps the donuts, grows the bars, fades the heatmap in and counts every visible reading up from zero once, never replays on a poll, and reduced motion shows the settled card; the client half never reads a log |
 | Usage seat (hero shell body) | yes | Theme-owned seat in a host container | `[class*="_composerHero"]` > `[class*="_body"]` | no seat | one seat reused across hero rebuilds, removed with the hero; the card never creates a second one |
-| Composer mascot | yes | Theme-owned player and seat over host signals | `uiSession`, `sessions.list`/`binding`, `uiConversation` chat/feed; package assets via `require.asset` | no mascot | one fixed 96×104 seat right-aligned above the card with a 4 px overlap, following the composer's column and the shell's panel tracks so a sidebar toggle never strands it; hidden when the card has no room above it or is not painted (`display: none` / `visibility: hidden`); idle/thinking/working/sleeping/error; error 4.8 s; 60 s sleep; still under reduced motion; no session writes ([ADR 0017](adr/0017-mascot-clips-from-gifs.md)) |
 | New-session draft memory | yes | Theme-owned store over the composer's own input surfaces | `[data-phase="hero"]`, `[data-conversation-session]`, `[data-composer-card]`, `[data-composer-input]`, the hero's hidden file input; IndexedDB `dsh-deepclaude.composer-memory` | no chip (host draft unchanged) | one chip offers the snapshot back only while the composer is untouched, replays text as a synthetic `paste` and files through the file input's own `change`, and never writes host state; TTL 7 d, 8 records/files, 64 KiB text, 10 MiB/file, 20 MiB/snapshot; toggle `composer-memory` ([ADR 0018](adr/0018-composer-draft-memory.md)) |
 | Token/cost readout (host meter) | no | Host/plugin-owned | n/a | hide | no cost, balance or peak UI in v1 |
 | Command/slash menu | yes | Host-owned | host | stock | CSS only |
@@ -107,11 +105,8 @@ Status: v1 implemented. Rows reflect the assembled feature set; see the [release
 | Files tree row menu | yes | Theme-owned menu over host rows | `[data-files-path]` + `FileActionsPort` | copy-only when the host publishes no `remote.session` | copy (absolute, relative, name), reveal, open (files only); zh/en copy follows the host language; keyboard walk and focus return; no host node replaced ([ADR 0016](adr/0016-files-tree-row-affordances.md)) |
 | Right file workbench (Better Sidebar editor) | yes | Host/plugin-owned | host DOM + `data-files-*` / `data-textpreview` hooks | stock editor | panel card, path header, tree, Markdown/code surface are host-native; the theme styles only (ADR 0006); no behavior takeover |
 | Pane pass scheduling | yes | Theme-owned coalescing of the layer's own passes | `compat/frame.ts` scheduler + a chrome signature per pane | one synchronous pass per event | a drag or a host resize runs at most one pass per frame; discrete work stays in its task; chrome is rebuilt only when the inputs it reads change, and the pass's queries are hoisted so a pass costs the same however many tabs are open ([ADR 0010](adr/0010-pane-pass-per-frame.md)) |
-| Rendered Markdown in a document pane or the plan tab | yes | Theme-owned typography over host nodes | `[data-document-markdown]`, `[data-plan-preview]` | host document spacing | this repo's extension; the same prose scale as a reply, and no language row pinned to the pane's top edge |
-| Bottom workbench | conditional | Plugin-owned (`dsh-better-sidebar`) | plugin hooks | no bottom shell | only when the plugin is present |
+| Rendered Markdown in a document pane or the plan tab | yes | Host-owned | `[data-document-markdown]`, `[data-plan-preview]` | stock host presentation | host renders and styles Markdown; the theme injects no prose, code-card or table override, the reply code-card sheet is scoped to `[data-conversation-content]`, and code-block action buttons stay host-owned; the Markdown/source toggle stays host-owned |
 | Browser tab | conditional | Host-owned | `sidebarRightTabs.get('browser')` | hide / system browser | no custom webview |
-| Bottom workbench drag, dual, float, zoom | conditional | Plugin-owned (`dsh-better-sidebar`) | plugin/host | native | theme does not own geometry |
-| Scroll pill | yes | Theme-owned | scroll containers | native scrollbar | one observer; cleanup |
 | Session info cards | no | Host/plugin-owned | host/plugin | hide | later |
 | Panel resize | yes | Plugin/host-owned | plugin/host | native | CSS only |
 
@@ -119,9 +114,8 @@ Status: v1 implemented. Rows reflect the assembled feature set; see the [release
 
 | Surface | v1? | Owner | Data source | Fallback | Acceptance |
 |---|---|---|---|---|---|
-| Compact theme settings section | yes | Host-slot extension | `configForms` | host settings | no full settings center |
-| Feature toggles | yes | Theme-owned | config schema | defaults | reversible without reload where possible; one reinstall per change; the settings gear has its own toggle |
-| Density | yes | Theme-owned | `--dsc-*` tokens | DeepSeek defaults | applied by the token layer for the plugin lifetime; compact overrides composer/sidebar/right-panel/settings spacing; host light/dark still follows; accent/radius/font are token defaults only and no longer exposed in settings |
+| Compact theme settings section | yes | Host-slot extension | `configForms` | host settings | no full settings center; the header carries the whole-plugin switch, then five feature headings (Sidebar, Conversation, Composer, Workbench, Data & privacy) over a flat label/control list; transparent surfaces, typography and 1px rules only; no cards, shadows, gradients, descriptions, subgroup headings, module counts, section rail, integration chips, host-status text or density control |
+| Feature toggles | yes | Theme-owned | config schema | defaults | reversible without reload where possible; one reinstall per change; the sidebar account card has its own toggle |
 | Root markers and token contract | yes | Theme-owned | constants | n/a | `data-dsh-deepclaude` + `data-dsc-theme` |
 | Usage snapshot route (host half) | yes | Theme-owned host service | `sessionPersistence` + `connection.fetch` | no route, no card | exact `GET /api/dsc-usage`, `no-store`, wire version 2; a log is folded once per revision ([ADR 0007](adr/0007-token-heatmap-host-fold.md)) |
 | Usage fold cache | yes | Theme-owned host service | harness home (`$DSH_HOME` or `~/.dsh`) `/cache/dsh-deepclaude/usage-v2.json` | fold on demand | per-session revision, consumed offset, usage and workspace; a warm start answers from cache with `pending: 0`, then refolds changed revisions; malformed or stale cache is ignored ([ADR 0007](adr/0007-token-heatmap-host-fold.md)) |

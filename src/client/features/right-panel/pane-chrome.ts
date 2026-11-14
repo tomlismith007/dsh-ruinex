@@ -1,7 +1,17 @@
 import { mountBrowserMenus, type BrowserPopupLayout } from './browser-menu.ts';
+import { frameScheduler, type FrameScheduler } from '../../compat/frame.ts';
+import { recordsTouch } from '../../compat/mutation-scope.ts';
+import { createSurfaceObserver, type SurfaceObserver } from '../../compat/surface-observer.ts';
 import { paneIcon, type PaneIcon } from './pane-icons.ts';
 import { paneLabels, paneLanguage } from './pane-labels.ts';
 import { relativeFilePath } from './relative-file-path.ts';
+import {
+  BROWSER_ACTION_REASON_ATTRIBUTE,
+  BROWSER_ACTION_STATE_ATTRIBUTE,
+  reduceBrowserActionState,
+  type BrowserAction,
+  type BrowserActionState,
+} from './browser-action-state.ts';
 
 export interface PaneChromeOptions {
   readonly kind: string;
@@ -9,11 +19,10 @@ export interface PaneChromeOptions {
   readonly filesRoot: HTMLElement | null;
   readonly zoomed: boolean;
   readonly onZoom: () => void;
-  readonly onNew: () => void;
+  readonly onNew?: () => void | Promise<void>;
   readonly onSelect: (id: string) => void;
   readonly onClose: (id: string) => void;
-  readonly onCloseGroup?: () => void;
-  readonly closeTabs: readonly string[];
+  readonly onCloseGroup: () => void;
   readonly terminals: readonly { id: string; title: string; selected: boolean }[];
   readonly browsers: readonly { id: string; title: string; selected: boolean }[];
   readonly files: readonly { id: string; title: string; path: string; selected: boolean }[];
@@ -25,8 +34,14 @@ export interface PaneChrome {
 }
 
 /** Claude's toolbar beside host controls; page picking and pane windows are omitted. */
-export function mountPaneChrome(node: HTMLElement): PaneChrome | null {
+export function mountPaneChrome(node: HTMLElement, report: (error: unknown) => void = () => {}): PaneChrome | null {
   const document = node.ownerDocument;
+  const frames = new Set<FrameScheduler>();
+  const nextFrame = (task: () => void) => {
+    const frame = frameScheduler(task, document.defaultView);
+    frames.add(frame);
+    frame.schedule();
+  };
   /**
    * One Files control. Host 0.2.2 draws the Files page's header beside the
    * navigator rather than inside the `[data-files-root]` the pane holds, so a
@@ -44,7 +59,9 @@ export function mountPaneChrome(node: HTMLElement): PaneChrome | null {
   if (!grip || !title || !close) return null;
   let options: PaneChromeOptions;
   let signature = '';
-  let searchObserver: MutationObserver | undefined;
+  let stopSearch: () => void = () => {};
+  let stopObserving: () => void = () => {};
+  let surface: SurfaceObserver | null = null;
   /** This pane's own words, in the document's language (`pane-labels.ts`). */
   let labels = paneLabels(paneLanguage(document));
   let menu: HTMLElement | null = null;
@@ -56,6 +73,8 @@ export function mountPaneChrome(node: HTMLElement): PaneChrome | null {
   let menuAnchor: HTMLElement | null = null;
   let addressSlot: HTMLElement | null = null;
   let navigation: HTMLElement | null = null;
+  let browserState: BrowserActionState = { phase: 'idle', attempt: 0 };
+  let browserAttempt = 0;
   const paths = new Map<HTMLElement, HTMLElement>();
   const headerFill = title.nextElementSibling instanceof HTMLElement ? title.nextElementSibling : null;
   headerFill?.setAttribute('data-dsc-browser-header-fill', '');
@@ -80,22 +99,7 @@ export function mountPaneChrome(node: HTMLElement): PaneChrome | null {
     // must remove the whole group, otherwise the previous file resurfaces.
     if (!options.filesRoot && !node.querySelector('[data-files-navigator-toggle]') && options.kind !== 'browser' && (options.kind !== 'terminal' || options.terminals.length < 2)) return;
     event.preventDefault(); event.stopImmediatePropagation();
-    if (options.onCloseGroup) { options.onCloseGroup(); return; }
-    const { closeTabs, onClose } = options;
-    /* One tab per task, re-read from the document before each step. Every close
-       commits a host layout change that React has not painted yet, so a
-       synchronous loop handed the host a second click on a node a commit had
-       already replaced — the tab set and this module's own preview bookkeeping
-       then drifted apart. A tab an earlier step already removed takes its node
-       with it, and its id is dropped instead of clicked again. */
-    const pending = [...closeTabs];
-    const step = () => {
-      const id = pending.shift();
-      if (id === undefined) return;
-      if (document.querySelector(`[data-dockkit-content="${id}"]`) !== null) onClose(id);
-      window.setTimeout(step, 0);
-    };
-    window.setTimeout(step, 0);
+    options.onCloseGroup();
   };
   close.addEventListener('click', closeGroup, true);
 
@@ -189,6 +193,96 @@ export function mountPaneChrome(node: HTMLElement): PaneChrome | null {
   const addressResize = typeof ResizeObserver === 'function' ? new ResizeObserver(syncAddress) : null;
   const browserMenus = mountBrowserMenus(node, { popup, dismiss, notice });
   const nativeNavigation = (index: number) => form?.querySelectorAll<HTMLButtonElement>(':scope > button')[index] ?? null;
+  const renderBrowserState = () => {
+    if (browserState.phase === 'idle') {
+      node.setAttribute(BROWSER_ACTION_STATE_ATTRIBUTE, 'idle');
+      node.removeAttribute(BROWSER_ACTION_REASON_ATTRIBUTE);
+      wait?.remove();
+      wait = null;
+      waitText = null;
+      return;
+    }
+    node.setAttribute(BROWSER_ACTION_STATE_ATTRIBUTE, browserState.phase);
+    if (browserState.phase === 'unavailable') node.setAttribute(BROWSER_ACTION_REASON_ATTRIBUTE, browserState.reason);
+    else node.removeAttribute(BROWSER_ACTION_REASON_ATTRIBUTE);
+    const area = node.querySelector<HTMLElement>('[aria-busy]') ?? node;
+    if (wait?.parentElement !== area) {
+      wait?.remove();
+      wait = document.createElement('div');
+      wait.setAttribute('data-dsc-browser-wait', '');
+      wait.setAttribute('role', 'status');
+      wait.setAttribute('aria-live', 'polite');
+      const mark = document.createElement('span');
+      mark.setAttribute('data-dsc-browser-wait-mark', '');
+      mark.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2" stroke="currentColor" stroke-width="1.4"/><path d="M12 17v4m-4 0h8" stroke="currentColor" stroke-width="1.4"/></svg>';
+      waitText = document.createElement('span');
+      wait.append(mark, waitText);
+      area.append(wait);
+    }
+    const text = browserState.phase === 'waiting' ? labels.browser.awaitingServer : labels.browser.unavailable;
+    if (waitText !== null && waitText.textContent !== text) waitText.textContent = text;
+    wait?.setAttribute('data-dsc-browser-wait', browserState.phase === 'waiting' ? 'loading' : 'unavailable');
+  };
+  const completeBrowser = (attempt: number) => {
+    const next = reduceBrowserActionState(browserState, { type: 'completed', attempt });
+    if (next === browserState) return;
+    browserState = next;
+    renderBrowserState();
+  };
+  const failBrowser = (attempt: number, reason: 'noPort' | 'refused', action?: BrowserAction) => {
+    const next = reduceBrowserActionState(browserState, {
+      type: 'failed',
+      attempt,
+      reason,
+      ...(action === undefined ? {} : { action }),
+    });
+    if (next === browserState) return;
+    browserState = next;
+    renderBrowserState();
+  };
+  const beginBrowser = (action: BrowserAction): number => {
+    browserAttempt += 1;
+    browserState = reduceBrowserActionState(browserState, { type: 'started', action, attempt: browserAttempt });
+    renderBrowserState();
+    return browserAttempt;
+  };
+  const newBrowserTab = () => {
+    const attempt = beginBrowser('newTab');
+    if (!options.onNew) {
+      failBrowser(attempt, 'noPort', 'newTab');
+      return;
+    }
+    let result: void | Promise<void>;
+    try { result = options.onNew(); }
+    catch { failBrowser(attempt, 'refused', 'newTab'); return; }
+    if (result === undefined) {
+      completeBrowser(attempt);
+      return;
+    }
+    void Promise.resolve(result).then(
+      () => completeBrowser(attempt),
+      () => failBrowser(attempt, 'refused', 'newTab'),
+    );
+  };
+  const navigateBrowser = (action: BrowserAction, index: number) => {
+    const native = nativeNavigation(index);
+    const attempt = beginBrowser(action);
+    if (native === null) {
+      failBrowser(attempt, 'noPort', action);
+      return;
+    }
+    if (native.disabled) {
+      failBrowser(attempt, 'refused', action);
+      return;
+    }
+    try { native.click(); } catch { failBrowser(attempt, 'refused', action); }
+  };
+  const hostLoaded = () => completeBrowser(browserAttempt);
+  const hostFailed = () => failBrowser(browserAttempt, 'refused');
+  node.addEventListener('load', hostLoaded, true);
+  node.addEventListener('dom-ready', hostLoaded, true);
+  node.addEventListener('did-stop-loading', hostLoaded, true);
+  node.addEventListener('did-fail-load', hostFailed, true);
   const refreshNative = () => {
     if (options?.kind === 'text') {
       const cwd = options.filesRoot?.getAttribute('data-files-root')
@@ -223,7 +317,7 @@ export function mountPaneChrome(node: HTMLElement): PaneChrome | null {
             const before = new Set(document.querySelectorAll('[role="menu"]'));
             node.querySelector<HTMLButtonElement>('[data-document-viewer-menu]')?.click();
             // Let the host commit its portal before selecting its own renderer.
-            requestAnimationFrame(() => {
+            nextFrame(() => {
               const menu = [...document.querySelectorAll('[role="menu"]')].find(item => !before.has(item));
               const items = [...(menu?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])];
               const target = items.find(item => rendered
@@ -267,24 +361,19 @@ export function mountPaneChrome(node: HTMLElement): PaneChrome | null {
       const original = nativeNavigation(index);
       if (control && control.disabled !== (original?.disabled ?? true)) control.disabled = original?.disabled ?? true;
     }
-    const area = node.querySelector<HTMLElement>('[aria-busy]');
-    const loaded = area?.querySelector('iframe, webview') !== null;
-    if (!area || loaded) { wait?.remove(); wait = null; waitText = null; return; }
-    if (wait?.parentElement !== area) {
-      wait?.remove();
-      wait = document.createElement('div');
-      wait.setAttribute('data-dsc-browser-wait', '');
-      const mark = document.createElement('span');
-      mark.setAttribute('data-dsc-browser-wait-mark', '');
-      mark.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2" stroke="currentColor" stroke-width="1.4"/><path d="M12 17v4m-4 0h8" stroke="currentColor" stroke-width="1.4"/></svg>';
-      const text = document.createElement('span');
-      waitText = text; wait.append(mark, text); area.append(wait);
-    }
-    if (waitText !== null && waitText.textContent !== labels.browser.awaitingServer) waitText.textContent = labels.browser.awaitingServer;
-    wait.setAttribute('data-dsc-browser-wait', area.getAttribute('aria-busy') === 'true' ? 'loading' : 'idle');
+    renderBrowserState();
   };
-  const observer = new MutationObserver(refreshNative);
-  observer.observe(node, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled', 'aria-busy', 'title'] });
+  surface = createSurfaceObserver(document, report);
+  if (surface !== null) {
+    stopObserving = surface.subscribe(records => {
+      const relevant = records.some(record => {
+        if (!recordsTouch([record], node)) return false;
+        if (record.type === 'childList') return true;
+        return record.type === 'attributes' && (record.attributeName === 'disabled' || record.attributeName === 'title');
+      });
+      if (relevant) refreshNative();
+    });
+  }
 
   const terminalText = (element: HTMLElement, text: string) => {
     /* The prefix is this panel's own word in either language, so a title
@@ -325,8 +414,10 @@ export function mountPaneChrome(node: HTMLElement): PaneChrome | null {
     if (held.select.getAttribute('aria-selected') !== String(tab.selected)) {
       held.select.setAttribute('aria-selected', String(tab.selected));
       held.select.tabIndex = tab.selected ? 0 : -1;
-      if (tab.selected) requestAnimationFrame(() => {
-        if (held.cell.isConnected) held.cell.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      if (tab.selected) nextFrame(() => {
+        if (held.cell.isConnected && typeof held.cell.scrollIntoView === 'function') {
+          held.cell.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
       });
     }
     if (tab.selected) held.cell.setAttribute('data-selected', '');
@@ -354,7 +445,7 @@ export function mountPaneChrome(node: HTMLElement): PaneChrome | null {
           : event.key === 'Home' ? 0 : event.key === 'End' ? live.length - 1 : -1;
       if (target < 0) return;
       event.preventDefault(); options.onSelect(live[target]!.id);
-      requestAnimationFrame(() => {
+      nextFrame(() => {
         document.querySelector<HTMLButtonElement>(`[data-dockkit-content="${live[target]!.id}"] [role="tab"][aria-selected="true"]`)?.focus();
       });
     });
@@ -410,13 +501,13 @@ export function mountPaneChrome(node: HTMLElement): PaneChrome | null {
       tabs.setAttribute('role', 'tablist');
       tabs.setAttribute('aria-label', labels.browser.tabs);
       caption.append(tabs); tabList = tabs; updateTabs(next.browsers);
-      button(caption, labels.browser.newTab, 'data-dsc-browser-add', 'Add', next.onNew);
+      button(caption, labels.browser.newTab, 'data-dsc-browser-add', 'Add', newBrowserTab);
       navigation = document.createElement('div');
       navigation.setAttribute('data-dsc-browser-navigation', '');
       grip.append(navigation);
-      button(navigation, labels.chrome.back, 'data-dsc-browser-back', 'ArrowLeft', () => nativeNavigation(0)?.click());
-      button(navigation, labels.chrome.forward, 'data-dsc-browser-forward', 'ArrowRight', () => nativeNavigation(1)?.click());
-      button(navigation, labels.chrome.reload, 'data-dsc-browser-reload', 'ArrowClockwise', () => nativeNavigation(2)?.click());
+      button(navigation, labels.chrome.back, 'data-dsc-browser-back', 'ArrowLeft', () => navigateBrowser('back', 0));
+      button(navigation, labels.chrome.forward, 'data-dsc-browser-forward', 'ArrowRight', () => navigateBrowser('forward', 1));
+      button(navigation, labels.chrome.reload, 'data-dsc-browser-reload', 'ArrowClockwise', () => navigateBrowser('reload', 2));
       addressSlot = document.createElement('span');
       addressSlot.setAttribute('data-dsc-browser-address-slot', '');
       navigation.append(addressSlot);
@@ -439,20 +530,23 @@ export function mountPaneChrome(node: HTMLElement): PaneChrome | null {
         nameSpan = name;
         updateName(next);
       }
-      if (next.kind === 'terminal') button(caption, labels.chrome.newTerminal, 'data-dsc-terminal-add', 'Add', next.onNew);
+      if (next.kind === 'terminal') button(caption, labels.chrome.newTerminal, 'data-dsc-terminal-add', 'Add', () => { void next.onNew?.(); });
       else if (next.filesRoot || next.kind === 'text') button(controls, labels.chrome.search, 'data-dsc-pane-search', 'Search', () => {
-        searchObserver?.disconnect();
+        stopSearch();
         const focus = () => {
           const input = node.querySelector<HTMLInputElement>('[data-dsc-files-filter] input')
             ?? (nativeToggle ? null : filesQuery<HTMLInputElement>(next.filesRoot, '[data-dsc-files-filter] input'));
           if (!input) return;
-          input.focus(); searchObserver?.disconnect(); searchObserver = undefined;
+          input.focus();
+          stopSearch();
+          stopSearch = () => {};
         };
         if (nativeToggle && hidden) {
           // Opening mounts a new React navigator. Wait for its owned filter,
           // rather than holding the root from the previous, now unmounted tree.
-          searchObserver = new MutationObserver(focus);
-          searchObserver.observe(node, {childList: true, subtree: true});
+          stopSearch = surface?.subscribe(records => {
+            if (recordsTouch(records, node)) focus();
+          }) ?? (() => {});
           nativeToggle.click();
         } else if (hidden) filesQuery<HTMLButtonElement>(next.filesRoot, '[data-dsc-files-toggle]')?.click();
         focus();
@@ -468,9 +562,19 @@ export function mountPaneChrome(node: HTMLElement): PaneChrome | null {
   };
   return { update, release() {
     close.removeEventListener('click', closeGroup, true);
-    searchObserver?.disconnect();
-    observer.disconnect(); addressResize?.disconnect(); browserMenus.release(); dismiss(); wait?.remove(); caption.remove(); controls.remove(); navigation?.remove(); closeIcon.remove();
+    node.removeEventListener('load', hostLoaded, true);
+    node.removeEventListener('dom-ready', hostLoaded, true);
+    node.removeEventListener('did-stop-loading', hostLoaded, true);
+    node.removeEventListener('did-fail-load', hostFailed, true);
+    stopSearch();
+    stopObserving();
+    surface?.dispose();
+    for (const frame of frames) frame.cancel();
+    frames.clear();
+    addressResize?.disconnect(); browserMenus.release(); dismiss(); wait?.remove(); caption.remove(); controls.remove(); navigation?.remove(); closeIcon.remove();
     waitText = null;
+    node.removeAttribute(BROWSER_ACTION_STATE_ATTRIBUTE);
+    node.removeAttribute(BROWSER_ACTION_REASON_ATTRIBUTE);
     for (const [input, held] of placeholders) if (input.placeholder === held.drawn) input.placeholder = held.original;
     placeholders.clear();
     for (const attribute of ['data-dsc-pane-chrome', 'data-dsc-pane-kind']) node.removeAttribute(attribute);

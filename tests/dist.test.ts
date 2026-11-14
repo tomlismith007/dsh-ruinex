@@ -79,6 +79,7 @@ test('built client bundle registers the public activation entry', { skip: !exist
     cancelAnimationFrame: cancelFrame,
     MutationObserver: window.MutationObserver,
     ResizeObserver: ResizeObserverStub,
+    AbortController: window.AbortController,
     Element: window.Element,
     HTMLElement: window.HTMLElement,
     Node: window.Node,

@@ -2,11 +2,13 @@
 
 Status: implemented and verified by the v1 ticket series; see [release notes](release-notes.md). Scope and boundaries were originally defined in [Boundary, ownership, and requirements clarifications](archive/architecture-package/issues/12-boundary-requirements-clarifications.md) (frozen); component-level details were refined by tickets 04–08. This is an engineering requirements spec, not a product PRD.
 
+Retired after v1 (2026-11-13): the optional bottom-workbench skin, the conversation scroll pill, the density control, and sidebar status grouping were removed. The plugin-owned bottom workbench and the host scrollbar stay native.
+
 Related decisions: [React-first hybrid](adr/0001-react-first-hybrid.md), [host/plugin boundary](adr/0002-host-plugin-boundary.md), [host build compatibility](adr/0003-host-build-compatibility.md), [scope and fallback policy](adr/0004-scope-and-fallback-policy.md), [DeepSeek token contract](adr/0005-deepseek-token-contract.md), [usage card host fold](adr/0007-token-heatmap-host-fold.md). The archived architecture package records the original implementation-facing synthesis: [spec.md](archive/architecture-package/spec.md).
 
 ## 1. Purpose
 
-Build `dsh-deepclaude`, a DeepSeek-branded DSH Desktop theme plugin that adds a Claude-Code-style workbench layer without replacing host UI or breaking third-party plugins. The first implementation slice ("v1 实现") covers the left sidebar, conversation, composer core, and right dual workbench. This document defines what v1 must do; the architecture package also includes architecture, design-system, compatibility, roadmap, and interface-skeleton documents.
+Build `dsh-deepclaude`, a DeepSeek-branded DSH Desktop theme plugin that adds a Claude-Code-style workbench layer without replacing host UI or breaking third-party plugins. The first implementation slice ("v1 实现") covers the left sidebar, conversation, composer core, and right workbench. This document defines what v1 must do; the architecture package also includes architecture, design-system, compatibility, roadmap, and interface-skeleton documents.
 
 ## 2. Scope layers
 
@@ -21,7 +23,7 @@ The `v1?` column in [ownership-matrix.md](ownership-matrix.md) refers to the imp
 
 - Preserve the host's behavior, data, and third-party plugin contracts while adding a coherent DeepSeek-branded visual layer.
 - Use host slots and services first; use DOM compat only where no public surface exists.
-- Make the workbench feel like one product: sidebar, conversation, composer, and right workbench share tokens, density, motion, and keyboard behavior.
+- Make the workbench feel like one product: sidebar, conversation, composer, and right workbench share tokens, typography, motion, and keyboard behavior.
 - Keep the theme survivable across host upgrades through a supported-build table, probes, and graceful degradation.
 - Give implementers a decision-complete spec: every v1 surface has an owner, data source, fallback, and acceptance criterion.
 
@@ -46,7 +48,7 @@ The `v1?` column in [ownership-matrix.md](ownership-matrix.md) refers to the imp
 
 ### 5.1 Left sidebar
 
-- As a user, I can see and switch sessions, use search, group sessions, and edit which panels appear.
+- As a user, I can see and switch sessions, use search, and edit which panels appear.
 - As a user, I can use the sidebar without losing host session actions, context menus, or plugin entries.
 
 Acceptance criteria:
@@ -54,8 +56,8 @@ Acceptance criteria:
 - Given the sidebar is visible, when I use session rows and menus, host behavior and ordering remain intact.
 - Given search is opened, when I type and use arrow/Enter/Esc, results filter and open without writing session state; when host search is unavailable, the theme falls back to the host entry.
 - Given I edit sidebar panels, when I save, the choice persists and can be reversed.
-- Given status grouping is enabled, when sessions change state, grouping is reversible and does not write session state.
 - Given a third-party panel row is present, when the sidebar renders, it appears in host order without hardcoded panel lists.
+- Given the sidebar foot is expanded, when the account row renders, it becomes a light glass card: the host avatar and name stay in place, Remote and the settings gear sit in that top row, the host desktop updater becomes a bottom-left status icon, and feedback, sign-in/out and the light/dark toggle stay icon-only on the right; a 1px rule separates the two rows; feedback and sign-in/out forward the host account menu's pinned rows, the theme toggle shows a sun on the resolved light palette and a moon on dark, writes only through the host theme service, and follows its `theme/change` state; the contact line is optional, and a collapsed Windows rail keeps the host's decision to hide the foot.
 
 ### 5.2 Conversation
 
@@ -72,13 +74,16 @@ Acceptance criteria:
 - Given a message contains Markdown/code/tables, when rendered, the host owns the structure and the data; the theme styles it and appends presentation-only nodes (a changed-files footer) that carry no message state.
 - Given an assistant reply is rendered, when the theme is active, no theme rule adds a border, radius, background or shadow around the message; the host's canvas shows through. Code, table, quote, tool-call and notice surfaces keep their own local edges.
 - Given an expanded work-step run, when the group is open, its member rows carry no shared outer border, radius, fill or inner padding; individual tool detail cards keep their local frame.
-- Given a thinking row is running, when the adapter mounts, it presses the host's own disclosure once to open the detail; when `data-state` leaves `running` for another non-empty state, it presses once to close it. A reader's click or keypress in the current state wins until the state changes, composition pauses the press, and teardown restores only the rows this adapter moved.
+- Given a thinking row is running, when the adapter mounts, it presses the host's own disclosure once to open the detail; when `data-state` leaves `running` for a recognized settled state, it presses once to close it. An unrecognized host state rests without opening or closing. Only an explicit click on the disclosure or Enter/Space counts as the reader's choice; selecting body text or pressing another key does not. The choice wins until the shared phase changes, composition pauses the press, and teardown restores only the rows this adapter moved.
 - Given the 「折叠工作步骤」 toggle is off, when the feature is unmounted, the host's original thinking card and group disclosure return.
 - Given the theme appends those nodes, when the host re-renders the turn, they either move to their seat or are removed; nothing the theme adds is read back as content.
 - Given a reply's prose is rendered, when I compare it with the reference, the paragraph rhythm, heading sizes and margins, inline-code chip, fenced-code card, table card, blockquote rule and link ink follow the reference values, including the code card's horizontal caption.
 - Given a turn finishes, when I look at it at rest, the clock stays dim and no mark is drawn; when I hover the turn, the clock, the changed-files summary and the usage button become reachable.
 - Given a reply is streaming, when new text arrives, the freshly appended characters fade in and the host remains the only scroll owner.
 - Given the host build renames its CSS modules, when the transcript styles mount, the class prefixes are rewritten for the detected build (Windows, macOS, or the authored build) instead of leaving dead selectors.
+- Given a reply root is first seen after mount with text already rendered, when it becomes visible, the whole answer is seeded rather than replayed as one fade. A later append extends that root's active fade; a host-replaced node starts from its own text. A document-wide stream in another turn cannot relabel the running row.
+- Given a process group carries `data-chat-turn`, when it settles, only an outside answer row with the same turn key can answer it; document order is not consulted. A grouped turn without a key keeps the older following-row fallback.
+- Given two conversation scrollers are mounted, when I scroll one, only that scroller's progress pill and timeout change. Removing one scroller disposes its pill without disturbing the other.
 - Given a reply's nodes are rearranged by the host, when the adapters re-sync, every theme-added node is either moved to its seat or removed; no adapter writes host data.
 - Given an answer streams, when text arrives, the host owns follow/scroll; the theme does not introduce a second scroll owner.
 - Given the header is visible, when I use title/actions/utilities, host actions work; theme additions append to slots, never replace or hide the host's own controls, and a new conversation keeps the header entries on the trailing edge.
@@ -93,13 +98,13 @@ Acceptance criteria:
 - As a user, I can use the composer without losing host shortcuts or the host's send/stop behavior.
 - As a user, on a blank session I see the greeting at the top of the page and the Composer group on the bottom edge, not a block floating in the middle of the viewport.
 - As a user, on a blank session I can read the whole-history token distribution, the last 26 weeks of daily use, and the last seven days without opening another page.
-- As a user, I see a small whale standing on the top edge of the Composer card that reflects the session — idle, thinking, working, sleeping after a quiet minute, or a short error reaction — without taking over the input or the transcript.
 - As a user, when I type or attach files on the New Session page and leave for another conversation, coming back offers that text and those attachments again instead of an empty composer.
 
 Acceptance criteria:
 
 - Given a model picker is opened, when I search/select, the host selection updates; when `modelDirectories` is absent, the host picker remains usable.
 - Given Effort is available, when I use keyboard/pointer, the host effort updates; the control has an accessible name and reduced-motion behavior.
+- Given DSH publishes the 0.2.2 model-menu options slot, when Agent Teams is available, the custom menu keeps its per-session switch, writes through the host's Agent Teams service, hides the option for subagent sessions, asks before disabling during a used conversation, and shows a failed write without changing the projection state.
 - Given a permission card is opened, when I choose a level, risk labels and confirmation remain; when the host service is absent, the host picker remains.
 - Given the context ring is shown, when context changes, the reading matches the host `contextPressure`; when no projection exists, the ring hides.
 - Given attachments exist, when I view the composer, host attachment handling remains; the theme only styles the rail.
@@ -113,28 +118,24 @@ Acceptance criteria:
 - Given the same card, when it draws the last seven days, it shows seven bars with a rounded axis, today's pill, and daily-average/peak/active-day readings; a bar reveals its value at the top only on hover or keyboard focus, and a zero day stays a 2px stub.
 - Given the same blank session, when the card is seated, its seat is the Composer column: the card starts on the input's leading edge and keeps its reading width there, so the greeting, the card and the input share one column instead of the card adding a second, centred one.
 - Given the host published a fold that is still running, when the snapshot arrives with sessions pending, the card marks itself busy and shows `统计中` / `Counting` until the numbers settle.
+- Given a stored log's revision changed, a same-revision log shrank, or a cached offset falls outside the file, when the host refolds, it starts from zero and publishes `pending` while recovering. A legacy cache without a size remains readable, but its offset is not trusted across a revision.
+- Given a fold recovers from a stale marker, when the card paints, its header shows `已重新统计` / `Recounted` instead of silently presenting the refolded number as an ordinary update.
 - Given the host half is absent (no `sessionPersistence` or `connection`, so no route), when the blank session renders, no card and no empty shell appear and the failure is reported once rather than on every poll.
 - Given a counted day, when I hover its cell, one tooltip shows that day's date and tokens and flips below the cell on the top row; a day after today takes no tooltip and stays unfilled.
 - Given the usage card receives its first snapshot, when it paints, the two donuts sweep from 12 o'clock to their full share, the seven bars grow from the baseline in reading order, and the 26-week grid fades in by week; the settled card keeps the same numbers, later polls update them without replaying, a waiting card plays nothing, and `prefers-reduced-motion: reduce` shows the settled card.
 - Given that first snapshot, when the card paints, every visible reading counts up from zero to its settled value: both donut centers and their key rows, the whole-history total and the subtitle beside it, the cache note, the heat footer's active/streak/session readings, and the seven-day total with its average, peak and active-day readings. The count-up shares the shape reveal's timing, settles on exactly the static card's text, later polls snap to new values without replaying, a waiting card keeps its placeholders, and `prefers-reduced-motion: reduce` shows the settled readings.
-- Given the Composer card is visible and has room above it, when the mascot mounts, one fixed 96×104 seat is right-aligned to the card's right edge with an 8 px inset, its bottom overlapping the card's top edge by 4 px; it re-measures when the card, the column that carries it, the shell's panel tracks or the viewport change, so opening or closing a side panel never strands it, and it is removed when there is no vertical room above the card, the card is off screen, or the card is not painted (`display: none` / `visibility: hidden`). A narrow window or an open right panel keeps it while the card remains visible.
-- Given a session is idle, thinking, or working, when the host's signals change, the mascot takes the matching state; a pending interaction counts as thinking, a quiet idle session sleeps after 60 s, and a state holds for at least 1 s before a lower or equal priority replaces it.
-- Given a turn ends in error/blocked or a tool result is an error other than `AbortError`, when the feed appends it, the mascot shows the error clip for 4.8 s; another error restarts the hold, and no error changes session state.
-- Given `prefers-reduced-motion: reduce`, when the mascot is visible, it shows the state's still PNG and plays no clip.
-- Given the host publishes no `uiSession`/`sessions`/`uiConversation` signals or its loader has no `require.asset`, when the theme activates, no mascot mounts and the composer is unchanged.
-- Given the package is built, when the mascot resolves its clips, the five states resolve through literal `require.asset` references to content-addressed WebP/PNG files under `lib/assets/mascot/`; the source GIFs stay out of the package.
-- Given the source GIFs or `docs/gifs/mascot.json` change, when `npm run mascot:assets` runs, it regenerates the assets, the runtime manifest, and the literal `references.ts` entries; `npm run check:mascot` rejects a missing state, a hash mismatch, a wrong cell size, or a total over 1.2 MB.
-- Given the mascot toggle is off, when the feature set is reinstalled, no seat, style, timer, or observer from the mascot remains.
 - Given a New Session page with a remembered snapshot, when it comes back under the same session, the chip offers the draft and the host's own composer still owns typing and submission; nothing restores on its own.
 - Given the page comes back under a different blank session (another workspace or a recreated blank), when the composer is empty, the chip offers the most recent snapshot from the last seven days with its age; choosing it replays the text and files through the composer's own input surfaces, and dismissing it leaves that snapshot for its own page.
 - Given the chip's replay cannot land (the editor refuses the synthetic paste and `insertText`, or the file input is disabled), when I choose restore, a copy panel keeps the text and the snapshot is not deleted.
 - Given a snapshot older than seven days, more than eight snapshots, more than eight files, more than 64 KiB of text, a file over 10 MiB, or a snapshot over 20 MiB, when the store prunes or clamps, the offer never exceeds those bounds.
 - Given the session turns active after the first prompt, when the composer becomes the active page, that session's snapshot is removed; discarding a chip removes only the snapshot it offered; "Remembered drafts → Clear" empties the store.
+- Given a session is closed while a pending draft save is in flight, when teardown runs, it waits for that write and never deletes the row it just wrote. A draft that was never written is still removed.
+- Given a restore races a session change, when the generation or live session no longer matches, neither text nor files are replayed. The restore offer accepts or declines exactly the stash it displayed; accepting or declining never deletes content the offer did not surface.
 - Given the Draft memory toggle is off or the browser has no IndexedDB, when the theme activates, no chip, listener, timer, or snapshot remains.
 
 ### 5.4 Right workbench
 
-- As a user, I can use the host right sidebar for files, Git, tasks, terminal, and context, and use the bottom workbench when `dsh-better-sidebar` is installed.
+- As a user, I can use the host right sidebar for files, Git, tasks, terminal, and context.
 - As a user, I can open the browser tab only where the host provides it.
 - As a user, I see the right panel as one card: host dock tabs on 0.2.2+, the preview's own tree on the leading edge beside an open document, and the theme's pane chrome where the host has no navigator.
 - As a user, I can open and hide the preview's file tree from the Files tab's existing yellow mark, without a new control appearing when a file opens.
@@ -146,9 +147,9 @@ Acceptance criteria:
 Acceptance criteria:
 
 - Given the host right sidebar is present, when I open Files/Git/Tasks/Terminal/Context, host DockKit behavior remains; the theme applies CSS/tokens and, where the host has no Files navigator, the pane geometry of [ADR 0006](adr/0006-right-panel-geometry-layer.md). It registers no tabs.
+- Given a theme-owned pane was docked by a host/theme mode change, when I open it again in the same mount, it can enter opening, open, floating, docked and closing states repeatedly; no "already asked" ledger can strand it.
 - Given a file is open in the Better Sidebar editor, when I read it, the panel card, path header, tree and Markdown/code surface stay host-native and the theme styles the card, strip and pane chrome around them; opening, editing, saving, splitting, reloading and closing remain host-owned.
 - Given the Files page is narrower than the tree, when I collapse the tree with the page toggle, the document takes the full pane width; the theme owns that page's toggle, filter, tree guide hairlines and takeover motion, not the tree's layout. A preview's own navigator is outside this scope.
-- Given `dsh-better-sidebar` is present, when I use the bottom workbench, drag/dual/float/zoom behavior remains plugin-owned; the theme does not move geometry.
 - Given two panes are open in the right panel, when I drag a seam, both panes stay above the 15% floor and the host keeps the split; the theme writes rectangles and never opens or closes a tab.
 - Given an older host without a preview navigator, when the Files tree shares a theme-owned card with a document and I drag their seam toward the tree, the tree narrows to the floor the geometry model already enforces — 140 px or 40% of the card, whichever is smaller — and one more pull past that wall collapses it: the document takes the whole card and the seam leaves with the tree, so no dead handle remains. The collapse is the tree's own hidden state, the one the pane toggle and the column's Files control already drive, so the tree reopens at the width the drag last held and nothing new is remembered. This is this repo's own extension ([ADR 0008](adr/0008-files-tree-collapse-at-seam.md)); the reference stops the drag at the floor.
 - Given an older host without a preview navigator, when the theme-owned Files tree has just collapsed or reopened, the tree's strip and the document's left offset travel to their new widths over 200 ms instead of switching in one frame: the strip narrows while the document's edge follows it, so no gap opens, and a reopening reveals the tree through a widening strip. The pane layer marks the surface for the length of that one transition and for nothing else, so a seam drag or a panel resize still moves the boxes frame for frame, and the motion is off entirely under a reduced-motion preference. This is this repo's own extension ([ADR 0009](adr/0009-files-tree-takeover-motion.md)); the reference switches instantly.
@@ -158,30 +159,34 @@ Acceptance criteria:
 - Given Files has one or more `files` records and any number of file previews on an older host, when the layer groups the tab set, all of them belong to one theme-owned Files card: a second `files` record cannot become a separate pane, and a preview never becomes an independent card that covers the tree. On 0.2.2+, the host owns this grouping: the theme does not float the Files set, open a Files tab, write the host's tree width or create a Files seam; below the host floor it may paint the ADR 0029 narrow band in a theme variable without writing that host state. The panel reports `data-dsc-files-navigator="host"`, and the presence of a preview navigator is the runtime signal ([ADR 0026](adr/0026-files-navigator-owns-coexistence.md)).
 - Given DSH 0.2.2+ opens a file from the Files tab, when the preview appears, the Files tab and the preview remain host dock tabs. When the preview's tree opens, it paints before the document on the leading edge — including where the host's overlay mode would have put it on the trailing edge — and the document keeps the remaining width. Opening another file replaces the preview without removing the tree. The theme's Files-page filter, collapse and row affordances do not run inside the preview navigator ([ADR 0027](adr/0027-preview-tree-leading-edge.md)).
 - Given a host preview navigator, when I press the Files tab's yellow mark, the host's own show/hide state changes; the mark exposes the host's current `aria-expanded` state and its localized show/hide name, no preview-only button is added, and the native header control stays in the host's focus/state chain but is not drawn twice.
+- Given the preview tree is toggled by click, keyboard, drag or a host remount, all four paths read and write the same per-session tree state. A collapsed tree stays collapsed through a chrome remount, and no later pass re-derives the mode by reading back `hidden` or `aria-expanded`.
 - Given I choose a file from the Files page, when its preview mounts, the host navigator opens with it so the tree and document arrive side by side. If I close the tree in that session, the choice persists until I open another file from the Files page or press the yellow mark again.
 - Given the preview tree is open, when I drag its divider or press a horizontal arrow key on it, widths at or above the host's 180 px minimum stay host-authoritative and grow or shrink in the direction of the visible leading edge. Carrying the same drag below 180 px continues through a theme-owned visual range down to 120 px; 2 px below that floor runs a 280 ms width/opacity cover, then closes the tree through the host's own toggle, so the document grows into the full card and the opening preference survives. After the cover, clicking anywhere on the top Files tab brings the tree back with the matching 280 ms reveal at the last usable width; reduced motion switches immediately ([ADR 0029](adr/0029-preview-tree-collapse-at-floor.md)).
 - Given I drag a seam or the host resizes the panel, when the pointer or the panel moves, the pane layer runs at most one geometry pass per frame — the requests a frame does not need are dropped rather than queued — and a pass costs the same however many tabs are open: the header chips and each pane's chrome are rebuilt only when the inputs they read change, and the queries a pass needs are hoisted out of its loops. Discrete work still repaints in its own task, so no state change waits for a frame. This is this repo's own extension ([ADR 0010](adr/0010-pane-pass-per-frame.md)); the reference runs a synchronous pass per event.
 - Given the Files pane, when I type in the filter, rows narrow to basename matches with their ancestors kept, a no-match row appears when nothing is left, and clearing restores the tree.
 - Given a directory is open in the Files tree, when I read its children, one hairline drops from the directory's disclosure mark through the block of rows that level owns, and each level below adds its own, so nesting reads without counting indents. The line sits inside the host's 18 px step at the chevron's own column, the host's indent, 24 px pitch and row geometry are untouched, and nothing measures the tree in script: a closed, filtered-out or empty level has no height and draws no line. This is this repo's own extension; the reference draws no guides.
-- Given a Markdown document is open in a pane — the document pane or the plan tab — when I read it, its prose follows the reply typography (heading scale and margins, paragraph rhythm, inline-code chip, fenced-code card, table card) while the pane keeps host scrolling, selection and the Markdown/source toggle. A fenced block's language row never pins itself to the pane's top edge: it travels with its block as the card's trailing strip. This is this repo's own extension; the reference leaves the rendered document at host defaults.
+- Given a Markdown document is open in a pane — the document pane or the plan tab — when I read it, its prose, fenced-code cards, language rows and tables keep the host's native Markdown presentation, while the host keeps scrolling, selection and the Markdown/source toggle. The theme injects no document typography or code-card override for this surface.
+- Given a fenced code block is in a document pane, the plan tab or the reply transcript, when I read its toolbar, the wrap and copy controls keep the host's own glyphs and behavior. The theme's code-card sheet is scoped to `[data-conversation-content]` and adds no button, copied-state or glyph override.
 - Given a host whose right-sidebar port exposes no `float`/`dock`, when the panel mounts, the card and strip appear and no pane layer is installed.
-- Given `dsh-better-sidebar` is absent, when I open the right panel, no bottom shell is rendered; the native right sidebar remains.
 - Given the host has no `browser` kind, when I look for Browser, the entry is hidden and external links use the system browser.
+- Given a browser toolbar action is waiting, its waiting state comes from the operation attempt that started it, not from the host's `aria-busy`. A newer attempt supersedes an older completion. A missing or refused port shows a visible unavailable overlay and an idle-looking control never swallows the click.
 - Given an unknown host build, when the theme loads, token-only + slot UI remains; hash-dependent CSS is disabled with a diagnostic.
 - Given a tree row, when I rest the pointer on it for 400 ms, one tooltip shows the row's whole name and the directory above it relative to the workspace (the workspace's own name at the root); it stays inside the viewport, never takes the pointer, and leaves on a pointer move, a press, a scroll, Escape or the row going away. This is this repo's own extension ([ADR 0016](adr/0016-files-tree-row-affordances.md)); the host's row carries no title and the reference draws none.
 - Given a tree row, when I right-click it (or press Shift+F10), a menu opens at the pointer with the copy submenu (absolute path, relative path, file name), reveal and open (files only); its copy is Chinese on a zh host and English otherwise, arrow keys and Escape walk it and hand focus back to the row, and a copy or a host call reports its outcome in place. The reveal and open items appear only while the host publishes `remote.session`; a host without it keeps the copies. "Attach as context" is not offered because the host exposes no composer-attach API ([ADR 0016](adr/0016-files-tree-row-affordances.md)).
 
 ### 5.5 Settings
 
-- As a user, I can toggle v1 features and choose density; accent, radius, and font are no longer exposed in the settings page.
+- As a user, I can toggle v1 features; accent, radius, font, and density have been removed from the settings page.
 - As a user, I can see host light/dark follow the host; DeepSeek-only does not mean a fixed appearance.
+- As a user, I can enable the whole plugin from the header switch and scan five feature headings without cards or background panels.
 
 Acceptance criteria:
 
 - Given the theme settings section is open, when I change a setting, it persists and applies without a full reload where the host supports it.
-- Given a settings write the host rejects, the section tells me the change did not save and the control stays at its persisted value.
-- Given I choose compact density, the composer, sidebar, right panel and settings rows tighten together, and the choice survives the settings section being closed.
-- Given third-party plugins are installed or removed, when the theme loads, integrations are auto-detected; there is no manual integration toggle.
+- Given the settings section is open, the header carries one switch for the whole plugin. Five feature headings follow: Sidebar, Conversation, Composer, Workbench, and Data & privacy. Each setting is one row with its label and control; the page does not show per-row descriptions, subgroup headings, module counts, a section rail, integration chips, host-status text, or a density control.
+- Given a settings write fails after some fields were written, the port restores every attempted field in reverse order and commits nothing new. The section says the previous value is in effect only in the `rolledBack` state.
+- Given a settings rollback cannot restore the host, the transaction enters `diverged`, exposes both host and port snapshots, and the section says it is showing the host state rather than claiming a rollback.
+- Given third-party plugins are installed or removed, when the theme loads, their availability is detected internally; the settings page does not show an integration list or a manual integration toggle.
 
 ## 6. Functional requirements
 
@@ -196,7 +201,6 @@ Acceptance criteria:
 - FR9: All observers, timers, listeners, and injected nodes must clean up on unmount.
 - FR10: The theme must build as one package whose host half carries only the Node-side capabilities proven necessary — today the usage fold and its snapshot route ([ADR 0007](adr/0007-token-heatmap-host-fold.md)) — plus the minimal Cordis/DSH loader entry.
 - FR11: The usage card must draw only numbers the host's own fold published: the client half never reads a session log, never estimates a token count, and never writes usage state.
-- FR12: The mascot must read host signals only (`uiSession` status, `sessions.list`, `uiConversation` chat/feed) and never write session, composer, or transcript state; its clips and stills are build-time package assets served by the host's client asset route, not the source GIFs.
 - FR13: The composer draft memory must persist only its own IndexedDB snapshots and replay them through the composer's own input surfaces (`paste`, the hidden file input's `change`); it must never write host session, composer, or attachment state, never restore without an explicit action, and must remove a snapshot on first-prompt acceptance, discard, clear-all, or teardown. See [ADR 0018](adr/0018-composer-draft-memory.md).
 
 ## 7. Non-functional requirements
@@ -215,7 +219,7 @@ Acceptance criteria:
 - **Best-effort**: other plugins that use public slots/ports.
 - **Unsupported**: custom message renderers, other themes, plugins that replace host DOM or claim single-occupancy slots.
 - **Removed**: `dsh-cost-meter` is uninstalled and is not a v1 dependency; no cost/balance/peak fallback is provided.
-- **Host**: Windows DSH `0.2.1-rc.5` and `0.2.2-rc.1` = Supported; macOS = Best-effort/unverified; DSH Web = Out of scope.
+- **Host**: Windows DSH `0.2.1-rc.5`, `0.2.2-rc.1` and `0.2.2-rc.2` = Supported; macOS = Best-effort/unverified; DSH Web = Out of scope.
 
 ## 9. Quality gates
 
@@ -235,11 +239,11 @@ Targets:
 
 ## 10. Out of scope
 
-See [ownership-matrix.md](ownership-matrix.md) §6. In short: home layout, statistics panels beyond the blank session's usage card (books, model or hour breakdowns), greetings, brand switching, full settings center, custom Markdown/message renderer, custom file/terminal/browser engines, deep third-party DOM theming, DSH Web, and business work beyond the v1 workbench slice. The composer mascot is in scope ([ADR 0017](adr/0017-mascot-clips-from-gifs.md)); a general pet/assistant character outside the Composer is not.
+See [ownership-matrix.md](ownership-matrix.md) §6. In short: home layout, statistics panels beyond the blank session's usage card (books, model or hour breakdowns), greetings, brand switching, full settings center, custom Markdown/message renderer, custom file/terminal/browser engines, deep third-party DOM theming, DSH Web, and business work beyond the v1 workbench slice. A general pet/assistant character is out of scope.
 
 ## 11. Verification limits
 
-- Windows `0.2.1-rc.5` and `0.2.2-rc.1` are Supported; macOS remains Best-effort/unverified until its `app.asar` prefix/shell is checked.
+- Windows `0.2.1-rc.5`, `0.2.2-rc.1` and `0.2.2-rc.2` are Supported; macOS remains Best-effort/unverified until its `app.asar` prefix/shell is checked. rc.2 was verified live for the late `modelDirectories` service and the merged model/Effort composer seat.
 - Runtime DockKit and composer-chain behavior are verified by the host-faithful harness, not a live rc.5 debug session.
 - The final browser visual checklist used a host-faithful Chromium fixture; a live-host visual pass remains a manual follow-up because the running app exposes no debug endpoint and profile installation was not authorized.
 - Accessibility coverage is behavioral (roles, names, keyboard paths), not a full WCAG audit.

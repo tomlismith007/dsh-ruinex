@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useSyncExternalStore } from 'react'
 import type { ComposerPermissionPort } from '../../contracts/composer-permissions.ts'
 import type { ThemeLanguage } from '../../core/locale.ts'
+import { usePopover } from '../../ui/use-popover.ts'
 
 export interface PermissionCardProps {
   readonly port: ComposerPermissionPort
@@ -9,36 +10,12 @@ export interface PermissionCardProps {
 
 export function PermissionCard({ port, language }: PermissionCardProps) {
   const snapshot = useSyncExternalStore(port.subscribe, port.getSnapshot, port.getSnapshot)
-  const [open, setOpen] = useState(false)
-  const root = useRef<HTMLSpanElement>(null)
-  const trigger = useRef<HTMLButtonElement>(null)
+  const { open, setOpen, root, trigger } = usePopover()
   const zh = language === 'zh'
   const riskLabel = (risk: 'low' | 'medium' | 'high') => {
     if (!zh) return risk
     return risk === 'low' ? '低' : risk === 'medium' ? '中' : '高'
   }
-
-  useEffect(() => {
-    if (!open) return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      event.preventDefault()
-      setOpen(false)
-      trigger.current?.focus()
-    }
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target
-      const view = root.current?.ownerDocument.defaultView
-      if (view !== null && view !== undefined && target instanceof view.Node && root.current?.contains(target) === true) return
-      setOpen(false)
-    }
-    document.addEventListener('keydown', onKey, true)
-    document.addEventListener('pointerdown', onPointerDown, true)
-    return () => {
-      document.removeEventListener('keydown', onKey, true)
-      document.removeEventListener('pointerdown', onPointerDown, true)
-    }
-  }, [open])
 
   return (
     <span ref={root} className="dsc-permission" data-dsc-permission>

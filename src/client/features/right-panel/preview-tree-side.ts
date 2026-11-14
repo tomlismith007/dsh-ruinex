@@ -1,6 +1,15 @@
 import type { Disposer } from '../../contracts/right-panel.ts';
+import { CleanupScope } from '../../core/cleanup.ts';
+import { frameScheduler } from '../../compat/frame.ts';
 import { recordsIntroduce, recordsTouch } from '../../compat/mutation-scope.ts';
+import { createSurfaceObserver } from '../../compat/surface-observer.ts';
 import { paneLabels, paneLanguage } from './pane-labels.ts';
+import {
+  PREVIEW_TREE_STATE_ATTRIBUTE,
+  reducePreviewTreeState,
+  type PreviewTreeEvent,
+  type PreviewTreeState,
+} from './preview-tree-state.ts';
 
 /** The Files tab's own mark while it controls the preview tree. */
 export const PREVIEW_TREE_SWITCH_ATTRIBUTE = 'data-dsc-preview-tree-switch';
@@ -43,6 +52,11 @@ interface Drag {
   readonly source: HTMLButtonElement | null;
   managed: boolean;
 }
+interface TreeObservation {
+  readonly source: HTMLButtonElement;
+  readonly navigator: HTMLElement | null;
+  readonly open: boolean;
+}
 
 /**
  * Paint the host's preview navigator on the leading edge and keep its controls
@@ -81,13 +95,27 @@ export function mountPreviewTreeSide(document: Document, report: (error: unknown
   if (view === null) return () => {};
   let drag: Drag | null = null;
   let replaying = false;
-  let disposed = false;
-  let observer: MutationObserver | undefined;
+  const lifecycle = new CleanupScope(report);
+  const control = new AbortController();
+  lifecycle.add(() => control.abort());
+  const timers = new Set<number>();
+  const later = (task: () => void, delay = 0) => {
+    const handle = view.setTimeout(() => {
+      timers.delete(handle);
+      if (!control.signal.aborted) task();
+    }, delay);
+    timers.add(handle);
+  };
+  lifecycle.add(() => {
+    for (const handle of timers) view.clearTimeout(handle);
+    timers.clear();
+  });
   const sources = new Set<HTMLButtonElement>();
   const switches = new Set<Element>();
-  const closedByReader = new Set<string>();
-  const attemptedOpen = new Set<string>();
+  const treeStates = new Map<string, PreviewTreeState>();
+  const treeObservations = new Map<string, TreeObservation>();
   const motionTimers = new Map<HTMLElement, number>();
+  const motionPhases = new Map<HTMLElement, 'opening' | 'closing'>();
   const widthOverrides = new Map<string, number>();
   let forwarding = false;
   let regions: HTMLElement[] = [];
@@ -125,44 +153,80 @@ export function mountPreviewTreeSide(document: Document, report: (error: unknown
     forwarding = true;
     try { source.click(); } finally { forwarding = false; }
   };
+  const treeOf = (key: string): PreviewTreeState => treeStates.get(key) ?? { phase: 'initial' };
+  const dispatchTree = (key: string, event: PreviewTreeEvent): PreviewTreeState => {
+    const next = reducePreviewTreeState(treeOf(key), event);
+    treeStates.set(key, next);
+    return next;
+  };
+  const renderTreeState = (panel: HTMLElement, mark: Element | null, state: PreviewTreeState) => {
+    if (panel.getAttribute(PREVIEW_TREE_STATE_ATTRIBUTE) !== state.phase) {
+      panel.setAttribute(PREVIEW_TREE_STATE_ATTRIBUTE, state.phase);
+    }
+    if (mark === null) return;
+    const labels = paneLabels(paneLanguage(document)).files;
+    const open = state.phase === 'opening' || state.phase === 'open' || state.phase === 'closing';
+    mark.setAttribute(PREVIEW_TREE_SWITCH_ATTRIBUTE, '');
+    mark.toggleAttribute('data-dsc-preview-tree-open', open);
+    const expanded = String(open);
+    if (mark.getAttribute('aria-expanded') !== expanded) mark.setAttribute('aria-expanded', expanded);
+    const label = open ? labels.hide : labels.show;
+    if (mark.getAttribute('title') !== label) mark.setAttribute('title', label);
+    switches.add(mark);
+  };
   const stopMotion = (panel: HTMLElement) => {
     const timer = motionTimers.get(panel);
     if (timer !== undefined) view.clearTimeout(timer);
     motionTimers.delete(panel);
+    motionPhases.delete(panel);
     panel.removeAttribute(PREVIEW_TREE_MOTION_ATTRIBUTE);
   };
   const startOpening = (panel: HTMLElement) => {
     stopMotion(panel);
+    motionPhases.set(panel, 'opening');
     panel.setAttribute(PREVIEW_TREE_MOTION_ATTRIBUTE, 'opening');
     const timer = view.setTimeout(() => {
       motionTimers.delete(panel);
+      if (motionPhases.get(panel) === 'opening') motionPhases.delete(panel);
       if (panel.getAttribute(PREVIEW_TREE_MOTION_ATTRIBUTE) === 'opening') panel.removeAttribute(PREVIEW_TREE_MOTION_ATTRIBUTE);
     }, motionDuration());
     motionTimers.set(panel, timer);
   };
-  const startClosing = (panel: HTMLElement, source: HTMLButtonElement, navigator: HTMLElement | null) => {
+  const startClosing = (panel: HTMLElement, source: HTMLButtonElement, navigator: HTMLElement | null, key: string) => {
     stopMotion(panel);
+    motionPhases.set(panel, 'closing');
     panel.setAttribute(PREVIEW_TREE_MOTION_ATTRIBUTE, 'closing');
     const timer = view.setTimeout(() => {
       motionTimers.delete(panel);
-      if (disposed) return;
-      const expanded = source.getAttribute('aria-expanded') !== 'false';
-      const visible = navigator?.isConnected === true && navigator.hidden !== true;
-      if (expanded && visible) press(source);
+      if (motionPhases.get(panel) === 'closing') motionPhases.delete(panel);
+      if (control.signal.aborted) return;
+      if (treeOf(key).phase !== 'closing') return;
       const clear = () => {
         if (panel.getAttribute(PREVIEW_TREE_MOTION_ATTRIBUTE) === 'closing') panel.removeAttribute(PREVIEW_TREE_MOTION_ATTRIBUTE);
       };
-      if (view.requestAnimationFrame !== undefined) view.requestAnimationFrame(clear);
-      else view.setTimeout(clear, 0);
+      const expanded = source.getAttribute('aria-expanded') !== 'false';
+      const visible = navigator?.isConnected === true && navigator.hidden !== true;
+      if (expanded && visible) press(source);
+      else dispatchTree(key, { type: 'hostClosed' });
+      later(clear);
+      sync();
     }, motionDuration());
     motionTimers.set(panel, timer);
   };
-  const reopen = (panel: HTMLElement, source: HTMLButtonElement) => {
+  const toggleTree = (panel: HTMLElement, source: HTMLButtonElement, animatedClose: boolean) => {
     const key = sessionKeyOf(panel);
-    closedByReader.delete(key);
-    attemptedOpen.delete(key);
-    startOpening(panel);
-    press(source);
+    const navigator = panel.querySelector<HTMLElement>(NAVIGATOR_SELECTOR);
+    const next = dispatchTree(key, { type: 'toggleRequested' });
+    if (next.phase === 'closing') {
+      if (animatedClose) startClosing(panel, source, navigator, key);
+      else {
+        stopMotion(panel);
+        press(source);
+      }
+    } else {
+      startOpening(panel);
+      press(source);
+    }
     sync();
     afterCommit();
   };
@@ -199,8 +263,7 @@ export function mountPreviewTreeSide(document: Document, report: (error: unknown
         const panel = file.closest<HTMLElement>(PANEL_SELECTOR);
         if (panel !== null) {
           const key = sessionKeyOf(panel);
-          closedByReader.delete(key);
-          attemptedOpen.delete(key);
+          dispatchTree(key, { type: 'fileOpened' });
         }
       }
     }
@@ -227,21 +290,20 @@ export function mountPreviewTreeSide(document: Document, report: (error: unknown
   /** Close the tree when the same drag carries its edge past the theme floor. */
   const collapsePastFloor = (held: Drag, event: PointerEvent, requested: number): boolean => {
     if (held.source === null || held.width === undefined || held.minimum === undefined || held.visual === undefined) return false;
-    if (held.source.getAttribute('aria-expanded') === 'false') return false;
+    const panel = held.seam.closest<HTMLElement>(PANEL_SELECTOR);
+    if (panel === null) return false;
+    const key = sessionKeyOf(panel);
+    const state = treeOf(key);
+    if (state.phase !== 'open' && state.phase !== 'opening') return false;
     if (requested > previewMinimum(held) - COLLAPSE_PULL) return false;
     event.stopImmediatePropagation();
     event.preventDefault();
-    const panel = held.seam.closest<HTMLElement>(PANEL_SELECTOR);
-    if (panel !== null) {
-      const key = sessionKeyOf(panel);
-      closedByReader.add(key);
-      attemptedOpen.delete(key);
-    }
+    dispatchTree(key, { type: 'toggleRequested' });
     drag = null;
     try { held.seam.releasePointerCapture?.(event.pointerId); } catch { /* The host may already hold it. */ }
     const navigator = held.seam.closest<HTMLElement>(NAVIGATOR_SELECTOR);
-    if (panel !== null) startClosing(panel, held.source, navigator);
-    else press(held.source);
+    startClosing(panel, held.source, navigator, key);
+    sync();
     return true;
   };
 
@@ -292,9 +354,14 @@ export function mountPreviewTreeSide(document: Document, report: (error: unknown
       const navigator = event.target.closest(NAVIGATOR_SELECTOR);
       const panel = navigator?.closest<HTMLElement>(PANEL_SELECTOR) ?? null;
       if (navigator !== null && panel !== null) {
-        closedByReader.add(sessionKeyOf(panel));
+        const state = treeOf(sessionKeyOf(panel));
+        if (state.phase === 'open' || state.phase === 'opening') {
+          dispatchTree(sessionKeyOf(panel), { type: 'toggleRequested' });
+          sync();
+          afterCommit();
+        }
         const tab = panel.querySelector<HTMLElement>(FILES_TAB_SELECTOR);
-        view.setTimeout(() => tab?.focus({ preventScroll: true }), 0);
+        later(() => tab?.focus({ preventScroll: true }));
       }
     }
     if (replaying) return;
@@ -360,39 +427,31 @@ export function mountPreviewTreeSide(document: Document, report: (error: unknown
     switches.delete(mark);
   };
 
-  const afterCommit = () => {
-    if (view.requestAnimationFrame !== undefined) view.requestAnimationFrame(sync);
-    else view.setTimeout(sync, 0);
-  };
+  const afterCommitFrame = frameScheduler(() => sync(), view);
+  const afterCommit = () => afterCommitFrame.schedule();
 
   /** Open the host navigator after React has mounted the preview it belongs to. */
   const openAfterMount = (panel: HTMLElement) => {
     let tries = 0;
     const attempt = () => {
-      if (disposed || !panel.isConnected) return;
+      if (control.signal.aborted || !panel.isConnected) return;
       const preview = panel.querySelector<HTMLElement>(PREVIEW_SELECTOR);
       if (preview === null) return;
       const pane = preview.closest<HTMLElement>(PANE_SELECTOR) ?? panel;
       const source = pane.querySelector<HTMLButtonElement>(TOGGLE_SELECTOR);
       if (source === null) {
         tries += 1;
-        if (tries < 4) view.setTimeout(attempt, 16);
+        if (tries < 4) later(attempt, 16);
         return;
-      }
-      const navigator = pane.querySelector<HTMLElement>(NAVIGATOR_SELECTOR);
-      if ((navigator === null || navigator.hidden) && source.getAttribute('aria-expanded') !== 'true') {
-        startOpening(panel);
-        press(source);
       }
       sync();
       afterCommit();
     };
-    if (view.requestAnimationFrame !== undefined) view.requestAnimationFrame(attempt);
-    else view.setTimeout(attempt, 0);
+    later(attempt);
   };
 
   const sync = () => {
-    if (disposed) return;
+    if (control.signal.aborted) return;
     const panels = new Set(document.querySelectorAll<HTMLElement>(PANEL_SELECTOR));
     regions = [...panels];
     const liveSources = new Set<HTMLButtonElement>();
@@ -407,34 +466,35 @@ export function mountPreviewTreeSide(document: Document, report: (error: unknown
       sources.add(source);
       liveSources.add(source);
       if (mark !== null) liveSwitches.add(mark);
-      /* The navigator itself is the host's mounted state. Reading it first
-         keeps the Files mark correct in the frame where React has
-         removed or restored the tree but the native button's attribute has
-         not committed yet. */
       const navigator = pane?.querySelector<HTMLElement>(NAVIGATOR_SELECTOR) ?? null;
       if (navigator !== null) {
         const key = widthKeyOf(navigator);
         const override = widthOverrides.get(key);
         if (override !== undefined) clampWidthOverride(navigator, key);
       }
-      const open = (navigator !== null && !navigator.hidden)
-        || source.getAttribute('aria-expanded') === 'true';
-      const labels = paneLabels(paneLanguage(document)).files;
-      const label = open ? labels.hide : labels.show;
-      if (mark !== null) {
-        mark.setAttribute(PREVIEW_TREE_SWITCH_ATTRIBUTE, '');
-        mark.toggleAttribute('data-dsc-preview-tree-open', open);
-        const expanded = String(open);
-        if (mark.getAttribute('aria-expanded') !== expanded) mark.setAttribute('aria-expanded', expanded);
-        if (mark.getAttribute('title') !== label) mark.setAttribute('title', label);
-        switches.add(mark);
-      }
       const key = sessionKeyOf(panel);
-      if (open) {
-        attemptedOpen.delete(key);
-      } else if (!closedByReader.has(key) && !attemptedOpen.has(key)) {
-        attemptedOpen.add(key);
-        openAfterMount(panel);
+      if (!treeStates.has(key)) treeStates.set(key, { phase: 'initial' });
+      const hostOpen = navigator !== null && !navigator.hidden;
+      const previous = treeObservations.get(key);
+      let state = treeOf(key);
+      if (previous !== undefined && (previous.source !== source || previous.navigator !== navigator)) {
+        state = dispatchTree(key, { type: 'remounted', hostOpen });
+      } else if (previous === undefined || previous.open !== hostOpen || (state.phase === 'initial' && hostOpen)) {
+        state = dispatchTree(key, { type: hostOpen ? 'hostOpened' : 'hostClosed' });
+      }
+      treeObservations.set(key, { source, navigator, open: hostOpen });
+      if (state.phase !== 'closing' && motionPhases.get(panel) === 'closing') stopMotion(panel);
+      let auto = false;
+      if (state.phase === 'initial' && !hostOpen) {
+        state = dispatchTree(key, { type: 'toggleRequested' });
+        auto = true;
+      }
+      renderTreeState(panel, mark, state);
+      if (auto) {
+        startOpening(panel);
+        press(source);
+      } else if (state.phase === 'closing' && hostOpen && motionPhases.get(panel) !== 'closing') {
+        startClosing(panel, source, navigator, key);
       }
     }
     for (const source of [...sources]) {
@@ -455,20 +515,10 @@ export function mountPreviewTreeSide(document: Document, report: (error: unknown
       const preview = panel?.querySelector<HTMLElement>(PREVIEW_SELECTOR);
       const pane = preview?.closest<HTMLElement>(PANE_SELECTOR) ?? null;
       const source = pane?.querySelector<HTMLButtonElement>(TOGGLE_SELECTOR) ?? null;
-      const navigator = pane?.querySelector<HTMLElement>(NAVIGATOR_SELECTOR) ?? null;
       if (panel !== null && source !== null) {
         event.preventDefault();
         event.stopImmediatePropagation();
-        const key = sessionKeyOf(panel);
-        const open = (navigator !== null && !navigator.hidden)
-          || source.getAttribute('aria-expanded') === 'true';
-        if (open) {
-          stopMotion(panel);
-          closedByReader.add(key);
-          press(source);
-          sync();
-          afterCommit();
-        } else reopen(panel, source);
+        toggleTree(panel, source, false);
       }
       return;
     }
@@ -482,13 +532,11 @@ export function mountPreviewTreeSide(document: Document, report: (error: unknown
       const preview = panel.querySelector<HTMLElement>(PREVIEW_SELECTOR);
       const pane = preview?.closest<HTMLElement>(PANE_SELECTOR) ?? null;
       const source = pane?.querySelector<HTMLButtonElement>(TOGGLE_SELECTOR) ?? null;
-      const navigator = pane?.querySelector<HTMLElement>(NAVIGATOR_SELECTOR) ?? null;
-      const open = (navigator !== null && !navigator.hidden)
-        || source?.getAttribute('aria-expanded') === 'true';
-      if (preview !== null && source !== null && !open) {
+      const state = treeOf(sessionKeyOf(panel));
+      if (preview !== null && source !== null && (state.phase === 'closed' || state.phase === 'initial' || state.phase === 'closing')) {
         event.preventDefault();
         event.stopImmediatePropagation();
-        reopen(panel, source);
+        toggleTree(panel, source, false);
       }
       return;
     }
@@ -497,13 +545,11 @@ export function mountPreviewTreeSide(document: Document, report: (error: unknown
     const filePanel = file.closest<HTMLElement>(PANEL_SELECTOR);
     if (filePanel !== null) {
       const key = sessionKeyOf(filePanel);
-      closedByReader.delete(key);
-      attemptedOpen.delete(key);
+      dispatchTree(key, { type: 'fileOpened' });
       /* A pointer-down may already have let the host replace the Files page
          before this click arrives. In that case there is no later mutation to
          arm the open, so open the freshly mounted tree directly. */
       if (filePanel.querySelector(PREVIEW_SELECTOR) !== null) {
-        attemptedOpen.add(key);
         openAfterMount(filePanel);
       }
     }
@@ -516,32 +562,37 @@ export function mountPreviewTreeSide(document: Document, report: (error: unknown
   document.addEventListener('pointercancel', finish, true);
   document.addEventListener('keydown', onKeyDown, true);
   view.addEventListener('blur', clear);
-  try {
-    const Observer = view.MutationObserver;
-    if (Observer === undefined) throw new Error('preview tree: MutationObserver unavailable');
-    observer = new Observer(records => {
-      if (disposed) return;
-      if (regions.length === 0
-        || regions.some(region => recordsTouch(records, region))
-        || recordsIntroduce(records, `${PANEL_SELECTOR}, ${PREVIEW_SELECTOR}, ${FILES_MARK_SELECTOR}, ${TOGGLE_SELECTOR}`)) sync();
-    });
-    observer.observe(document.body, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ['aria-expanded', 'aria-valuemax', 'aria-valuemin', 'data-dockkit-content', 'data-files-navigator', 'data-files-navigator-mode', 'hidden'],
-    });
-    sync();
-  } catch (error) {
-    observer?.disconnect();
+  const observedAttributes = new Set([
+    'aria-expanded', 'aria-valuemax', 'aria-valuemin', 'data-dockkit-content',
+    'data-files-navigator', 'data-files-navigator-mode', 'hidden',
+  ]);
+  const surface = createSurfaceObserver(document, report);
+  if (surface === null) {
     for (const source of [...sources]) releaseSource(source);
     for (const mark of [...switches]) releaseSwitch(mark);
-    report(error);
+    report(new Error('preview tree: MutationObserver unavailable'));
+  } else {
+    lifecycle.add(() => surface.dispose());
+    lifecycle.add(surface.subscribe(records => {
+      if (control.signal.aborted) return;
+      const relevant = records.some(record => {
+        if (record.type === 'attributes') {
+          return record.attributeName !== null && observedAttributes.has(record.attributeName);
+        }
+        if (record.type === 'characterData') return false;
+        return regions.length === 0
+          || regions.some(region => recordsTouch([record], region))
+          || recordsIntroduce([record], `${PANEL_SELECTOR}, ${PREVIEW_SELECTOR}, ${FILES_MARK_SELECTOR}, ${TOGGLE_SELECTOR}`);
+      });
+      if (relevant) sync();
+    }));
+    sync();
   }
 
   return () => {
-    disposed = true;
-    observer?.disconnect();
+    if (control.signal.aborted) return;
+    control.abort();
+    afterCommitFrame.cancel();
     document.removeEventListener('click', onClick, true);
     document.removeEventListener('pointerdown', onPointerDown, true);
     document.removeEventListener('pointermove', onPointerMove, true);
@@ -556,11 +607,14 @@ export function mountPreviewTreeSide(document: Document, report: (error: unknown
       panel.removeAttribute(PREVIEW_TREE_MOTION_ATTRIBUTE);
     }
     motionTimers.clear();
+    motionPhases.clear();
     for (const navigator of document.querySelectorAll<HTMLElement>(NAVIGATOR_SELECTOR)) navigator.style.removeProperty(PREVIEW_TREE_WIDTH);
     for (const content of document.querySelectorAll<HTMLElement>('[data-sidebar-right-panel] [data-dockkit-content]')) content.style.removeProperty(PREVIEW_TREE_WIDTH);
     widthOverrides.clear();
-    closedByReader.clear();
-    attemptedOpen.clear();
+    treeStates.clear();
+    treeObservations.clear();
+    for (const panel of document.querySelectorAll<HTMLElement>(PANEL_SELECTOR)) panel.removeAttribute(PREVIEW_TREE_STATE_ATTRIBUTE);
     drag = null;
+    lifecycle.dispose();
   };
 }

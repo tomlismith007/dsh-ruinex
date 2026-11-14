@@ -1,5 +1,6 @@
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
+import { mountStyle } from '../../core/cleanup.ts'
 import type { ThemeFeature } from '../../activation.ts'
 import { HeaderUtility } from './HeaderUtility.tsx'
 
@@ -175,11 +176,7 @@ body[data-dsh-deepclaude] [data-slot="conversation.session.header"] > div:has(> 
 export const conversationHeaderFeature: ThemeFeature = {
   id: 'conversation-header',
   install(env) {
-    const style = env.document.createElement('style')
-    style.setAttribute('data-dsc-header-style', 'true')
-    style.textContent = STYLE
-    env.document.head.append(style)
-    env.cleanup.add(() => style.remove())
+    env.cleanup.add(mountStyle(env.document, 'data-dsc-header-style', STYLE))
 
     const port = env.host.conversationHeader
     const surface = env.host.conversationHeaderSurface

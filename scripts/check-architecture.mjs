@@ -26,8 +26,10 @@ const COLOR_LITERAL = /#[0-9a-f]{3,8}\b/i
 const OBSERVER_MODULES = new Set([
   'src/client/compat/host-services.ts',
   'src/client/compat/host/context.ts',
+  'src/client/compat/host/account.ts',
   'src/client/compat/host/conversation.ts',
   'src/client/compat/host-build.ts',
+  'src/client/compat/surface-observer.ts',
   'src/client/features/composer-layout/composer-layout.ts',
   'src/client/features/composer-memory/composer-memory-dom.ts',
   'src/client/core/locale.ts',
@@ -41,10 +43,8 @@ const OBSERVER_MODULES = new Set([
   'src/client/features/conversation/conversation-fade.ts',
   'src/client/features/conversation-process/observer.ts',
   'src/client/features/conversation-process/reasoning-window.ts',
-  'src/client/features/conversation/code-copy-state.ts',
   'src/client/features/composer-context/context-meter.ts',
   'src/client/features/usage-heatmap/usage-seat.ts',
-  'src/client/features/mascot/mascot-seat.ts',
   'src/client/features/conversation/aliased-style.ts',
   'src/client/features/header-band/mount.ts',
   'src/client/compat/dom-observer.ts',
@@ -79,7 +79,9 @@ function imports(source) {
   return found
 }
 
-for (const file of await list(sourceRoot)) {
+const cssImporters = new Map()
+const files = await list(sourceRoot)
+for (const file of files) {
   if (!/\.(ts|tsx)$/.test(file)) continue
   const path = normalize(relative(root, file))
   const source = await readFile(file, 'utf8')
@@ -95,6 +97,9 @@ for (const file of await list(sourceRoot)) {
   for (const specifier of imports(source)) {
     if (!specifier.startsWith('.')) continue
     const target = normalize(relative(root, resolve(dirname(file), specifier)))
+    const owners = cssImporters.get(target) ?? []
+    owners.push(path)
+    cssImporters.set(target, owners)
     if (!target.startsWith('src/')) {
       problems.push(`${path}: source import leaves src (${specifier})`)
       continue
@@ -110,21 +115,7 @@ for (const file of await list(sourceRoot)) {
   }
 }
 
-const cssImporters = new Map()
-for (const file of await list(sourceRoot)) {
-  if (!/\.(ts|tsx)$/.test(file)) continue
-  const importer = normalize(relative(root, file))
-  const source = await readFile(file, 'utf8')
-  for (const specifier of imports(source)) {
-    if (!specifier.startsWith('.')) continue
-    const target = normalize(relative(root, resolve(dirname(file), specifier)))
-    const owners = cssImporters.get(target) ?? []
-    owners.push(importer)
-    cssImporters.set(target, owners)
-  }
-}
-
-for (const file of await list(sourceRoot)) {
+for (const file of files) {
   if (!file.endsWith('.css')) continue
   const path = normalize(relative(root, file))
   const feature = /^src\/client\/features\/([^/]+)\//.exec(path)

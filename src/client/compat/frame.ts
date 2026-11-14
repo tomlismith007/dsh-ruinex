@@ -16,10 +16,9 @@
 /**
  * One coalescing scheduler; `schedule` runs `task` once before the next paint.
  *
- * One-shot layout passes use this (`conversation-fade`, `right-panes`,
- * `composer-layout`, `usage-seat`, `mascot-seat`). Continuous animations
- * (`conversation-stream`, the Effort pixel field, `Reveal`) own their frame
- * loops and are not routed through a one-shot scheduler. The post-commit
+ * Layout passes and repaint loops use this (`conversation-fade`, `right-panes`,
+ * `conversation-stream`, `composer-layout`, `usage-seat`). The
+ * Effort pixel field and `Reveal` own their frame loops. The post-commit
  * callbacks in `pane-chrome` are single deferred actions, not coalescing
  * schedulers, so they keep their own `requestAnimationFrame`.
  */

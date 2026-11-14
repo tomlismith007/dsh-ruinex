@@ -1,5 +1,6 @@
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
+import { mountStyle } from '../../core/cleanup.ts'
 import type { ThemeFeature } from '../../activation.ts'
 import type { ComposerModelPort, ComposerModelSurfacePort } from '../../contracts/composer-model.ts'
 import { themeLanguageOf } from '../../core/locale.ts'
@@ -76,12 +77,12 @@ body[data-dsh-deepclaude] .dsc-model-picker .dsc-model-trigger {
   bottom: calc(100% + 8px);
   z-index: 2147483647;
   box-sizing: border-box;
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 1px;
   width: min(264px, calc(100vw - 24px));
   max-height: min(420px, 60vh);
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
   padding: 6px;
   border: 1px solid var(--dsc-border);
   border-radius: var(--dsc-popover-radius);
@@ -98,8 +99,18 @@ body[data-dsh-deepclaude] .dsc-model-picker .dsc-model-trigger {
   padding: 2px 0 4px;
 }
 
+.dsc-model-scroll {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 1px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .dsc-model-search {
   box-sizing: border-box;
+  flex: none;
   width: 100%;
   height: 28px;
   margin: 0 0 4px;
@@ -236,6 +247,129 @@ body[data-dsh-deepclaude] .dsc-model-popover .dsc-model-row {
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.25 8.25 3 3 6.5-6.5'/%3E%3C/svg%3E") center / 14px 14px no-repeat;
 }
 
+.dsc-model-host-options {
+  display: grid;
+  gap: 3px;
+  margin-top: 4px;
+  padding-top: 5px;
+  border-top: 1px solid var(--dsc-border);
+}
+
+.dsc-agent-team-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: var(--dsc-chip-radius);
+  color: var(--dsc-text);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.dsc-agent-team-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dsc-agent-team-switch {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: 28px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--dsc-border);
+  color: transparent;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.dsc-agent-team-switch > span {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--dsc-surface);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 18%);
+  transition: transform 120ms ease;
+}
+
+.dsc-agent-team-switch[aria-checked="true"] {
+  background: var(--dsc-accent);
+}
+
+.dsc-agent-team-switch[aria-checked="true"] > span {
+  transform: translateX(12px);
+}
+
+.dsc-agent-team-switch:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.dsc-agent-team-confirm {
+  display: grid;
+  gap: 8px;
+  padding: 8px;
+  border-radius: var(--dsc-chip-radius);
+  background: var(--dsc-hover);
+}
+
+.dsc-agent-team-confirm-copy {
+  display: grid;
+  gap: 3px;
+  color: var(--dsc-text-secondary);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.dsc-agent-team-confirm-copy strong {
+  color: var(--dsc-text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 17px;
+}
+
+.dsc-agent-team-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.dsc-agent-team-actions button {
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--dsc-border);
+  border-radius: var(--dsc-chip-radius);
+  background: var(--dsc-surface);
+  color: var(--dsc-text);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.dsc-agent-team-actions .dsc-agent-team-danger {
+  border-color: transparent;
+  background: var(--dsc-accent);
+  color: var(--dsc-surface);
+}
+
+.dsc-agent-team-error {
+  padding: 4px 8px;
+  color: var(--dsc-danger);
+  font-size: 11px;
+  line-height: 16px;
+}
+
 .dsc-model-picker :focus-visible {
   outline: 2px solid var(--dsc-focus);
   outline-offset: 2px;
@@ -272,6 +406,11 @@ body[data-ds-dark-theme] .dsc-model-row[aria-pressed="true"] {
   .dsc-model-popover {
     animation: none;
   }
+
+  .dsc-agent-team-switch,
+  .dsc-agent-team-switch > span {
+    transition: none;
+  }
 }
 `
 
@@ -284,10 +423,7 @@ export const composerModelFeature: ThemeFeature = {
     const effortEnabled = env.host.settings?.getSnapshot().features['composer-effort'] !== false
     const effort = effortEnabled ? env.host.composerEffort : undefined
 
-    const style = env.document.createElement('style')
-    style.setAttribute('data-dsc-model-style', 'true')
-    style.textContent = STYLE
-    env.document.head.append(style)
+    const removeStyle = mountStyle(env.document, 'data-dsc-model-style', STYLE)
 
     const container = env.document.createElement('span')
     container.setAttribute('data-dsc-model-host', 'true')
@@ -296,6 +432,7 @@ export const composerModelFeature: ThemeFeature = {
       port,
       language: themeLanguageOf(env.document),
       ...(effort === undefined ? {} : { effort }),
+      ...(env.host.composerAgentTeam === undefined ? {} : { agentTeam: env.host.composerAgentTeam }),
     }))
 
     let unmount: (() => void) | null = null
@@ -303,7 +440,7 @@ export const composerModelFeature: ThemeFeature = {
       unmount = surface.mount(container)
     } catch (error) {
       root.unmount()
-      style.remove()
+      removeStyle()
       throw error
     }
     port.load?.()
@@ -311,7 +448,7 @@ export const composerModelFeature: ThemeFeature = {
     env.cleanup.add(() => {
       unmount?.()
       root.unmount()
-      style.remove()
+      removeStyle()
     })
   },
 }

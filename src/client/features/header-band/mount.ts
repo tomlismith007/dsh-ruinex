@@ -1,5 +1,13 @@
+import { mountStyle } from '../../core/cleanup.ts'
+import { CleanupScope } from '../../core/cleanup.ts'
 import type { ThemeFeature } from '../../activation.ts'
 import { frameScheduler, type FrameScheduler } from '../../compat/frame.ts'
+import { createSurfaceObserver } from '../../compat/surface-observer.ts'
+import {
+  INITIAL_CAPTION_SETTLE_STATE,
+  reduceCaptionSettleState,
+  type CaptionSettleState,
+} from './settle-state.ts'
 import headerBandCss from './header-band.css'
 
 const HEADER_SELECTOR = '[data-slot="conversation.header"] > header'
@@ -11,6 +19,7 @@ const TITLE_ATTR = 'data-dsc-header-band-title'
 const UTILITIES_ATTR = 'data-dsc-header-band-utilities'
 const CORNER_ATTR = 'data-dsc-header-band-corner'
 const TABS_ATTR = 'data-dsc-header-band-tabs'
+const STATE_ATTR = 'data-dsc-header-band-state'
 
 const TOP_VAR = '--dsc-band-top'
 const LEFT_VAR = '--dsc-band-left'
@@ -21,7 +30,6 @@ const GAP = 8
 const MIN_TITLE = 120
 const FALLBACK_HEIGHT = 40
 const FALLBACK_CONTROLS = 140
-const SETTLE_LIMIT = 3
 
 const ROLE_ATTRIBUTES = [HEADER_ATTR, TITLE_ATTR, UTILITIES_ATTR, CORNER_ATTR, TABS_ATTR] as const
 const LAYOUT_VARIABLES = [TOP_VAR, LEFT_VAR, RIGHT_VAR, MAX_VAR] as const
@@ -148,6 +156,22 @@ function widthOf(element: HTMLElement | null): number {
   if (element === null) return 0
   const box = element.getBoundingClientRect()
   return Number.isFinite(box.width) && box.width > 0 ? box.width : 0
+}
+
+function inputSignature(document: Document, band: CaptionBand | null, parts: HeaderParts | null): string {
+  const header = parts?.header.getBoundingClientRect() ?? null
+  const menu = document.querySelector<HTMLElement>(MENU_SELECTOR)?.getBoundingClientRect() ?? null
+  const leading = document.querySelector<HTMLElement>('[data-conversation-header-leading]')?.getBoundingClientRect() ?? null
+  return [
+    band?.width ?? 0,
+    band?.height ?? 0,
+    band?.controls ?? 0,
+    header?.left ?? 0,
+    header?.width ?? 0,
+    menu?.right ?? 0,
+    leading?.left ?? 0,
+    leading?.width ?? 0,
+  ].join('|')
 }
 
 function placementFor(document: Document, state: PlacementState): Placement | null {
@@ -289,23 +313,55 @@ export function mountHeaderBand(
   document: Document,
   report: (error: unknown) => void,
 ): () => void {
-  const Mutation = document.defaultView?.MutationObserver ?? globalThis.MutationObserver
   const Resize = document.defaultView?.ResizeObserver ?? globalThis.ResizeObserver
-  let disposed = false
+  const lifecycle = new CleanupScope(report)
+  const control = new AbortController()
+  lifecycle.add(() => control.abort())
   let pens: Pen[] = []
   let resize: ResizeObserver | null = null
   let watched: HTMLElement | null = null
-  let settlePasses = 0
+  let settleState: CaptionSettleState = INITIAL_CAPTION_SETTLE_STATE
+  let settleSignature = ''
+  let lastHeader: HTMLElement | null = null
+  let lastTitle: HTMLElement | null = null
+  let lastLeading: HTMLElement | null = null
+  let stateHost: HTMLElement | null = null
   const state: PlacementState = { titleInset: null }
   const overlay = overlayOf(document)
 
+  const publishState = (header: HTMLElement | null, band: CaptionBand | null) => {
+    const next = band === null ? null : header
+    if (stateHost !== null && stateHost !== next) stateHost.removeAttribute(STATE_ATTR)
+    stateHost = next
+    if (next !== null) next.setAttribute(STATE_ATTR, settleState.status)
+  }
+
   const schedule: FrameScheduler = frameScheduler(() => {
-    if (disposed) return
+    if (control.signal.aborted) return
     try {
+      const band = captionBand(document)
+      const parts = headerParts(document)
+      const leading = document.querySelector<HTMLElement>('[data-conversation-header-leading]')
+      const signature = inputSignature(document, band, parts)
+      if (
+        signature !== settleSignature
+        || parts?.header !== lastHeader
+        || parts?.title !== lastTitle
+        || leading !== lastLeading
+      ) {
+        if (pens.length > 0) settlePens(pens, [])
+        pens = []
+        state.titleInset = null
+        settleState = reduceCaptionSettleState(settleState, { type: 'inputsChanged', signature })
+        settleSignature = signature
+        lastHeader = parts?.header ?? null
+        lastTitle = parts?.title ?? null
+        lastLeading = leading
+      }
       const placement = placementFor(document, state)
       const changed = settlePens(pens, placement === null ? [] : pensFor(placement))
       pens = placement === null ? [] : pensFor(placement)
-      const header = placement?.parts.header ?? null
+      const header = placement?.parts.header ?? parts?.header ?? null
       if (header !== watched) {
         resize?.disconnect()
         watched = header
@@ -314,33 +370,32 @@ export function mountHeaderBand(
           resize.observe(header)
         }
       }
-      if (changed && settlePasses < SETTLE_LIMIT) {
-        settlePasses += 1
-        schedule.schedule()
-      } else {
-        settlePasses = 0
-      }
+      settleState = placement === null
+        ? reduceCaptionSettleState(settleState, { type: 'fallback', signature })
+        : reduceCaptionSettleState(settleState, { type: 'placed', changed, signature })
+      publishState(header, band)
+      if (settleState.status === 'placing') schedule.schedule()
     } catch (error) {
       settlePens(pens, [])
       pens = []
+      settleState = reduceCaptionSettleState(settleState, { type: 'fallback', signature: settleSignature })
+      publishState(lastHeader, null)
       report(error)
     }
   }, document.defaultView)
   schedule.schedule()
 
-  const observer = typeof Mutation === 'function'
-    ? new Mutation(() => { schedule.schedule() })
-    : null
-  if (observer !== null && document.body !== null) {
-    observer.observe(document.body, {
-      childList: true,
-      characterData: true,
-      subtree: true,
-    })
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['data-windows-titlebar', 'data-fullscreen'],
-    })
+  const observer = createSurfaceObserver(document, report)
+  if (observer !== null) {
+    lifecycle.add(() => observer.dispose())
+    lifecycle.add(observer.subscribe(records => {
+      const relevant = records.some(record => {
+        if (record.type !== 'attributes') return true
+        return record.target === document.documentElement
+          && (record.attributeName === 'data-windows-titlebar' || record.attributeName === 'data-fullscreen')
+      })
+      if (relevant) schedule.schedule()
+    }))
   }
 
   const view = document.defaultView
@@ -348,30 +403,33 @@ export function mountHeaderBand(
   const onGeometry = () => { schedule.schedule() }
   view?.addEventListener('resize', onResize)
   overlay?.addEventListener?.('geometrychange', onGeometry)
+  lifecycle.add(() => view?.removeEventListener('resize', onResize))
+  lifecycle.add(() => overlay?.removeEventListener?.('geometrychange', onGeometry))
 
   return () => {
-    if (disposed) return
-    disposed = true
+    if (control.signal.aborted) return
+    control.abort()
     schedule.cancel()
-    observer?.disconnect()
     resize?.disconnect()
-    view?.removeEventListener('resize', onResize)
-    overlay?.removeEventListener?.('geometrychange', onGeometry)
     settlePens(pens, [])
     pens = []
+    if (stateHost !== null) stateHost.removeAttribute(STATE_ATTR)
+    stateHost = null
     watched = null
+    lastHeader = null
+    lastTitle = null
+    lastLeading = null
+    settleSignature = ''
+    settleState = INITIAL_CAPTION_SETTLE_STATE
     state.titleInset = null
+    lifecycle.dispose()
   }
 }
 
 export const headerBandFeature: ThemeFeature = {
   id: 'header-band',
   install(env) {
-    const style = env.document.createElement('style')
-    style.setAttribute('data-dsc-header-band-style', 'true')
-    style.textContent = headerBandCss
-    env.document.head.append(style)
-    env.cleanup.add(() => style.remove())
+    env.cleanup.add(mountStyle(env.document, 'data-dsc-header-band-style', headerBandCss))
     env.cleanup.add(mountHeaderBand(
       env.document,
       error => env.logger.error('header band: geometry pass failed', error),
