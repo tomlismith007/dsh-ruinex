@@ -96,7 +96,7 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] :is([class$="_newSession"], [cla
   box-sizing: border-box;
   height: 28px;
   min-height: 28px;
-  margin: 0 0 6px;
+  margin: 0;
   padding: 0 8px;
   border: 0;
   border-radius: 6px;
@@ -144,6 +144,14 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_newSessionContent"] > 
 
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_newSessionShortcut"] {
   margin-inline-start: auto;
+}
+
+body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_scrollRegion"] {
+  margin-top: 0;
+}
+
+body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_scrollArea"] {
+  grid-template-rows: 0 max-content 2px max-content;
 }
 
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_panelList"] {

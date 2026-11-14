@@ -83,6 +83,28 @@ test('the transcript column keeps the host measure and the Composer follows it',
   harness.dispose()
 })
 
+test('the New Session row meets the panel list without the host scroll-gap spacers', () => {
+  const document = createDocument()
+  const harness = createHarness()
+
+  apply(harness.ctx, { document, logger: harness.logger })
+
+  const css = Array.from(document.querySelectorAll('style'))
+    .map(style => style.textContent ?? '')
+    .join('\n')
+  assert.match(
+    css,
+    /:is\(\[class\$="_newSession"\], \[class\*="_newSession "\]\) \{\s*box-sizing: border-box;\s*height: 28px;\s*min-height: 28px;\s*margin: 0;/,
+  )
+  assert.match(css, /\[data-slot="sidebar"\] \[class\*="_scrollRegion"\] \{\s*margin-top: 0;/)
+  assert.match(
+    css,
+    /\[data-slot="sidebar"\] \[class\*="_scrollArea"\] \{\s*grid-template-rows: 0 max-content 2px max-content;/,
+  )
+
+  harness.dispose()
+})
+
 test('the host fullscreen right panel keeps the centre column out of its paint', () => {
   const document = createDocument()
   document.body.insertAdjacentHTML('beforeend', `
