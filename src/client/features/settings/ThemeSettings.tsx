@@ -6,6 +6,8 @@ import type { DraftMemorySummary } from '../../core/draft-memory.ts'
 import { DRAFT_MEMORY_CLEARED_EVENT } from '../../../shared/constants.ts'
 import type { SettingsPort, SettingsSnapshot } from '../../contracts/settings.ts'
 import { Row, Toggle } from '../../ui/controls.tsx'
+import type { ComposerModelPort } from '../../contracts/composer-model.ts'
+import { ModelSettings } from './ModelSettings.tsx'
 
 export interface DraftMemorySettingsPort {
   readSummary(): Promise<DraftMemorySummary | undefined>
@@ -16,6 +18,7 @@ export interface ThemeSettingsProps {
   readonly port: SettingsPort
   readonly document: Document
   readonly draftMemory?: DraftMemorySettingsPort
+  readonly model?: ComposerModelPort
 }
 
 type DraftSummaryState =
@@ -25,7 +28,7 @@ type DraftSummaryState =
 
 type DraftActionState = 'idle' | 'confirming' | 'clearing' | 'cleared' | 'failed'
 
-export function ThemeSettings({ port, document, draftMemory }: ThemeSettingsProps) {
+export function ThemeSettings({ port, document, draftMemory, model }: ThemeSettingsProps) {
   const snapshot = useSyncExternalStore(port.subscribe, port.getSnapshot, port.getSnapshot)
   const transaction = useSyncExternalStore(port.subscribe, port.getTransaction, port.getTransaction)
   const locale = useMemo(() => observeThemeLanguage(document), [document])
@@ -287,6 +290,15 @@ export function ThemeSettings({ port, document, draftMemory }: ThemeSettingsProp
                   </Row>
                 )
               })}
+              {section.group.id === 'composer' ? (
+                <ModelSettings
+                  port={port}
+                  snapshot={snapshot}
+                  document={document}
+                  zh={zh}
+                  {...(model === undefined ? {} : { model })}
+                />
+              ) : null}
               {section.group.id === 'data' ? draftRow : null}
             </div>
           </section>

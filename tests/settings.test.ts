@@ -15,6 +15,7 @@ import { DRAFT_MEMORY_CLEARED_EVENT } from '../src/shared/constants.ts'
 import type {
   SettingsPort, SettingsSectionOptions, SettingsSnapshot, SettingsSurfacePort, SettingsTransaction,
 } from '../src/client/contracts/settings.ts'
+import type { ComposerModelPort } from '../src/client/contracts/composer-model.ts'
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -265,7 +266,7 @@ test('settings page is a flat text-only list without decorative chrome', async (
   })
 
   const switches = document.querySelectorAll('[data-dsc-settings] [role="switch"]')
-  assert.equal(switches.length, 1 + FEATURE_TOGGLES.length)
+  assert.equal(switches.length, 1 + FEATURE_TOGGLES.length + 3)
   for (const toggle of switches) assert.ok(toggle.classList.contains('dsc-toggle'))
   const titles = Array.from(document.querySelectorAll('.dsc-settings-group-title')).map(title => title.textContent)
   assert.deepEqual(titles, FEATURE_GROUPS.map(group => group.label))
@@ -281,7 +282,8 @@ test('settings page is a flat text-only list without decorative chrome', async (
   assert.match(css, /\.dsc-toggle\s*\{[^}]*width:\s*36px[^}]*height:\s*20px/s)
   assert.match(css, /\.dsc-toggle\s*\{[^}]*background:\s*var\(--dsc-surface\)/s)
   assert.match(css, /\.dsc-toggle\[aria-checked="true"\]\s*\{[^}]*background:\s*var\(--dsc-accent\)/s)
-  assert.doesNotMatch(css, /linear-gradient|box-shadow/)
+  const pageRule = /\.dsc-settings\s*\{[\s\S]*?\}/.exec(css)?.[0] ?? ''
+  assert.doesNotMatch(pageRule, /linear-gradient|box-shadow/)
   assert.ok(document.querySelector('[aria-label="Blank-session usage card"]'))
   assert.equal(document.querySelector('[aria-label="Usage heatmap"]'), null)
 
@@ -311,10 +313,91 @@ test('every settings control has an accessible name', async () => {
       assert.equal(button.getAttribute('role'), null)
       continue
     }
-    assert.equal(button.getAttribute('role'), 'switch')
+    if (button.classList.contains('dsc-toggle')) assert.equal(button.getAttribute('role'), 'switch')
   }
   const inputs = document.querySelectorAll<HTMLInputElement>('[data-dsc-settings] input')
   assert.equal(inputs.length, 0)
+  const selects = Array.from(document.querySelectorAll<HTMLSelectElement>('[data-dsc-settings] select'))
+  for (const select of selects) assert.ok((select.getAttribute('aria-label') ?? '').trim().length > 0)
+  harness.dispose()
+})
+
+test('model settings choose quick providers and edit a custom order', async () => {
+  const document = createDocument()
+  const harness = createHarness()
+  const settings = createSettingsPort()
+  await settings.port.write({ modelOrder: 'custom' })
+  const currentEntry = {
+    group: {
+      id: 'deepseek-official',
+      name: 'DeepSeek',
+      models: [{ id: 'deepseek-flash', name: 'DeepSeek Flash' }],
+    },
+    model: { id: 'deepseek-flash', name: 'DeepSeek Flash' },
+  }
+  const modelSnapshot = {
+    sessionId: 's1',
+    phase: 'ready' as const,
+    groups: [
+      {
+        id: 'deepseek-official',
+        name: 'DeepSeek',
+        models: [{ id: 'deepseek-flash', name: 'DeepSeek Flash' }],
+      },
+      {
+        id: 'zai',
+        name: 'Z.ai',
+        models: [{ id: 'glm-5.3', name: 'GLM-5.3' }],
+      },
+    ],
+    current: { provider: 'deepseek-official', model: 'deepseek-flash' },
+    currentEntry,
+    pending: null,
+    error: null,
+  }
+  const model: ComposerModelPort = {
+    getSnapshot: () => modelSnapshot,
+    subscribe: () => () => {},
+    select: async () => ({ ok: true }),
+    load() {},
+  }
+  let dispose: (() => void) | undefined
+  await act(async () => {
+    dispose = activateTheme(harness.ctx, {
+      document,
+      features: [settingsFeature],
+      host: {
+        settings: settings.port,
+        settingsSurface: createSurface(document),
+        composerModel: model,
+      },
+      logger: harness.logger,
+    })
+  })
+
+  const quick = document.querySelector<HTMLButtonElement>('button.dsc-settings-select')
+  assert.ok(quick)
+  await act(async () => quick.click())
+  const provider = document.querySelector<HTMLButtonElement>('.dsc-settings-provider')
+  assert.ok(provider)
+  await act(async () => provider.click())
+  assert.deepEqual(settings.writes.at(-1), { quickProviders: ['zai'] })
+
+  const edit = [...document.querySelectorAll<HTMLButtonElement>('button')]
+    .find(button => button.textContent?.includes('Edit order') === true)
+  assert.ok(edit)
+  await act(async () => edit.click())
+  const modal = document.querySelector<HTMLElement>('.dsc-settings-modal')
+  assert.ok(modal)
+  assert.equal(document.querySelectorAll('.dsc-settings-order-row').length, 2)
+  const save = document.querySelector<HTMLButtonElement>('.dsc-settings-modal-primary')
+  assert.ok(save)
+  await act(async () => save.click())
+  assert.deepEqual(settings.writes.at(-1), {
+    modelOrder: 'custom',
+    modelOrderRows: ['deepseek-official/deepseek-flash', 'zai/glm-5.3'],
+  })
+  act(() => dispose?.())
   harness.dispose()
 })
 

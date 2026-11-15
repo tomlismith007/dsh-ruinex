@@ -19,6 +19,7 @@ export const settingsFeature: ThemeFeature = {
       const SettingsSection = () => createElement(ThemeSettings, {
         port: settings,
         document: env.document,
+        ...(env.host.composerModel === undefined ? {} : { model: env.host.composerModel }),
       })
       const unregister = section.register({
         id: 'dsh-deepclaude',
@@ -51,7 +52,11 @@ export const settingsFeature: ThemeFeature = {
         return
       }
       const root = createRoot(container)
-      root.render(createElement(ThemeSettings, { port: settings, document: env.document }))
+      root.render(createElement(ThemeSettings, {
+        port: settings,
+        document: env.document,
+        ...(env.host.composerModel === undefined ? {} : { model: env.host.composerModel }),
+      }))
       env.cleanup.add(() => {
         root.unmount()
         unmountSurface?.()

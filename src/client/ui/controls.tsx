@@ -34,10 +34,11 @@ export interface ToggleProps {
   readonly id: string
   readonly label: string
   readonly checked: boolean
+  readonly disabled?: boolean
   readonly onChange: (checked: boolean) => void
 }
 
-export function Toggle({ id, label, checked, onChange }: ToggleProps) {
+export function Toggle({ id, label, checked, disabled = false, onChange }: ToggleProps) {
   return (
     <button
       id={id}
@@ -45,8 +46,10 @@ export function Toggle({ id, label, checked, onChange }: ToggleProps) {
       className="dsc-toggle"
       role="switch"
       aria-checked={checked}
+      aria-disabled={disabled || undefined}
       aria-label={label}
       title={label}
+      disabled={disabled}
       onClick={() => onChange(!checked)}
     >
       <span className="dsc-toggle-knob" aria-hidden="true" />
