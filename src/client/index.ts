@@ -5,6 +5,8 @@ import { createHostServices } from './compat/host-services.ts'
 import type { RuntimeHostContext } from './compat/host/context.ts'
 import { BASE_FEATURES, FEATURES } from './features/index.ts'
 import { PACKAGE_NAME } from '../shared/constants.ts'
+import { installExternalControls } from './core/external-controls.ts'
+import { mountModelPicker } from './features/composer-model/external.ts'
 
 export { activateTheme }
 
@@ -57,6 +59,11 @@ export function apply(ctx: ThemeHostContext, options: ActivationOptions = {}): v
   const settings = host.settings
   let controller: ThemeController | null = null
   let signature = ''
+  const stopExternalControls = typeof window === 'undefined'
+    ? null
+    : installExternalControls({
+        'model-picker': mount => mountModelPicker(mount, settings),
+      })
 
   const run = () => {
     const snapshot = settings?.getSnapshot()
@@ -103,6 +110,7 @@ export function apply(ctx: ThemeHostContext, options: ActivationOptions = {}): v
       controller = null
       base?.()
       base = null
+      stopExternalControls?.()
     }
   }, `${PACKAGE_NAME}: activation`)
 }

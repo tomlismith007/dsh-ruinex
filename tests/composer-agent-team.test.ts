@@ -117,3 +117,35 @@ test('the agent-team port is absent without a session binding face', () => {
   } as RuntimeHostContext
   assert.equal(createComposerAgentTeamPort(context, host.document), null)
 })
+
+test('the agent-team write face resolves through lazy remote injection', async () => {
+  const host = createHarness()
+  const remote = (host.context as unknown as { remote: unknown }).remote
+  let install: (() => void) | undefined
+  const context = {
+    get(name: string) {
+      return name === 'sessions' ? host.context.sessions : undefined
+    },
+    inject(dependencies: readonly string[], run: (scope: RuntimeHostContext) => (() => void) | void) {
+      assert.deepEqual(dependencies, ['remote', 'remote.agentTeams'])
+      install = () => {
+        run({
+          remote,
+          get(name: string) {
+            return name === 'remote' ? remote : undefined
+          },
+        } as unknown as RuntimeHostContext)
+      }
+    },
+  } as unknown as RuntimeHostContext
+
+  const port = createComposerAgentTeamPort(context, host.document)
+  assert.ok(port)
+  const off = port.subscribe(() => {})
+  assert.equal(port.getSnapshot().available, false)
+  install?.()
+  assert.equal(port.getSnapshot().available, true)
+  assert.deepEqual(await port.setEnabled(false), { ok: true })
+  assert.deepEqual(host.calls, [{ sessionId: 's1', enabled: false }])
+  off()
+})

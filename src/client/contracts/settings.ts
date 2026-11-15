@@ -2,6 +2,31 @@ import type { ReactElement } from 'react'
 import type { Disposer } from '../core/cleanup.ts'
 import { DEFAULT_ACCENT, DEFAULT_RADIUS } from '../theme/tokens.ts'
 
+export const MODEL_ORDER_ID = 'id'
+export const MODEL_ORDER_BRAND = 'brand'
+export const MODEL_ORDER_CATALOG = 'catalog'
+export const MODEL_ORDER_CUSTOM = 'custom'
+export const MODEL_ORDERS = [
+  MODEL_ORDER_ID,
+  MODEL_ORDER_BRAND,
+  MODEL_ORDER_CATALOG,
+  MODEL_ORDER_CUSTOM,
+] as const
+export type ModelOrder = typeof MODEL_ORDERS[number]
+
+export const QUICK_PROVIDERS_MAX = 64
+export const MODEL_ORDER_ROWS_MAX = 200
+export const MODEL_ORDER_ROW_MAX = 160
+
+export const DEFAULT_MODEL_SETTINGS = Object.freeze({
+  modelHoverOpen: true,
+  quickProviders: [] as readonly string[],
+  modelOrder: MODEL_ORDER_ID as ModelOrder,
+  modelOrderRows: [] as readonly string[],
+  modelDescriptions: true,
+  modelRateBadges: true,
+})
+
 export const FEATURE_GROUPS = [
   {
     id: 'sidebar',
@@ -235,6 +260,12 @@ export const DEFAULT_APPEARANCE = Object.freeze({
 export interface SettingsSnapshot {
   readonly enabled: boolean
   readonly features: Readonly<Record<string, boolean>>
+  readonly modelHoverOpen: boolean
+  readonly quickProviders: readonly string[]
+  readonly modelOrder: ModelOrder
+  readonly modelOrderRows: readonly string[]
+  readonly modelDescriptions: boolean
+  readonly modelRateBadges: boolean
   /** @deprecated Kept for persisted host config compatibility; no longer applied by the settings page. */
   readonly accent: string
   /** @deprecated Kept for persisted host config compatibility; no longer applied by the settings page. */

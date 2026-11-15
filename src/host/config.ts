@@ -55,6 +55,12 @@ export const Config = Schema === null
   : Schema.object({
       enabled: editable(Schema.boolean().default(true)),
       features: editable(Schema.any().default({})),
+      modelHoverOpen: editable(Schema.boolean().default(true)),
+      quickProviders: editable(Schema.any().default([])),
+      modelOrder: editable(Schema.string().default('id')),
+      modelOrderRows: editable(Schema.any().default([])),
+      modelDescriptions: editable(Schema.boolean().default(true)),
+      modelRateBadges: editable(Schema.boolean().default(true)),
       accent: editable(Schema.string().default('')),
       radius: editable(Schema.number().default(0)),
       font: editable(Schema.string().default('')),

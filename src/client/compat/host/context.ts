@@ -178,6 +178,7 @@ export interface RuntimeHostContext {
   readonly uiSession?: {
     readonly sessionStatus?: ListStore<ReadonlyMap<string, SessionStatus>>
     readonly currentSessionId?: string | null
+    subscribe?(listener: () => void): () => void
   }
   readonly permissionPresets?: {
     getSnapshot(): {
@@ -201,6 +202,7 @@ export interface RuntimeHostContext {
           readonly models: readonly {
             readonly id: string
             readonly name?: string
+            readonly description?: string
             readonly reasoning?: {
               readonly efforts?: readonly { readonly id: string; readonly name: string }[]
               readonly defaultEffort?: string
@@ -212,8 +214,19 @@ export interface RuntimeHostContext {
           readonly model: string
           readonly reasoningEffort?: string
         } | null
+        readonly pending?: {
+          readonly provider: string
+          readonly model: string
+          readonly reasoningEffort?: string
+        } | null
+        readonly error?: string | null
+        readonly status?: 'idle' | 'loading' | 'ready' | 'selecting' | 'error'
       }>
-      select(selection: { readonly provider: string; readonly model: string }): unknown
+      select(selection: {
+        readonly provider: string
+        readonly model: string
+        readonly reasoningEffort?: string
+      }): Promise<unknown> | unknown
       load?(): Promise<unknown>
     }
   }
@@ -223,6 +236,7 @@ export interface RuntimeHostContext {
         readonly id?: string
         readonly order?: number
         readonly label?: string | (() => string)
+        readonly priority?: number
       }
     }[]
     entries?(key: string): readonly {

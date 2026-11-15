@@ -539,9 +539,9 @@ test('composer model port keeps the current model visible while its catalog load
 
   assert.ok(services.composerModel)
   assert.equal(
-    services.composerModel.getSnapshot().selected?.name,
-    'DeepSeek V4.1 Flash · WorkBuddy AI',
-    'the host label keeps the trigger occupied before the directory resolves a current model',
+    services.composerModel.getSnapshot().currentEntry,
+    null,
+    'an empty directory has no resolved current model',
   )
 
   snapshot = {
@@ -549,9 +549,9 @@ test('composer model port keeps the current model visible while its catalog load
     current: { provider: 'magpie', model: 'workbuddy-ai/deepseek-v4.1-flash' },
   }
   assert.equal(
-    services.composerModel.getSnapshot().selected?.name,
-    'workbuddy-ai/deepseek-v4.1-flash',
-    'the raw current model id keeps the trigger occupied while groups are empty',
+    services.composerModel.getSnapshot().currentEntry,
+    null,
+    'a raw model id is not presented before its catalog group arrives',
   )
 
   snapshot = {
@@ -566,16 +566,105 @@ test('composer model port keeps the current model visible while its catalog load
     current: { provider: 'magpie', model: 'workbuddy-ai/deepseek-v4.1-flash' },
   }
   assert.equal(
-    services.composerModel.getSnapshot().selected?.name,
+    services.composerModel.getSnapshot().currentEntry?.model.name,
     'DeepSeek V4.1 Flash · WorkBuddy AI',
     'the catalog name replaces the fallback once it arrives',
   )
 
   snapshot = { groups: [], current: null }
   assert.equal(
-    services.composerModel.getSnapshot().selected?.name,
+    services.composerModel.getSnapshot().currentEntry?.model.name,
     'DeepSeek V4.1 Flash · WorkBuddy AI',
     'a directory refresh does not blank the last known model',
+  )
+})
+
+test('composer model snapshots stay within one session and survive selecting re-enumeration', async () => {
+  const dom = new JSDOM(
+    '<!doctype html><html><body><main data-conversation-session="session-a">'
+      + '<div data-slot="conversation.input.model"></div></main></body></html>',
+  )
+  const document = dom.window.document
+  type State = {
+    status?: 'idle' | 'loading' | 'ready' | 'selecting' | 'error'
+    groups: {
+      id: string
+      name: string
+      models: {
+        id: string
+        name: string
+        reasoning?: { defaultEffort?: string; efforts?: { id: string; name: string }[] }
+      }[]
+    }[]
+    current: { provider: string; model: string; reasoningEffort?: string } | null
+  }
+  const states = new Map<string, State>([
+    ['session-a', {
+      status: 'ready',
+      groups: [{
+        id: 'provider-a',
+        name: 'Provider A',
+        models: [{
+          id: 'model-a',
+          name: 'Model A',
+          reasoning: {
+            defaultEffort: 'high',
+            efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }],
+          },
+        }],
+      }],
+      current: { provider: 'provider-a', model: 'model-a', reasoningEffort: 'high' },
+    }],
+    ['session-b', { status: 'idle', groups: [], current: null }],
+  ])
+  const services = createHostServices({
+    modelDirectories: {
+      directoryFor(sessionId) {
+        return {
+          store: {
+            getSnapshot: () => states.get(sessionId) ?? { groups: [], current: null },
+            subscribe: () => () => {},
+          },
+          select: async () => ({ ok: false, error: { message: 'Host rejected the model' } }),
+          load: async () => states.get(sessionId) ?? { groups: [], current: null },
+        }
+      },
+    },
+  }, document)
+
+  assert.ok(services.composerModel)
+  assert.ok(services.composerEffort)
+  assert.equal(services.composerModel.getSnapshot().currentEntry?.model.name, 'Model A')
+  assert.deepEqual(services.composerEffort.getSnapshot(), {
+    options: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }],
+    selected: 'high',
+  })
+
+  states.set('session-a', {
+    status: 'selecting',
+    groups: [],
+    current: { provider: 'provider-a', model: 'model-a', reasoningEffort: 'high' },
+  })
+  const selecting = services.composerModel.getSnapshot()
+  assert.equal(selecting.phase, 'selecting')
+  assert.equal(selecting.currentEntry?.model.name, 'Model A')
+  assert.equal(services.composerEffort.getSnapshot().selected, 'high')
+
+  document.querySelector('main')?.setAttribute('data-conversation-session', 'session-b')
+  const sessionB = services.composerModel.getSnapshot()
+  assert.equal(sessionB.sessionId, 'session-b')
+  assert.equal(sessionB.currentEntry, null)
+  assert.deepEqual(sessionB.groups, [])
+  assert.deepEqual(services.composerEffort.getSnapshot(), { options: [], selected: undefined })
+
+  document.querySelector('main')?.setAttribute('data-conversation-session', 'session-a')
+  const backToA = services.composerModel.getSnapshot()
+  assert.equal(backToA.sessionId, 'session-a')
+  assert.equal(backToA.currentEntry, null, 'the switching boundary discards the held catalog')
+
+  assert.deepEqual(
+    await services.composerModel.select({ provider: 'provider-a', model: 'model-a' }),
+    { ok: false, message: 'Host rejected the model' },
   )
 })
 

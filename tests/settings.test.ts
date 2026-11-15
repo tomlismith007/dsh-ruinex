@@ -10,7 +10,7 @@ import { settingsFeature } from '../src/client/features/settings/mount.ts'
 import { ThemeSettings } from '../src/client/features/settings/ThemeSettings.tsx'
 import type { DraftMemorySettingsPort } from '../src/client/features/settings/ThemeSettings.tsx'
 import { baseTokensFeature, themeTokensFeature } from '../src/client/theme/mount.ts'
-import { DEFAULT_APPEARANCE, DEFAULT_FEATURE_FLAGS, FEATURE_GROUPS, FEATURE_TOGGLES } from '../src/client/contracts/settings.ts'
+import { DEFAULT_APPEARANCE, DEFAULT_FEATURE_FLAGS, DEFAULT_MODEL_SETTINGS, FEATURE_GROUPS, FEATURE_TOGGLES } from '../src/client/contracts/settings.ts'
 import { DRAFT_MEMORY_CLEARED_EVENT } from '../src/shared/constants.ts'
 import type {
   SettingsPort, SettingsSectionOptions, SettingsSnapshot, SettingsSurfacePort, SettingsTransaction,
@@ -58,6 +58,7 @@ function createSettingsPort() {
   let snapshot: SettingsSnapshot = {
     enabled: true,
     features: DEFAULT_FEATURE_FLAGS,
+    ...DEFAULT_MODEL_SETTINGS,
     accent: DEFAULT_APPEARANCE.accent,
     radius: DEFAULT_APPEARANCE.radius,
     font: DEFAULT_APPEARANCE.font,
@@ -545,6 +546,7 @@ test('a rejected write surfaces an error and leaves the applied value alone', as
   const snapshot: SettingsSnapshot = {
     enabled: true,
     features: DEFAULT_FEATURE_FLAGS,
+    ...DEFAULT_MODEL_SETTINGS,
     accent: DEFAULT_APPEARANCE.accent,
     radius: DEFAULT_APPEARANCE.radius,
     font: DEFAULT_APPEARANCE.font,
@@ -594,6 +596,7 @@ test('a divergent write shows the host state instead of claiming a rollback', as
   const applied: SettingsSnapshot = {
     enabled: true,
     features: DEFAULT_FEATURE_FLAGS,
+    ...DEFAULT_MODEL_SETTINGS,
     accent: DEFAULT_APPEARANCE.accent,
     radius: DEFAULT_APPEARANCE.radius,
     font: DEFAULT_APPEARANCE.font,

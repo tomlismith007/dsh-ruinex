@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { DEFAULT_APPEARANCE, DEFAULT_FEATURE_FLAGS } from '../src/client/contracts/settings.ts'
+import { DEFAULT_APPEARANCE, DEFAULT_FEATURE_FLAGS, DEFAULT_MODEL_SETTINGS } from '../src/client/contracts/settings.ts'
 import type { SettingsSnapshot, SettingsTransaction } from '../src/client/contracts/settings.ts'
 import {
   CLEAN_SETTINGS_TRANSACTION,
@@ -11,6 +11,7 @@ import { assertTransitions } from './support/transitions.ts'
 const before: SettingsSnapshot = {
   enabled: true,
   features: DEFAULT_FEATURE_FLAGS,
+  ...DEFAULT_MODEL_SETTINGS,
   accent: DEFAULT_APPEARANCE.accent,
   radius: DEFAULT_APPEARANCE.radius,
   font: DEFAULT_APPEARANCE.font,

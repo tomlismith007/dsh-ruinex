@@ -36,6 +36,44 @@ import {
 } from './host/panels.ts'
 import { createAccountCardPort } from './host/account.ts'
 import { createThemePort } from './host/theme.ts'
+import type { ModelSeatPort } from '../contracts/composer-model.ts'
+
+const MODEL_SLOT_KEY = 'conversation.input.model'
+
+function createModelSeatPort(context: RuntimeHostContext): ModelSeatPort | undefined {
+  const slots = service(context, 'slots')
+  if (slots === undefined || typeof slots.entriesOfSlot !== 'function') return undefined
+  const available = () => {
+    try {
+      const winners = slots.entriesOfSlot(MODEL_SLOT_KEY)
+      return winners.length === 0 || (winners[0]?.options.priority ?? 0) === 0
+    } catch {
+      return true
+    }
+  }
+  return {
+    available,
+    subscribe(listener) {
+      let offSlot: (() => void) | undefined
+      let offEvent: (() => void) | undefined
+      try {
+        offSlot = slots.subscribe?.(MODEL_SLOT_KEY, listener)
+      } catch {
+        // A slot registry without declarations still exposes the event below.
+      }
+      try {
+        const result = context.on?.('slots/changed', () => listener())
+        offEvent = typeof result === 'function' ? result as () => void : undefined
+      } catch {
+        // The event bridge is optional on older hosts.
+      }
+      return () => {
+        offSlot?.()
+        offEvent?.()
+      }
+    },
+  }
+}
 
 export function createHostServices(context: RuntimeHostContext, document: Document): HostServices {
   const services: { -readonly [K in keyof HostServices]?: HostServices[K] } = {}
@@ -85,6 +123,8 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
   services.composerModelSurface = composer.modelSurface
   services.composerEffort = composer.effort
   services.composerEffortSurface = composer.effortSurface
+  const modelSeat = createModelSeatPort(context)
+  if (modelSeat !== undefined) services.modelSeat = modelSeat
   try {
     const composerAgentTeam = createComposerAgentTeamPort(context, document)
     if (composerAgentTeam !== null) services.composerAgentTeam = composerAgentTeam

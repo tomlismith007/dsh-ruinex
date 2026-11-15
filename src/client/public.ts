@@ -28,5 +28,12 @@ export type {
   ThemeLogger,
 } from './activation.ts'
 export { ALWAYS_ON_VISUAL_FEATURE_IDS, BASE_FEATURES, FEATURES, VISUAL_FEATURES } from './features/index.ts'
+export { mountModelPicker } from './features/composer-model/external.ts'
+export type { ModelPickerMountOptions } from './features/composer-model/external.ts'
+export type {
+  DeepClaudeControlsApi,
+  DeepClaudeControlId,
+  DeepClaudeControlMountMap,
+} from './core/external-controls.ts'
 export type { HostServices } from './contracts/host.ts'
 export type { SettingsSnapshot } from './contracts/settings.ts'

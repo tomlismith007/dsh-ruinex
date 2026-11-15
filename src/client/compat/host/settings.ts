@@ -6,7 +6,12 @@ import { asDisposer, service } from './context.ts'
 import {
   DEFAULT_APPEARANCE,
   DEFAULT_FEATURE_FLAGS,
+  DEFAULT_MODEL_SETTINGS,
   FEATURE_TOGGLES,
+  MODEL_ORDER_ROW_MAX,
+  MODEL_ORDER_ROWS_MAX,
+  MODEL_ORDERS,
+  QUICK_PROVIDERS_MAX,
 } from '../../contracts/settings.ts'
 import type {
   SettingsLauncherPort,
@@ -27,6 +32,12 @@ function normalizeSettings(source: unknown): SettingsSnapshot {
   const value = (source ?? {}) as {
     enabled?: unknown
     features?: Record<string, unknown>
+    modelHoverOpen?: unknown
+    quickProviders?: unknown
+    modelOrder?: unknown
+    modelOrderRows?: unknown
+    modelDescriptions?: unknown
+    modelRateBadges?: unknown
     accent?: unknown
     radius?: unknown
     font?: unknown
@@ -41,9 +52,20 @@ function normalizeSettings(source: unknown): SettingsSnapshot {
       storedFeatures[toggle.id] === undefined ? DEFAULT_FEATURE_FLAGS[toggle.id] : storedFeatures[toggle.id] !== false,
     ])),
   }
+  const list = (input: unknown, max: number, entryMax: number) => Array.isArray(input)
+    ? [...new Set(input.filter((entry): entry is string => typeof entry === 'string' && entry.length > 0 && entry.length <= entryMax))].slice(0, max)
+    : []
   return {
     enabled: value.enabled !== false,
     features,
+    modelHoverOpen: value.modelHoverOpen !== false,
+    quickProviders: list(value.quickProviders, QUICK_PROVIDERS_MAX, 160),
+    modelOrder: MODEL_ORDERS.includes(value.modelOrder as typeof MODEL_ORDERS[number])
+      ? value.modelOrder as typeof MODEL_ORDERS[number]
+      : DEFAULT_MODEL_SETTINGS.modelOrder,
+    modelOrderRows: list(value.modelOrderRows, MODEL_ORDER_ROWS_MAX, MODEL_ORDER_ROW_MAX),
+    modelDescriptions: value.modelDescriptions !== false,
+    modelRateBadges: value.modelRateBadges !== false,
     accent: typeof value.accent === 'string' && /^#[0-9a-f]{6}$/i.test(value.accent)
       ? value.accent : DEFAULT_APPEARANCE.accent,
     radius: typeof value.radius === 'number' && Number.isFinite(value.radius)
@@ -54,16 +76,32 @@ function normalizeSettings(source: unknown): SettingsSnapshot {
 
 function sameSettings(left: SettingsSnapshot, right: SettingsSnapshot): boolean {
   return left.enabled === right.enabled
+    && left.modelHoverOpen === right.modelHoverOpen
+    && left.modelOrder === right.modelOrder
+    && left.modelDescriptions === right.modelDescriptions
+    && left.modelRateBadges === right.modelRateBadges
+    && sameList(left.quickProviders, right.quickProviders)
+    && sameList(left.modelOrderRows, right.modelOrderRows)
     && left.accent === right.accent
     && left.radius === right.radius
     && left.font === right.font
     && FEATURE_TOGGLES.every(toggle => left.features[toggle.id] === right.features[toggle.id])
 }
 
+function sameList(left: readonly string[], right: readonly string[]) {
+  return left.length === right.length && left.every((entry, index) => entry === right[index])
+}
+
 function fieldValue(settings: SettingsSnapshot, field: string): unknown {
   switch (field) {
     case 'enabled': return settings.enabled
     case 'features': return settings.features
+    case 'modelHoverOpen': return settings.modelHoverOpen
+    case 'quickProviders': return settings.quickProviders
+    case 'modelOrder': return settings.modelOrder
+    case 'modelOrderRows': return settings.modelOrderRows
+    case 'modelDescriptions': return settings.modelDescriptions
+    case 'modelRateBadges': return settings.modelRateBadges
     case 'accent': return settings.accent
     case 'radius': return settings.radius
     case 'font': return settings.font
@@ -122,16 +160,23 @@ export function createSettingsPort(form: ConfigFormPort): SettingsPort {
       writeTail = new Promise<void>(resolve => { release = resolve })
       await previous
       try {
-      const next: SettingsSnapshot = {
+      const merged = {
         ...current,
         ...patch,
         features: patch.features === undefined ? current.features : { ...current.features, ...patch.features },
       }
+      const next = normalizeSettings(merged)
       const fields: [string, unknown][] = []
       if (patch.enabled !== undefined) fields.push(['enabled', patch.enabled])
       // Persist the merged map, not the partial patch: a host that replaces the
       // object would otherwise drop every flag this write did not mention.
       if (patch.features !== undefined) fields.push(['features', next.features])
+      if (patch.modelHoverOpen !== undefined) fields.push(['modelHoverOpen', patch.modelHoverOpen])
+      if (patch.quickProviders !== undefined) fields.push(['quickProviders', patch.quickProviders])
+      if (patch.modelOrder !== undefined) fields.push(['modelOrder', patch.modelOrder])
+      if (patch.modelOrderRows !== undefined) fields.push(['modelOrderRows', patch.modelOrderRows])
+      if (patch.modelDescriptions !== undefined) fields.push(['modelDescriptions', patch.modelDescriptions])
+      if (patch.modelRateBadges !== undefined) fields.push(['modelRateBadges', patch.modelRateBadges])
       if (patch.accent !== undefined) fields.push(['accent', patch.accent])
       if (patch.radius !== undefined) fields.push(['radius', patch.radius])
       if (patch.font !== undefined) fields.push(['font', patch.font])

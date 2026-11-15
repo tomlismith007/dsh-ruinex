@@ -3,7 +3,10 @@ import { service } from './context.ts'
 import type {
   ComposerModelPort,
   ComposerModelSurfacePort,
-  ModelEntry,
+  ModelGroup,
+  HostModelDirectory,
+  ModelSelectResult,
+  ModelSelection,
   ModelSnapshot,
 } from '../../contracts/composer-model.ts'
 import type {
@@ -25,22 +28,15 @@ import type {
 } from '../../contracts/composer-context.ts'
 import { persistMount } from '../../core/persistent.ts'
 
+const MODEL_SLOT_SELECTOR = '[data-slot="conversation.input.model"]'
+const COMPOSER_CARD_SELECTOR = '[data-composer-card]'
+const SIDEBAR_CHAT_SELECTOR = '[data-sidebar-chat]'
+
 export function activeSessionId(context: RuntimeHostContext, document: Document): string | null {
   const fromDom = document.querySelector<HTMLElement>('[data-conversation-session]')
     ?.getAttribute('data-conversation-session')
   if (fromDom !== null && fromDom !== undefined && fromDom !== '') return fromDom
   return service(context, 'uiSession')?.currentSessionId ?? null
-}
-
-function nativeModelLabel(document: Document): string | null {
-  const label = document.querySelector<HTMLElement>('[data-slot="conversation.input.model.label"]')
-    ?.textContent?.trim()
-  if (label !== undefined && label !== '') return label
-  const slot = document.querySelector<HTMLElement>('[data-slot="conversation.input.model"]')
-  if (slot === null) return null
-  const native = [...slot.children].find(child => !child.hasAttribute('data-dsc-model-host'))
-  const text = native?.textContent?.trim()
-  return text === undefined || text === '' ? null : text
 }
 
 type ModelDirectory = ReturnType<NonNullable<RuntimeHostContext['modelDirectories']>['directoryFor']>
@@ -89,11 +85,17 @@ export function createDirectoryPort(context: RuntimeHostContext, document: Docum
         offDirectory = next?.subscribe(listener)
       }
       bind()
+      const uiSession = service(context, 'uiSession')
+      const offUiSession = uiSession?.subscribe?.(() => {
+        bind()
+        listener()
+      })
       const offSessions = sessions?.subscribe(() => {
         bind()
         listener()
       })
       return () => {
+        offUiSession?.()
         offSessions?.()
         offDirectory?.()
       }
@@ -184,96 +186,189 @@ function createDeferredDirectoryPort(
   }
 }
 
-function modelPortFromDirectory(port: DirectoryPort, document: Document): ComposerModelPort {
-  const { directoryFor } = port
-  const empty: ModelSnapshot = { providers: [], selected: null }
-  const selectedBySession = new Map<string, ModelEntry>()
-  let cache: { sessionId: string; source: unknown; value: ModelSnapshot } | null = null
-  const read = (): ModelSnapshot => {
-    const active = directoryFor()
-    if (active === null) return empty
-    const { sessionId, directory } = active
-    const source = directory.store.getSnapshot()
-    if (cache !== null && cache.sessionId === sessionId && cache.source === source) return cache.value
-    const providers = (source.groups ?? []).map(group => ({
-      id: group.id,
-      name: group.name ?? group.id,
-      models: group.models.map(model => ({ id: model.id, provider: group.id, name: model.name ?? model.id })),
-    }))
-    const current = source.current
-    const listed: ModelEntry | null = current === null || current === undefined
-      ? null
-      : providers.flatMap(provider => provider.models)
-        .find(model => model.provider === current.provider && model.id === current.model) ?? null
-    const fallbackLabel = current === null || current === undefined
-      ? nativeModelLabel(document)
-      : null
-    const selected: ModelEntry | null = listed
-      ?? (current === null || current === undefined
-        ? selectedBySession.get(sessionId)
-          ?? (fallbackLabel === null ? null : { id: fallbackLabel, provider: '', name: fallbackLabel })
-        : {
-            id: current.model,
-            provider: current.provider,
-            name: current.model,
-          })
-    if (selected !== null) selectedBySession.set(sessionId, selected)
-    const value: ModelSnapshot = { providers, selected }
-    cache = { sessionId, source, value }
-    return value
-  }
+const EMPTY_MODEL: ModelSnapshot = {
+  sessionId: null,
+  phase: 'idle',
+  groups: [],
+  current: null,
+  currentEntry: null,
+  pending: null,
+  error: null,
+}
+
+const EMPTY_EFFORT: EffortSnapshot = { options: [], selected: undefined }
+
+interface RawModelSource {
+  readonly groups?: readonly {
+    readonly id: string
+    readonly name?: string
+    readonly models: readonly {
+      readonly id: string
+      readonly name?: string
+      readonly description?: string
+      readonly reasoning?: {
+        readonly efforts?: readonly { readonly id: string; readonly name: string }[]
+        readonly defaultEffort?: string
+      }
+    }[]
+  }[]
+  readonly current?: unknown
+  readonly pending?: unknown
+  readonly error?: unknown
+  readonly status?: unknown
+}
+
+function modelsOf(source: RawModelSource): ModelGroup[] {
+  return (source.groups ?? []).map(group => ({
+    id: group.id,
+    name: group.name ?? group.id,
+    models: group.models.map(model => ({
+      id: model.id,
+      name: model.name ?? model.id,
+      ...(model.description === undefined ? {} : { description: model.description }),
+      ...(model.reasoning === undefined ? {} : {
+        reasoning: {
+          ...(model.reasoning.defaultEffort === undefined ? {} : { defaultEffort: model.reasoning.defaultEffort }),
+          efforts: (model.reasoning.efforts ?? []).map(effort => ({ id: effort.id, name: effort.name })),
+        },
+      }),
+    })),
+  }))
+}
+
+function selectionOf(value: unknown): ModelSelection | null {
+  if (value === null || typeof value !== 'object') return null
+  const candidate = value as { provider?: unknown; model?: unknown; reasoningEffort?: unknown }
+  if (typeof candidate.provider !== 'string' || typeof candidate.model !== 'string') return null
   return {
-    getSnapshot: read,
-    subscribe: port.subscribe,
-    select(model) {
-      void directoryFor()?.directory.select({ provider: model.provider, model: model.id })
-    },
-    load: port.load,
+    provider: candidate.provider,
+    model: candidate.model,
+    ...(typeof candidate.reasoningEffort === 'string' ? { reasoningEffort: candidate.reasoningEffort } : {}),
   }
 }
 
-function effortPortFromDirectory(port: DirectoryPort): ComposerEffortPort {
-  const { directoryFor } = port
-  const empty: EffortSnapshot = { options: [], selected: undefined }
-  let cache: { source: unknown; value: EffortSnapshot } | null = null
-  const read = (): EffortSnapshot => {
-    const active = directoryFor()
-    if (active === null) return empty
-    const directory = active.directory
-    const source = directory.store.getSnapshot()
-    if (cache !== null && cache.source === source) return cache.value
-    const current = source.current
-    const model = current === null || current === undefined
-      ? undefined
-      : (source.groups ?? []).find(group => group.id === current.provider)
-        ?.models.find(entry => entry.id === current.model)
-    const options: EffortOption[] = (model?.reasoning?.efforts ?? []).map(effort => ({
-      id: effort.id,
-      name: effort.name,
-    }))
-    const selected = current === null || current === undefined
-      ? undefined
-      : current.reasoningEffort ?? model?.reasoning?.defaultEffort
-    const value: EffortSnapshot = { options, selected }
-    cache = { source, value }
-    return value
+function currentEntryOf(groups: readonly ModelGroup[], current: ModelSelection | null) {
+  if (current === null) return null
+  const group = groups.find(candidate => candidate.id === current.provider)
+  if (group === undefined) return null
+  const model = group.models.find(candidate => candidate.id === current.model)
+  return model === undefined ? null : { group, model }
+}
+
+function phaseOf(status: unknown): ModelSnapshot['phase'] {
+  return status === 'idle' || status === 'loading' || status === 'ready' || status === 'selecting' || status === 'error'
+    ? status
+    : 'ready'
+}
+
+function selectResultOf(value: unknown): ModelSelectResult {
+  if (value !== null && typeof value === 'object' && 'ok' in value) {
+    const result = value as {
+      ok?: unknown
+      error?: { message?: unknown }
+      value?: unknown
+    }
+    if (result.ok === false) {
+      return {
+        ok: false,
+        message: typeof result.error?.message === 'string' ? result.error.message : 'Model selection failed',
+      }
+    }
   }
+  return { ok: true }
+}
+
+function createModelProjection(activeDirectory: () => DirectoryPort | null) {
+  let sessionId: string | null = null
+  let source: unknown = null
+  let lastGood: ModelSnapshot | null = null
+  let model: ModelSnapshot = EMPTY_MODEL
+  let effort: EffortSnapshot = EMPTY_EFFORT
+
+  const read = () => {
+    const active = activeDirectory()
+    if (active === null) {
+      sessionId = null
+      source = null
+      lastGood = null
+      model = EMPTY_MODEL
+      effort = EMPTY_EFFORT
+      return
+    }
+    const resolved = active.directoryFor()
+    if (resolved === null) {
+      lastGood = null
+      model = EMPTY_MODEL
+      effort = EMPTY_EFFORT
+      return
+    }
+    const store = (resolved.directory as { store?: { getSnapshot(): unknown } }).store
+    if (store === undefined) {
+      lastGood = null
+      model = EMPTY_MODEL
+      effort = EMPTY_EFFORT
+      return
+    }
+    const nextSource = store.getSnapshot() as RawModelSource
+    if (resolved.sessionId !== sessionId) {
+      sessionId = resolved.sessionId
+      lastGood = null
+      source = null
+    }
+    if (nextSource === source) return
+    source = nextSource
+    const groups = modelsOf(nextSource)
+    const current = selectionOf(nextSource.current)
+    const currentEntry = currentEntryOf(groups, current)
+    const raw: ModelSnapshot = {
+      sessionId: resolved.sessionId,
+      phase: phaseOf(nextSource.status),
+      groups,
+      current,
+      currentEntry,
+      pending: selectionOf(nextSource.pending),
+      error: typeof nextSource.error === 'string' && nextSource.error !== '' ? nextSource.error : null,
+    }
+    if (currentEntry !== null) lastGood = { ...raw, phase: 'ready' }
+    const held = lastGood
+    model = held === null
+      ? raw
+      : {
+          ...held,
+          sessionId: resolved.sessionId,
+          phase: raw.phase,
+          pending: raw.pending,
+          error: raw.error,
+        }
+    const reasoning = model.currentEntry?.model.reasoning
+    const selected = model.current === null
+      ? undefined
+      : model.current.reasoningEffort ?? reasoning?.defaultEffort
+    const options: EffortOption[] = (reasoning?.efforts ?? []).map(level => ({ id: level.id, name: level.name }))
+    effort = { options, selected }
+  }
+
   return {
-    getSnapshot: read,
-    subscribe: port.subscribe,
-    select(effort) {
-      const directory = directoryFor()?.directory
-      if (directory === undefined) return
-      const state = directory.store.getSnapshot()
-      const current = state.current
-      if (current === null || current === undefined) return
-      void directory.select({
-        provider: current.provider,
-        model: current.model,
-        ...(effort === undefined ? {} : { reasoningEffort: effort }),
-      })
+    model: () => {
+      read()
+      return model
     },
-    load: port.load,
+    effort: () => {
+      read()
+      return effort
+    },
+    async select(selection: ModelSelection): Promise<ModelSelectResult> {
+      const directory = activeDirectory()?.directoryFor()?.directory
+      if (directory === undefined) return { ok: false, message: 'Model directory unavailable' }
+      try {
+        return selectResultOf(await directory.select(selection))
+      } catch (error) {
+        return { ok: false, message: error instanceof Error ? error.message : String(error) }
+      }
+    },
+    load() {
+      activeDirectory()?.load()
+    },
   }
 }
 
@@ -316,49 +411,31 @@ export function createDeferredComposerPorts(
   readonly modelSurface: ComposerModelSurfacePort
   readonly effort: ComposerEffortPort
   readonly effortSurface: ComposerEffortSurfacePort
+  readonly dispose: () => void
 } {
   const directory = createDeferredDirectoryPort(context, document)
-  const emptyModel: ModelSnapshot = { providers: [], selected: null }
-  const emptyEffort: EffortSnapshot = { options: [], selected: undefined }
+  const projection = createModelProjection(() => directory.current())
   const modelListeners = new Set<() => void>()
   const effortListeners = new Set<() => void>()
-  let bound: DirectoryPort | null = null
-  let model: ComposerModelPort | null = null
-  let effort: ComposerEffortPort | null = null
-  let offModel: (() => void) | undefined
-  let offEffort: (() => void) | undefined
   const notifyModel = () => {
     for (const listener of [...modelListeners]) listener()
   }
   const notifyEffort = () => {
     for (const listener of [...effortListeners]) listener()
   }
-  const sync = () => {
-    const next = directory.current()
-    if (next === bound) return
-    bound = next
-    offModel?.()
-    offEffort?.()
-    model = next === null ? null : modelPortFromDirectory(next, document)
-    effort = next === null ? null : effortPortFromDirectory(next)
-    offModel = model?.subscribe(notifyModel)
-    offEffort = effort?.subscribe(notifyEffort)
+  const offDirectory = directory.subscribe(() => {
     notifyModel()
     notifyEffort()
-  }
-  directory.subscribe(sync)
-  sync()
+  })
 
   return {
     model: {
-      getSnapshot: () => model?.getSnapshot() ?? emptyModel,
+      getSnapshot: projection.model,
       subscribe(listener) {
         modelListeners.add(listener)
         return () => modelListeners.delete(listener)
       },
-      select(entry) {
-        model?.select(entry)
-      },
+      select: projection.select,
       load() {
         directory.load()
       },
@@ -368,13 +445,19 @@ export function createDeferredComposerPorts(
       element => createComposerModelSurface(document).mount(element),
     ),
     effort: {
-      getSnapshot: () => effort?.getSnapshot() ?? emptyEffort,
+      getSnapshot: projection.effort,
       subscribe(listener) {
         effortListeners.add(listener)
         return () => effortListeners.delete(listener)
       },
-      select(effortId) {
-        effort?.select(effortId)
+      async select(effortId) {
+        const state = projection.model()
+        if (state.current === null) return
+        await projection.select({
+          provider: state.current.provider,
+          model: state.current.model,
+          ...(effortId === undefined ? {} : { reasoningEffort: effortId }),
+        })
       },
       load() {
         directory.load()
@@ -384,18 +467,49 @@ export function createDeferredComposerPorts(
       directory,
       element => createComposerEffortSurface(document).mount(element),
     ),
+    dispose: offDirectory,
   }
 }
 
 export function createComposerModelPort(context: RuntimeHostContext, document: Document): ComposerModelPort | null {
   const port = createDirectoryPort(context, document)
-  return port === null ? null : modelPortFromDirectory(port, document)
+  if (port === null) return null
+  const projection = createModelProjection(() => port)
+  const listeners = new Set<() => void>()
+  port.subscribe(() => {
+    for (const listener of [...listeners]) listener()
+  })
+  return {
+    getSnapshot: projection.model,
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    select: projection.select,
+    load() {
+      projection.load()
+    },
+  }
+}
+
+function primaryModelSlot(document: Document): HTMLElement | null {
+  const cards = document.querySelectorAll<HTMLElement>(COMPOSER_CARD_SELECTOR)
+  for (const card of cards) {
+    if (card.closest(SIDEBAR_CHAT_SELECTOR) !== null) continue
+    const slot = card.querySelector<HTMLElement>(MODEL_SLOT_SELECTOR)
+    if (slot !== null) return slot
+  }
+  const slots = document.querySelectorAll<HTMLElement>(MODEL_SLOT_SELECTOR)
+  for (const slot of slots) {
+    if (slot.closest(SIDEBAR_CHAT_SELECTOR) === null) return slot
+  }
+  return null
 }
 
 export function createComposerModelSurface(document: Document): ComposerModelSurfacePort {
   return {
     mount(element) {
-      return persistMount(() => document.querySelector<HTMLElement>('[data-slot="conversation.input.model"]'), element, { hideNative: true })
+      return persistMount(() => primaryModelSlot(document), element, { hideNative: true })
     },
   }
 }
@@ -403,7 +517,31 @@ export function createComposerModelSurface(document: Document): ComposerModelSur
 
 export function createComposerEffortPort(context: RuntimeHostContext, document: Document): ComposerEffortPort | null {
   const port = createDirectoryPort(context, document)
-  return port === null ? null : effortPortFromDirectory(port)
+  if (port === null) return null
+  const projection = createModelProjection(() => port)
+  const listeners = new Set<() => void>()
+  port.subscribe(() => {
+    for (const listener of [...listeners]) listener()
+  })
+  return {
+    getSnapshot: projection.effort,
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    select(effortId) {
+      const state = projection.model()
+      if (state.current === null) return
+      void projection.select({
+        provider: state.current.provider,
+        model: state.current.model,
+        ...(effortId === undefined ? {} : { reasoningEffort: effortId }),
+      })
+    },
+    load() {
+      projection.load()
+    },
+  }
 }
 
 export function createComposerEffortSurface(document: Document): ComposerEffortSurfacePort {
@@ -411,6 +549,63 @@ export function createComposerEffortSurface(document: Document): ComposerEffortS
     mount(element) {
       return persistMount(() => document.querySelector<HTMLElement>('[data-slot="conversation.input.effort"]'), element, { hideNative: true })
     },
+  }
+}
+
+export function createComposerPortsForDirectory(directory: HostModelDirectory): {
+  readonly model: ComposerModelPort
+  readonly effort: ComposerEffortPort
+  readonly dispose: () => void
+} {
+  const active: DirectoryPort = {
+    directoryFor: () => ({ sessionId: 'external', directory: directory as ModelDirectory }),
+    subscribe(listener) {
+      return directory.store?.subscribe(listener) ?? (() => {})
+    },
+    load() {
+      const pending = directory.load?.()
+      if (pending !== undefined) void pending
+    },
+  }
+  const projection = createModelProjection(() => active)
+  const modelListeners = new Set<() => void>()
+  const effortListeners = new Set<() => void>()
+  const off = active.subscribe(() => {
+    for (const listener of [...modelListeners]) listener()
+    for (const listener of [...effortListeners]) listener()
+  })
+  return {
+    model: {
+      getSnapshot: projection.model,
+      subscribe(listener) {
+        modelListeners.add(listener)
+        return () => modelListeners.delete(listener)
+      },
+      select: projection.select,
+      load() {
+        projection.load()
+      },
+    },
+    effort: {
+      getSnapshot: projection.effort,
+      subscribe(listener) {
+        effortListeners.add(listener)
+        return () => effortListeners.delete(listener)
+      },
+      select(effortId) {
+        const state = projection.model()
+        if (state.current === null) return
+        void projection.select({
+          provider: state.current.provider,
+          model: state.current.model,
+          ...(effortId === undefined ? {} : { reasoningEffort: effortId }),
+        })
+      },
+      load() {
+        projection.load()
+      },
+    },
+    dispose: off,
   }
 }
 

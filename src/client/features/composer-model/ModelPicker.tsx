@@ -1,25 +1,51 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
-import type { ComposerModelPort } from '../../contracts/composer-model.ts'
-import type { ComposerEffortPort } from '../../contracts/composer-effort.ts'
-import type { ComposerAgentTeamPort } from '../../contracts/composer-agent-team.ts'
-import type { ThemeLanguage } from '../../core/locale.ts'
+import { createPortal } from 'react-dom'
 import { EffortSlider } from '../../ui/effort/EffortSlider.tsx'
-import { usePopover } from '../../ui/use-popover.ts'
+import { themeLanguageOf } from '../../core/locale.ts'
+import type { ThemeLanguage } from '../../core/locale.ts'
+import type {
+  ComposerModelPort,
+  ModelCurrentEntry,
+  ModelEntry,
+  ModelGroup,
+} from '../../contracts/composer-model.ts'
+import type { ComposerEffortPort } from '../../contracts/composer-effort.ts'
+import type { AgentTeamSnapshot, ComposerAgentTeamPort } from '../../contracts/composer-agent-team.ts'
+import type { SettingsPort, SettingsSnapshot } from '../../contracts/settings.ts'
+import { DEFAULT_MODEL_SETTINGS } from '../../contracts/settings.ts'
+import { AgentTeamDialog } from './AgentTeamDialog.tsx'
+import { RateBadge } from './RateBadge.tsx'
+import { MODEL_COPY } from './copy.ts'
+import {
+  currentModelCopy,
+  retainModelCopy,
+  modelBrand,
+  brandMatch,
+  modelCopyVersion,
+  modelDescription,
+  subscribeModelCopy,
+} from './model-copy.ts'
+import { retainRateCatalog } from './rate-data.ts'
+import { modelGroupName, releaseTag } from './model-data.ts'
+import { currentOutside, levelOneSections, matchesModel, remainingGroups } from './model-projection.ts'
+import { modelComparator } from './model-order.ts'
+import type { BrandMatch } from './model-copy.ts'
 
-export interface ModelPickerProps {
-  readonly port: ComposerModelPort
-  readonly language: ThemeLanguage
-  readonly effort?: ComposerEffortPort
-  readonly agentTeam?: ComposerAgentTeamPort
-}
-
-const NO_AGENT_TEAM_SNAPSHOT = {
+const NO_AGENT_TEAM_SNAPSHOT: AgentTeamSnapshot = {
   available: false,
   enabled: false,
   disabled: true,
   requiresConfirmation: false,
-} as const
+}
 
 const NO_AGENT_TEAM: ComposerAgentTeamPort = {
   getSnapshot: () => NO_AGENT_TEAM_SNAPSHOT,
@@ -27,226 +53,1090 @@ const NO_AGENT_TEAM: ComposerAgentTeamPort = {
   setEnabled: async () => ({ ok: false, message: '' }),
 }
 
-function shortModelName(name: string): string {
-  const trimmed = name.trim()
-  if (trimmed === '') return ''
-  const providerSuffix = trimmed.search(/\s+[·•]\s+/u)
-  if (providerSuffix > 0) return trimmed.slice(0, providerSuffix)
-  const slash = trimmed.lastIndexOf('/')
-  return slash >= 0 && slash < trimmed.length - 1 ? trimmed.slice(slash + 1) : trimmed
+const NO_SETTINGS: SettingsSnapshot = {
+  enabled: true,
+  features: {},
+  ...DEFAULT_MODEL_SETTINGS,
+  accent: '',
+  radius: 0,
+  font: '',
 }
 
-function compactModelName(name: string): string {
-  const short = shortModelName(name)
-  const parts = short.split(/\s+/u).filter(Boolean)
-  return parts.length >= 3 && parts[0]!.length > 4
-    ? parts.slice(1).join(' ')
-    : short
+const noSubscribe = () => () => {}
+const noSettings = () => NO_SETTINGS
+
+type Level = 'closed' | 'primary' | 'catalog'
+
+interface ModelPreferences {
+  readonly modelHoverOpen: boolean
+  readonly quickProviders: readonly string[]
+  readonly modelOrder: SettingsSnapshot['modelOrder']
+  readonly modelOrderRows: readonly string[]
+  readonly modelDescriptions: boolean
+  readonly modelRateBadges: boolean
+  readonly effortEnabled: boolean
 }
 
-export function ModelPicker({ port, language, effort, agentTeam }: ModelPickerProps) {
+interface PickerPosition {
+  readonly left: number
+  readonly top: number
+}
+
+interface DisplayedGroup {
+  readonly group: ModelGroup
+  readonly label: string
+  readonly models: readonly ModelEntry[]
+}
+
+export interface ModelPickerProps {
+  readonly port: ComposerModelPort
+  readonly document: Document
+  readonly effort?: ComposerEffortPort
+  readonly agentTeam?: ComposerAgentTeamPort
+  readonly settings?: SettingsPort
+  readonly language?: ThemeLanguage
+  readonly disabled?: boolean
+}
+
+function preferencesFrom(settings: SettingsSnapshot): ModelPreferences {
+  return {
+    modelHoverOpen: settings.modelHoverOpen,
+    quickProviders: settings.quickProviders,
+    modelOrder: settings.modelOrder,
+    modelOrderRows: settings.modelOrderRows,
+    modelDescriptions: settings.modelDescriptions,
+    modelRateBadges: settings.modelRateBadges,
+    effortEnabled: settings.features['composer-effort'] !== false,
+  }
+}
+
+function BrandedName({ name, brand }: { readonly name: string; readonly brand: BrandMatch | null }) {
+  if (brand === null) return <span className="dsc-model-name">{name}</span>
+  const head = brand.at < 0 ? '' : name.slice(0, brand.at)
+  const tail = brand.at < 0
+    ? name
+    : name.slice(brand.at + brand.word.length).replace(/^[\s\-–—]+/u, '')
+  return (
+    <span className="dsc-model-name" aria-label={name}>
+      <span aria-hidden="true">
+        {head}
+        <span className="dsc-model-combine" dangerouslySetInnerHTML={{ __html: brand.svg }} />
+        {tail}
+      </span>
+    </span>
+  )
+}
+
+function modelOptionId(base: string, level: Level, group: string, model: string) {
+  return `${base}-${level}-${encodeURIComponent(group)}-${encodeURIComponent(model)}`
+}
+
+function groupListId(base: string, level: Level, group: string) {
+  return `${base}-${level}-list-${encodeURIComponent(group)}`
+}
+
+function optionButtons(layer: HTMLElement | null) {
+  return layer === null ? [] : [...layer.querySelectorAll<HTMLButtonElement>('[data-model-option="true"]')]
+}
+
+function ModelRow(props: {
+  readonly id: string
+  readonly group: ModelGroup
+  readonly model: ModelEntry
+  readonly selected: boolean
+  readonly active: boolean
+  readonly language: ThemeLanguage
+  readonly copyLoaded: boolean
+  readonly showDescription: boolean
+  readonly showRates: boolean
+  readonly tabIndex: number
+  readonly disabled: boolean
+  readonly onFocus: () => void
+  readonly onChoose: () => void
+}) {
+  const copy = currentModelCopy()
+  const brand = props.copyLoaded
+    ? brandMatch(modelBrand(props.model.id, props.model.name), props.model.name || props.model.id)
+    : null
+  const tag = releaseTag(props.group.id, props.model)
+  const description = props.showDescription
+    ? modelDescription(copy, props.group.id, props.model, props.language)
+    : ''
+  return (
+    <button
+      id={props.id}
+      type="button"
+      className={[
+        'dsc-model-row',
+        props.selected ? 'dsc-model-row-selected' : '',
+        props.active ? 'dsc-model-row-active' : '',
+        description === '' ? '' : 'dsc-model-row-described',
+      ].filter(Boolean).join(' ')}
+      role="option"
+      aria-selected={props.selected}
+      tabIndex={props.tabIndex}
+      data-model-option="true"
+      data-provider={props.group.id}
+      data-model={props.model.id}
+      disabled={props.disabled}
+      onFocus={props.onFocus}
+      onClick={props.onChoose}
+    >
+      <span className="dsc-model-copy">
+        <span className="dsc-model-line">
+          <BrandedName name={props.model.name || props.model.id} brand={brand} />
+          {tag === null ? null : <span className="dsc-model-tag">{tag}</span>}
+        </span>
+        {description === '' ? null : <span className="dsc-model-desc">{description}</span>}
+      </span>
+      {props.showRates ? (
+        <RateBadge provider={props.group.id} modelId={props.model.id} language={props.language} />
+      ) : null}
+      <span className="dsc-model-check" aria-hidden="true">
+        {props.selected ? (
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 8.5l3.2 3.2L13 5" />
+          </svg>
+        ) : null}
+      </span>
+    </button>
+  )
+}
+
+function ProviderGroup(props: {
+  readonly base: string
+  readonly level: Level
+  readonly group: ModelGroup
+  readonly label: string
+  readonly models: readonly ModelEntry[]
+  readonly current: ModelCurrentEntry | null
+  readonly collapsed: boolean
+  readonly language: ThemeLanguage
+  readonly copyLoaded: boolean
+  readonly preferences: ModelPreferences
+  readonly activeId: string | null
+  readonly pending: boolean
+  readonly onToggle: () => void
+  readonly onActivate: (id: string) => void
+  readonly onChoose: (group: ModelGroup, model: ModelEntry) => void
+}) {
+  const headingId = `${props.base}-heading-${encodeURIComponent(props.group.id)}`
+  const listId = groupListId(props.base, props.level, props.group.id)
+  const zh = props.language === 'zh'
+  return (
+    <section
+      className="dsc-model-group"
+      data-provider-group={props.group.id}
+      aria-labelledby={props.label === '' ? undefined : headingId}
+    >
+      {props.label === '' ? (
+        <div className="dsc-model-rule" role="separator" />
+      ) : (
+        <div className="dsc-model-rule dsc-model-rule-titled">
+          <button
+            id={headingId}
+            type="button"
+            className="dsc-model-group-toggle"
+            aria-expanded={!props.collapsed}
+            aria-controls={listId}
+            title={props.collapsed ? MODEL_COPY[zh ? 'zh' : 'en'].expand : MODEL_COPY[zh ? 'zh' : 'en'].collapse}
+            onClick={props.onToggle}
+          >
+            <span className="dsc-model-rule-name">{props.label}</span>
+            <svg viewBox="0 0 8 8" width="8" height="8" aria-hidden="true">
+              <path
+                d={props.collapsed ? 'M3 2l3 2-3 2' : 'M2 3l2 2 2-2'}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+        </div>
+      )}
+      {props.collapsed ? null : (
+        <div
+          id={listId}
+          className="dsc-model-group-list"
+          role="listbox"
+          aria-multiselectable="false"
+          aria-labelledby={props.label === '' ? undefined : headingId}
+          aria-label={props.label === '' ? props.group.name : undefined}
+        >
+          {props.models.map(model => {
+            const id = modelOptionId(props.base, props.level, props.group.id, model.id)
+            const selected = props.current?.group.id === props.group.id && props.current.model.id === model.id
+            return (
+              <ModelRow
+                key={`${props.group.id}:${model.id}`}
+                id={id}
+                group={props.group}
+                model={model}
+                selected={selected}
+                active={props.activeId === id}
+                language={props.language}
+                copyLoaded={props.copyLoaded}
+                showDescription={props.level === 'primary' && props.preferences.modelDescriptions}
+                showRates={props.preferences.modelRateBadges}
+                tabIndex={props.level === 'primary' ? 0 : -1}
+                disabled={props.pending}
+                onFocus={() => props.onActivate(id)}
+                onChoose={() => props.onChoose(props.group, model)}
+              />
+            )
+          })}
+        </div>
+      )}
+    </section>
+  )
+}
+
+export function ModelPicker({
+  port,
+  document,
+  effort,
+  agentTeam,
+  settings,
+  language,
+  disabled = false,
+}: ModelPickerProps) {
   const snapshot = useSyncExternalStore(port.subscribe, port.getSnapshot, port.getSnapshot)
   const teamPort = agentTeam ?? NO_AGENT_TEAM
   const team = useSyncExternalStore(teamPort.subscribe, teamPort.getSnapshot, teamPort.getSnapshot)
-  const { open, setOpen, root, trigger: button } = usePopover()
+  const settingsSnapshot = useSyncExternalStore(
+    settings === undefined ? noSubscribe : settings.subscribe,
+    settings === undefined ? noSettings : settings.getSnapshot,
+    settings === undefined ? noSettings : settings.getSnapshot,
+  )
+  const preferences = preferencesFrom(settingsSnapshot)
+  useSyncExternalStore(subscribeModelCopy, modelCopyVersion, modelCopyVersion)
+  const copyVersion = modelCopyVersion()
+  const copy = currentModelCopy()
+  const languageValue = language ?? themeLanguageOf(document)
+  const zh = languageValue === 'zh'
+  const words = MODEL_COPY[zh ? 'zh' : 'en']
+  const base = useId().replace(/:/g, '')
+  const primaryId = `${base}-primary`
+  const catalogId = `${base}-catalog`
+  const searchId = `${base}-search`
+  const seatRef = useRef<HTMLSpanElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const layerRef = useRef<HTMLDivElement>(null)
+  const primaryRef = useRef<HTMLDivElement>(null)
+  const catalogRef = useRef<HTMLDivElement>(null)
+  const searchRef = useRef<HTMLInputElement>(null)
+  const positionKey = useRef('')
+  const pointer = useRef<{ x: number; y: number } | null>(null)
+  const cardSizes = useRef<{ primary: number | null; catalog: number | null }>({
+    primary: null,
+    catalog: null,
+  })
+  const heightAnimations = useRef(new Map<HTMLElement, Animation>())
+  const resizeOnCommit = useRef(false)
+  const selectionEpoch = useRef(0)
+  const openedByHover = useRef(false)
+  const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const subCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [level, setLevel] = useState<Level>('closed')
   const [query, setQuery] = useState('')
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
+  const [focusMode, setFocusMode] = useState<'none' | 'search' | 'first'>('none')
+  const [activeId, setActiveId] = useState<string | null>(null)
+  const [pendingKey, setPendingKey] = useState<string | null>(null)
+  const [selectionError, setSelectionError] = useState<string | null>(null)
   const [teamPending, setTeamPending] = useState(false)
-  const [teamConfirm, setTeamConfirm] = useState(false)
   const [teamError, setTeamError] = useState<string | null>(null)
-  const search = useRef<HTMLInputElement>(null)
-  const zh = language === 'zh'
+  const [teamDialog, setTeamDialog] = useState(false)
+  const [teamDialogPending, setTeamDialogPending] = useState(false)
+  const [teamDialogError, setTeamDialogError] = useState<string | null>(null)
+  const [positions, setPositions] = useState<{ primary: PickerPosition, catalog: PickerPosition | null }>({
+    primary: { left: 8, top: 8 },
+    catalog: null,
+  })
+  const [lastSession, setLastSession] = useState(snapshot.sessionId)
+  const menuState = useRef({ level, query })
+  menuState.current = { level, query }
 
   useEffect(() => {
-    if (open) search.current?.focus()
-    else {
-      setTeamConfirm(false)
-      setTeamError(null)
+    return retainModelCopy()
+  }, [])
+
+  useEffect(() => {
+    port.load?.()
+  }, [port])
+
+  useEffect(() => {
+    if (!preferences.modelRateBadges) return
+    return retainRateCatalog()
+  }, [preferences.modelRateBadges])
+
+  const clearTimers = () => {
+    if (openTimer.current !== null) clearTimeout(openTimer.current)
+    if (closeTimer.current !== null) clearTimeout(closeTimer.current)
+    if (subCloseTimer.current !== null) clearTimeout(subCloseTimer.current)
+    openTimer.current = null
+    closeTimer.current = null
+    subCloseTimer.current = null
+  }
+
+  const clearHeightAnimations = () => {
+    for (const animation of heightAnimations.current.values()) animation.cancel()
+    heightAnimations.current.clear()
+  }
+
+  const pointerNear = (element: HTMLElement | null) => {
+    if (element === null || pointer.current === null) return false
+    const box = element.getBoundingClientRect()
+    return pointer.current.x >= box.left - 8
+      && pointer.current.x <= box.right + 8
+      && pointer.current.y >= box.top - 8
+      && pointer.current.y <= box.bottom + 8
+  }
+
+  const resizeThrough = (
+    element: HTMLElement | null,
+    previous: number | null,
+  ): number | null => {
+    if (element === null) return null
+    const running = heightAnimations.current.get(element)
+    const wasAnimating = running?.playState === 'running'
+    const from = wasAnimating ? element.getBoundingClientRect().height : previous
+    running?.cancel()
+    heightAnimations.current.delete(element)
+    const to = element.getBoundingClientRect().height
+    if (from === null || Math.abs(to - from) < 1 || typeof element.animate !== 'function') return to
+    const reduce = document.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+    if (reduce) return to
+    const animation = element.animate(
+      [{ height: `${from}px` }, { height: `${to}px` }],
+      { duration: 300, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    )
+    heightAnimations.current.set(element, animation)
+    animation.onfinish = () => {
+      if (heightAnimations.current.get(element) === animation) heightAnimations.current.delete(element)
     }
-  }, [open])
+    return to
+  }
+
+  const closeMenu = (returnFocus: boolean) => {
+    selectionEpoch.current += 1
+    clearTimers()
+    clearHeightAnimations()
+    cardSizes.current = { primary: null, catalog: null }
+    resizeOnCommit.current = false
+    setLevel('closed')
+    setQuery('')
+    setCollapsed(new Set())
+    setFocusMode('none')
+    setActiveId(null)
+    setPendingKey(null)
+    setSelectionError(null)
+    setTeamError(null)
+    setTeamDialog(false)
+    openedByHover.current = false
+    if (returnFocus) triggerRef.current?.focus()
+  }
+
+  const scheduleClose = () => {
+    if (openTimer.current !== null) {
+      clearTimeout(openTimer.current)
+      openTimer.current = null
+    }
+    if (level === 'closed' || teamDialog) return
+    if (searchRef.current !== null && document.activeElement === searchRef.current) return
+    if (closeTimer.current !== null) clearTimeout(closeTimer.current)
+    closeTimer.current = setTimeout(() => {
+      closeTimer.current = null
+      if (pointerNear(primaryRef.current) || pointerNear(catalogRef.current)) {
+        scheduleClose()
+        return
+      }
+      closeMenu(false)
+    }, 150)
+  }
+
+  const cancelClose = () => {
+    if (closeTimer.current !== null) clearTimeout(closeTimer.current)
+    if (openTimer.current !== null) clearTimeout(openTimer.current)
+    closeTimer.current = null
+    openTimer.current = null
+    if (subCloseTimer.current !== null) clearTimeout(subCloseTimer.current)
+    subCloseTimer.current = null
+  }
+
+  const openPrimary = (fromHover: boolean, focus: 'none' | 'first') => {
+    cancelClose()
+    openedByHover.current = fromHover
+    setLevel('primary')
+    setFocusMode(focus)
+    setSelectionError(null)
+  }
+
+  const openCatalog = (focusSearch: boolean, initialQuery?: string) => {
+    cancelClose()
+    openedByHover.current = false
+    setLevel('catalog')
+    setQuery(initialQuery ?? '')
+    setFocusMode(focusSearch ? 'search' : 'none')
+    setSelectionError(null)
+  }
+
+  useEffect(() => {
+    if (snapshot.sessionId === lastSession) return
+    setLastSession(snapshot.sessionId)
+    closeMenu(false)
+  }, [snapshot.sessionId, lastSession])
+
+  useEffect(() => {
+    if (level === 'closed') return
+    const onPointerMove = (event: PointerEvent) => {
+      pointer.current = { x: event.clientX, y: event.clientY }
+    }
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target
+      const NodeType = document.defaultView?.Node
+      if (NodeType === undefined || !(target instanceof NodeType)) return
+      if (seatRef.current?.contains(target) === true || layerRef.current?.contains(target) === true) return
+      closeMenu(false)
+    }
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target
+      const NodeType = document.defaultView?.Node
+      if (NodeType === undefined || !(target instanceof NodeType)) return
+      if (seatRef.current?.contains(target) === true || layerRef.current?.contains(target) === true) return
+      closeMenu(false)
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing) return
+      const current = menuState.current
+      if (current.level === 'catalog' && current.query !== '') {
+        event.preventDefault()
+        resizeOnCommit.current = true
+        setQuery('')
+        setActiveId(null)
+        searchRef.current?.focus()
+        return
+      }
+      event.preventDefault()
+      closeMenu(true)
+    }
+    document.addEventListener('pointermove', onPointerMove, true)
+    document.addEventListener('pointerdown', onPointerDown, true)
+    document.addEventListener('focusin', onFocusIn, true)
+    document.addEventListener('keydown', onKeyDown, true)
+    return () => {
+      pointer.current = null
+      document.removeEventListener('pointermove', onPointerMove, true)
+      document.removeEventListener('pointerdown', onPointerDown, true)
+      document.removeEventListener('focusin', onFocusIn, true)
+      document.removeEventListener('keydown', onKeyDown, true)
+    }
+  }, [document, level, query])
+
+  useEffect(() => () => {
+    clearTimers()
+    clearHeightAnimations()
+  }, [])
+
+  const groups = snapshot.groups
+  const levelOne = useMemo(
+    () => levelOneSections(groups, preferences.quickProviders),
+    [groups, preferences.quickProviders],
+  )
+  const remaining = useMemo(() => remainingGroups(groups, levelOne), [groups, levelOne])
+  const outside = useMemo(
+    () => (level === 'primary' ? currentOutside(snapshot, levelOne) : null),
+    [level, levelOne, snapshot],
+  )
+  const sortedGroups = useMemo(() => {
+    const order = (group: ModelGroup) => {
+      const groupComparator = modelComparator(preferences.modelOrder, group.id, preferences.modelOrderRows, modelBrand)
+      return group.models.slice().sort(groupComparator)
+    }
+    return levelOne.map(group => ({
+      group,
+      label: group.id === 'deepseek-official' ? '' : modelGroupName(group.id, group.name, zh),
+      models: order(group),
+    }))
+  }, [copyVersion, levelOne, preferences.modelOrder, preferences.modelOrderRows, zh])
 
   const needle = query.trim().toLocaleLowerCase()
-  const providers = snapshot.providers.map(provider => ({
-    ...provider,
-    models: provider.models.filter(model => needle === ''
-      || model.name.toLocaleLowerCase().includes(needle)
-      || provider.name.toLocaleLowerCase().includes(needle)),
-  })).filter(provider => provider.models.length > 0)
-  const visible = providers.flatMap(provider => (
-    needle !== '' || !collapsed.has(provider.id) ? provider.models : []
-  ))
+  const catalogDisplay = useMemo(() => {
+    const source = level === 'catalog' && needle === '' && remaining.length === 0 ? groups : remaining
+    const selected = level === 'catalog' && needle !== '' ? groups : source
+    return selected.flatMap(group => {
+      const models = group.models
+        .slice()
+        .sort(modelComparator(preferences.modelOrder, group.id, preferences.modelOrderRows, modelBrand))
+        .filter(model => matchesModel(group, model, needle))
+      return models.length === 0 ? [] : [{
+        group,
+        label: modelGroupName(group.id, group.name, zh),
+        models,
+      }]
+    })
+  }, [copyVersion, groups, level, needle, preferences.modelOrder, preferences.modelOrderRows, remaining, zh])
 
-  const chooseFirst = () => {
-    const first = visible[0]
-    if (first === undefined) return
-    port.select(first)
-    setOpen(false)
-    button.current?.focus()
+  const catalogOptions = useMemo(() => catalogDisplay.flatMap(group => group.models.map(model => ({
+    id: modelOptionId(base, 'catalog', group.group.id, model.id),
+    group: group.group,
+    model,
+  }))), [base, catalogDisplay])
+
+  useEffect(() => {
+    if (level !== 'catalog') return
+    const first = catalogOptions[0]?.id ?? null
+    setActiveId(current => current !== null && catalogOptions.some(option => option.id === current) ? current : first)
+  }, [catalogOptions, level, needle])
+
+  useEffect(() => {
+    if (level !== 'catalog' || activeId === null || document.activeElement !== searchRef.current) return
+    const option = document.getElementById(activeId)
+    option?.scrollIntoView?.({ block: 'nearest' })
+  }, [activeId, document, level])
+
+  useEffect(() => {
+    if (focusMode === 'none') return
+    if (focusMode === 'search') searchRef.current?.focus()
+    else optionButtons(layerRef.current)[0]?.focus()
+    setFocusMode('none')
+  }, [focusMode, level])
+
+  const position = () => {
+    const anchor = seatRef.current
+    const primary = primaryRef.current
+    if (anchor === null || primary === null) return
+    const view = document.defaultView
+    if (view === null) return
+    const margin = 8
+    const anchorBox = anchor.getBoundingClientRect()
+    const primaryWidth = primary.offsetWidth
+    const primaryHeight = primary.offsetHeight
+    const left = Math.max(margin, Math.min(anchorBox.right - primaryWidth, view.innerWidth - primaryWidth - margin))
+    const above = anchorBox.top - 6 - primaryHeight
+    const top = above >= margin
+      ? above
+      : Math.max(margin, Math.min(anchorBox.bottom + 6, view.innerHeight - primaryHeight - margin))
+    let catalogPosition: PickerPosition | null = null
+    const catalog = catalogRef.current
+    if (catalog !== null) {
+      const width = catalog.offsetWidth
+      const height = catalog.offsetHeight
+      let catalogLeft = left + primaryWidth + 2
+      if (catalogLeft + width > view.innerWidth - margin) {
+        catalogLeft = Math.max(margin, left - 4 - width)
+      }
+      const preferred = top + Math.max(0, primaryHeight - height)
+      const catalogTop = Math.max(margin, Math.min(preferred, view.innerHeight - height - margin))
+      catalogPosition = { left: catalogLeft, top: catalogTop }
+    }
+    const nextKey = `${left}:${top}:${catalogPosition?.left ?? ''}:${catalogPosition?.top ?? ''}`
+    if (positionKey.current === nextKey) return
+    positionKey.current = nextKey
+    setPositions({ primary: { left, top }, catalog: catalogPosition })
   }
 
-  const focusRow = (position: 'first' | 'last') => {
-    const rows = [...(root.current?.querySelectorAll<HTMLButtonElement>('.dsc-model-row') ?? [])]
-    const target = position === 'first' ? rows[0] : rows[rows.length - 1]
-    target?.focus()
+  useLayoutEffect(() => {
+    if (level === 'closed') return
+    if (resizeOnCommit.current) {
+      cardSizes.current = {
+        primary: resizeThrough(primaryRef.current, cardSizes.current.primary),
+        catalog: resizeThrough(catalogRef.current, cardSizes.current.catalog),
+      }
+      resizeOnCommit.current = false
+    } else if (![...heightAnimations.current.values()].some(animation => animation.playState === 'running')) {
+      cardSizes.current = {
+        primary: primaryRef.current?.getBoundingClientRect().height ?? null,
+        catalog: catalogRef.current?.getBoundingClientRect().height ?? null,
+      }
+    }
+    position()
+    const view = document.defaultView
+    const resume = () => position()
+    view?.addEventListener('resize', resume)
+    document.addEventListener('scroll', resume, true)
+    const Resize = view?.ResizeObserver
+    const observer = Resize === undefined ? null : new Resize(resume)
+    if (observer !== null) {
+      if (primaryRef.current !== null) observer.observe(primaryRef.current)
+      if (catalogRef.current !== null) observer.observe(catalogRef.current)
+    }
+    return () => {
+      view?.removeEventListener('resize', resume)
+      document.removeEventListener('scroll', resume, true)
+      observer?.disconnect()
+    }
+  }, [collapsed, copyVersion, level, needle, query])
+
+  const choose = async (group: ModelGroup, model: ModelEntry) => {
+    if (pendingKey !== null) return
+    const epoch = ++selectionEpoch.current
+    const key = `${group.id}/${model.id}`
+    setPendingKey(key)
+    setSelectionError(null)
+    try {
+      const result = await port.select({ provider: group.id, model: model.id })
+      if (epoch !== selectionEpoch.current) return
+      if (!result.ok) {
+        setSelectionError(`${words.chooseFailed}${result.message}`)
+        setPendingKey(null)
+        return
+      }
+      setPendingKey(null)
+      closeMenu(true)
+    } catch (error) {
+      if (epoch !== selectionEpoch.current) return
+      setPendingKey(null)
+      setSelectionError(`${words.chooseFailed}${error instanceof Error ? error.message : String(error)}`)
+    }
   }
 
-  const onSearchKey = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+  const onSeatHoverOpen = () => {
+    if (disabled || !preferences.modelHoverOpen || level !== 'closed' || closeTimer.current !== null) return
+    openTimer.current = setTimeout(() => {
+      openTimer.current = null
+      openPrimary(true, 'none')
+    }, 100)
+  }
+
+  const onMoreHoverOpen = () => {
+    if (!preferences.modelHoverOpen) return
+    if (openTimer.current !== null) clearTimeout(openTimer.current)
+    cancelClose()
+    openTimer.current = setTimeout(() => {
+      openTimer.current = null
+      if (level === 'primary') openCatalog(false)
+    }, 100)
+  }
+
+  const onMoreHoverLeave = () => {
+    if (openTimer.current !== null) clearTimeout(openTimer.current)
+    openTimer.current = null
+    if (level !== 'catalog') return
+    if (subCloseTimer.current !== null) clearTimeout(subCloseTimer.current)
+    subCloseTimer.current = setTimeout(() => {
+      subCloseTimer.current = null
+      if (pointerNear(catalogRef.current) || catalogRef.current?.matches(':hover')) {
+        onMoreHoverLeave()
+        return
+      }
+      setLevel('primary')
+      setQuery('')
+      setFocusMode('none')
+    }, 150)
+  }
+
+  const searchKeyboard = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Home' && event.key !== 'End' && event.key !== 'Enter') return
+    if (catalogOptions.length === 0) return
+    const at = activeId === null ? -1 : catalogOptions.findIndex(option => option.id === activeId)
+    let next = at
+    if (event.key === 'ArrowDown') next = at < 0 ? 0 : Math.min(catalogOptions.length - 1, at + 1)
+    else if (event.key === 'ArrowUp') next = at <= 0 ? 0 : at - 1
+    else if (event.key === 'Home') next = 0
+    else if (event.key === 'End') next = catalogOptions.length - 1
     if (event.key === 'Enter') {
       event.preventDefault()
-      chooseFirst()
+      const option = catalogOptions[at < 0 ? 0 : at]
+      if (option !== undefined) void choose(option.group, option.model)
       return
     }
-    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
     event.preventDefault()
-    focusRow(event.key === 'ArrowDown' ? 'first' : 'last')
+    const option = catalogOptions[next]
+    if (option === undefined) return
+    setActiveId(option.id)
   }
 
-  const toggleProvider = (id: string) => {
-    const next = new Set(collapsed)
-    if (next.has(id)) next.delete(id)
-    else next.add(id)
-    setCollapsed(next)
+  const primaryKeyboard = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (event.nativeEvent.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
+    const target = event.target
+    const ElementType = document.defaultView?.Element
+    const textEntry = ElementType !== undefined && target instanceof ElementType
+      && target.closest('input, textarea, select') !== null
+    if (event.key.length === 1 && event.key !== ' ' && !textEntry) {
+      event.preventDefault()
+      openCatalog(true, event.key)
+      return
+    }
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Home' && event.key !== 'End') return
+    const buttons = optionButtons(layerRef.current)
+    if (buttons.length === 0) return
+    const at = buttons.indexOf(document.activeElement as HTMLButtonElement)
+    let next = at
+    if (event.key === 'ArrowDown') next = at < 0 ? 0 : (at + 1) % buttons.length
+    else if (event.key === 'ArrowUp') next = at <= 0 ? buttons.length - 1 : at - 1
+    else if (event.key === 'Home') next = 0
+    else next = buttons.length - 1
+    event.preventDefault()
+    buttons[next]?.focus()
   }
 
-  const writeTeam = (enabled: boolean) => {
+  const teamChange = async (enabled: boolean) => {
     if (team.disabled || teamPending) return
     setTeamPending(true)
     setTeamError(null)
-    void teamPort.setEnabled(enabled).then(result => {
+    try {
+      const result = await teamPort.setEnabled(enabled)
       if (!result.ok) setTeamError(result.message)
-      setTeamConfirm(false)
-    }, (error: unknown) => {
+    } catch (error) {
       setTeamError(error instanceof Error ? error.message : String(error))
-    }).finally(() => { setTeamPending(false) })
+    } finally {
+      setTeamPending(false)
+    }
   }
 
   const toggleTeam = () => {
+    if (team.disabled || teamPending) return
     if (team.enabled && team.requiresConfirmation) {
-      setTeamConfirm(true)
+      closeMenu(false)
+      setTeamDialogError(null)
+      setTeamDialog(true)
       return
     }
-    writeTeam(!team.enabled)
+    void teamChange(!team.enabled)
+  }
+
+  const confirmTeamOff = async () => {
+    if (teamDialogPending) return
+    setTeamDialogPending(true)
+    setTeamDialogError(null)
+    try {
+      const result = await teamPort.setEnabled(false)
+      if (!result.ok) {
+        setTeamDialogError(result.message)
+        return
+      }
+      setTeamDialog(false)
+      triggerRef.current?.focus()
+    } catch (error) {
+      setTeamDialogError(error instanceof Error ? error.message : String(error))
+    } finally {
+      setTeamDialogPending(false)
+    }
+  }
+
+  const current = snapshot.currentEntry
+  const currentTag = current === null ? null : releaseTag(current.group.id, current.model)
+  const triggerLabel = current === null ? words.select : current.model.name
+  const ariaLabel = current === null
+    ? words.select
+    : `${zh ? '选择模型，当前' : 'Select model, currently'} ${current.model.name}${currentTag === null ? '' : ` ${currentTag}`}`
+  const showLoading = snapshot.groups.length === 0 && (snapshot.phase === 'idle' || snapshot.phase === 'loading' || snapshot.phase === 'selecting')
+  const showError = selectionError ?? snapshot.error
+
+  const renderGroup = (item: DisplayedGroup) => {
+    const isCollapsed = needle === '' && collapsed.has(item.group.id)
+    return (
+      <ProviderGroup
+        key={item.group.id}
+        base={base}
+        level={level}
+        group={item.group}
+        label={item.label}
+        models={item.models}
+        current={current}
+        collapsed={isCollapsed}
+        language={languageValue}
+        copyLoaded={copy !== null}
+        preferences={preferences}
+        activeId={activeId}
+        pending={pendingKey !== null}
+        onToggle={() => {
+          resizeOnCommit.current = true
+          const next = new Set(collapsed)
+          if (next.has(item.group.id)) next.delete(item.group.id)
+          else next.add(item.group.id)
+          setCollapsed(next)
+        }}
+        onActivate={setActiveId}
+        onChoose={(group, model) => void choose(group, model)}
+      />
+    )
   }
 
   return (
     <>
-      <span ref={root} className="dsc-model-picker" data-dsc-model-picker>
-        <button
-          ref={button}
-          type="button"
-          className="dsc-model-trigger"
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          aria-label={snapshot.selected === null
-            ? (zh ? '选择模型' : 'Select model')
-            : `${zh ? '模型' : 'Model'}: ${snapshot.selected.name}`}
-          title={snapshot.selected?.name ?? (zh ? '模型' : 'Model')}
-          onClick={() => setOpen(value => !value)}
-        >
-          <span className="dsc-model-label">
-            {snapshot.selected === null
-              ? (zh ? '模型' : 'Model')
-              : shortModelName(snapshot.selected.name)}
-          </span>
-          <span className="dsc-model-label-compact" aria-hidden="true">
-            {snapshot.selected === null
-              ? (zh ? '模型' : 'Model')
-              : compactModelName(snapshot.selected.name)}
-          </span>
-        </button>
-        {open ? (
-          <div className="dsc-model-popover" role="dialog" aria-label={zh ? '选择模型' : 'Model picker'}>
-            <input
-              ref={search}
-              className="dsc-model-search"
-              placeholder={zh ? '搜索模型' : 'Search models'}
-              aria-label={zh ? '搜索模型' : 'Search models'}
-              autoComplete="off"
-              spellCheck={false}
-              value={query}
-              onChange={event => setQuery(event.target.value)}
-              onKeyDown={onSearchKey}
-            />
-            <div className="dsc-model-scroll">
-              {providers.length === 0 ? <div className="dsc-model-empty">{zh ? '暂无模型' : 'No models'}</div> : providers.map(provider => {
-                const expanded = needle !== '' || !collapsed.has(provider.id)
-                return (
-                  <div className="dsc-model-provider" key={provider.id}>
-                    <button
-                      type="button"
-                      className="dsc-model-provider-name"
-                      aria-expanded={expanded}
-                      onClick={() => toggleProvider(provider.id)}
-                    >
-                      {provider.name}
-                    </button>
-                    {expanded ? provider.models.map(model => (
-                      <button
-                        key={`${provider.id}:${model.id}`}
-                        type="button"
-                        className="dsc-model-row"
-                        data-icon={model.icon ?? model.name.charAt(0).toUpperCase()}
-                        data-provider={provider.id}
-                        aria-pressed={snapshot.selected?.id === model.id && snapshot.selected?.provider === provider.id}
-                        title={model.name}
-                        onClick={() => {
-                          port.select(model)
-                          setOpen(false)
-                          button.current?.focus()
-                        }}
-                      >
-                        <span className="dsc-model-name">{model.name}</span>
-                        <span className="dsc-model-check" aria-hidden="true" />
-                      </button>
-                    )) : null}
+      <span ref={seatRef} className="dsc-model-seat" data-dsc-model-picker>
+        <span className="dsc-model-seat-part">
+          <button
+            ref={triggerRef}
+            type="button"
+            className="dsc-model-trigger"
+            aria-haspopup="dialog"
+            aria-expanded={level !== 'closed'}
+            aria-controls={level === 'catalog' ? catalogId : primaryId}
+            aria-label={ariaLabel}
+            title={current?.model.name ?? words.select}
+            disabled={disabled}
+            onMouseEnter={onSeatHoverOpen}
+            onMouseLeave={scheduleClose}
+            onClick={() => {
+              if (level === 'closed') {
+                openPrimary(false, 'none')
+                return
+              }
+              if (openedByHover.current) {
+                openedByHover.current = false
+                return
+              }
+              closeMenu(true)
+            }}
+            onKeyDown={event => {
+              if (
+                level === 'closed'
+                && event.key.length === 1
+                && !event.ctrlKey
+                && !event.metaKey
+                && !event.altKey
+                && !event.nativeEvent.isComposing
+              ) {
+                event.preventDefault()
+                openCatalog(true, event.key)
+                return
+              }
+              if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault()
+                if (level === 'closed') openPrimary(false, 'first')
+                else {
+                  const buttons = optionButtons(layerRef.current)
+                  ;(event.key === 'ArrowDown' ? buttons[0] : buttons[buttons.length - 1])?.focus()
+                }
+              }
+            }}
+          >
+            <span className="dsc-model-trigger-label">{triggerLabel}</span>
+            {currentTag === null ? null : <span className="dsc-model-tag">{currentTag}</span>}
+          </button>
+        </span>
+        {effort === undefined || !preferences.effortEnabled ? null : <EffortSlider port={effort} language={languageValue} />}
+        {showError === null ? null : <span className="dsc-sr-only" role="alert">{showError}</span>}
+      </span>
+
+      {level === 'closed' ? null : createPortal(
+        <div ref={layerRef} className="dsc-model-layer" onKeyDown={primaryKeyboard}>
+          <div
+            ref={primaryRef}
+            id={primaryId}
+            className="dsc-model-popover dsc-model-popover-primary"
+            role="dialog"
+            aria-label={words.select}
+            aria-busy={pendingKey !== null || undefined}
+            style={{ left: positions.primary.left, top: positions.primary.top }}
+            onMouseEnter={cancelClose}
+            onMouseLeave={scheduleClose}
+          >
+            <div className="dsc-model-body">
+              {showError === null ? null : <div className="dsc-model-error" role="alert">{showError}</div>}
+              {showLoading ? <div className="dsc-model-status">{words.loading}</div> : null}
+              {!showLoading && snapshot.groups.length === 0 ? <div className="dsc-model-status">{words.empty}</div> : null}
+              {!showLoading ? sortedGroups.map(renderGroup) : null}
+              {outside === null ? null : (
+                <>
+                  <div className="dsc-model-rule dsc-model-rule-titled">
+                    <span className="dsc-model-rule-name">
+                      {modelGroupName(outside.group.id, outside.group.name, zh)}
+                    </span>
                   </div>
-                )
-              })}
+                  <ProviderGroup
+                    base={base}
+                    level="primary"
+                    group={outside.group}
+                    label=""
+                    models={[outside.model]}
+                    current={outside}
+                    collapsed={false}
+                    language={languageValue}
+                    copyLoaded={copy !== null}
+                    preferences={preferences}
+                    activeId={activeId}
+                    pending={pendingKey !== null}
+                    onToggle={() => {}}
+                    onActivate={setActiveId}
+                    onChoose={(group, model) => void choose(group, model)}
+                  />
+                </>
+              )}
             </div>
-            {team.available ? (
-              <div className="dsc-model-host-options">
-                {teamConfirm ? (
-                  <div className="dsc-agent-team-confirm" role="group" aria-label={zh ? '停用智能体团队协作' : 'Disable agent teamwork'}>
-                    <div className="dsc-agent-team-confirm-copy">
-                      <strong>{zh ? '确认停用智能体团队协作？' : 'Disable agent teamwork?'}</strong>
-                      <span>{zh
-                        ? '对话过程中停用后，将停止共享任务工具和团队协调指令。'
-                        : 'Disabling during a conversation stops shared task tools and team coordination.'}</span>
-                    </div>
-                    <div className="dsc-agent-team-actions">
-                      <button type="button" onClick={() => setTeamConfirm(false)}>
-                        {zh ? '取消' : 'Cancel'}
+            {(remaining.length > 0 || team.available) ? (
+              <div className="dsc-model-footer">
+                <div className="dsc-model-divider" role="separator" />
+                {remaining.length > 0 ? (
+                  <button
+                    type="button"
+                    className="dsc-model-more"
+                    aria-haspopup="dialog"
+                    aria-expanded={level === 'catalog'}
+                    aria-controls={catalogId}
+                    onMouseEnter={onMoreHoverOpen}
+                    onMouseLeave={onMoreHoverLeave}
+                    onClick={() => {
+                      if (level === 'catalog') {
+                        setLevel('primary')
+                        setQuery('')
+                        setFocusMode('none')
+                        triggerRef.current?.focus()
+                      } else {
+                        openCatalog(true)
+                      }
+                    }}
+                  >
+                    <span>{words.more}</span>
+                    <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M6 4l4 4-4 4" />
+                    </svg>
+                  </button>
+                ) : null}
+                {team.available ? (
+                  <div
+                    className="dsc-model-team"
+                    role="group"
+                    data-disabled={team.disabled || teamPending || undefined}
+                    onClick={toggleTeam}
+                  >
+                    <span className="dsc-model-team-label">
+                      <span>{words.team}</span>
+                      <button
+                        type="button"
+                        className="dsc-model-team-info"
+                        aria-label={words.teamInfo}
+                        title={words.teamDescription}
+                        onClick={event => event.stopPropagation()}
+                      >
+                        <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <circle cx="8" cy="8" r="6.2" />
+                          <path d="M8 7.2v3.6" />
+                          <circle cx="8" cy="5.1" r=".35" fill="currentColor" stroke="none" />
+                        </svg>
                       </button>
-                      <button type="button" className="dsc-agent-team-danger" onClick={() => writeTeam(false)}>
-                        {zh ? '停用' : 'Disable'}
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="dsc-agent-team-row">
-                    <span className="dsc-agent-team-label">
-                      {zh ? '启用智能体团队协作' : 'Enable agent teamwork'}
                     </span>
                     <button
                       type="button"
                       role="switch"
-                      className="dsc-agent-team-switch"
+                      className="dsc-model-team-switch"
                       aria-checked={team.enabled}
-                      aria-label={zh ? '启用智能体团队协作' : 'Enable agent teamwork'}
+                      aria-label={words.team}
                       disabled={team.disabled || teamPending}
-                      onClick={toggleTeam}
+                      onClick={event => {
+                        event.stopPropagation()
+                        toggleTeam()
+                      }}
                     >
                       <span aria-hidden="true" />
                     </button>
+                    {teamError === null ? null : <span className="dsc-model-team-error" role="alert">{teamError}</span>}
                   </div>
-                )}
-                {teamError === null ? null : <div className="dsc-agent-team-error" role="alert">{teamError}</div>}
+                ) : null}
               </div>
             ) : null}
           </div>
-        ) : null}
-      </span>
-      {effort === undefined ? null : <EffortSlider port={effort} language={language} />}
+
+          {level === 'catalog' ? (
+            <div
+              ref={catalogRef}
+              id={catalogId}
+              className="dsc-model-popover dsc-model-popover-catalog"
+              role="dialog"
+              aria-label={words.more}
+              style={{
+                left: positions.catalog?.left ?? positions.primary.left,
+                top: positions.catalog?.top ?? positions.primary.top,
+              }}
+              onMouseEnter={cancelClose}
+              onMouseLeave={scheduleClose}
+            >
+              <div className="dsc-model-search">
+                <input
+                  ref={searchRef}
+                  id={searchId}
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-expanded="true"
+                  aria-controls={catalogDisplay.map(item => groupListId(base, 'catalog', item.group.id)).join(' ')}
+                  aria-activedescendant={activeId ?? undefined}
+                  aria-label={words.search}
+                  placeholder={words.search}
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={query}
+                  onChange={event => {
+                    resizeOnCommit.current = true
+                    setQuery(event.target.value)
+                    setSelectionError(null)
+                  }}
+                  onKeyDown={searchKeyboard}
+                />
+                {query === '' ? null : (
+                  <button
+                    type="button"
+                    className="dsc-model-search-clear"
+                    aria-label={words.clearSearch}
+                    onClick={() => {
+                      resizeOnCommit.current = true
+                      setQuery('')
+                      setActiveId(null)
+                      searchRef.current?.focus()
+                    }}
+                  >
+                    <svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+                      <path d="M4 4l8 8M12 4l-8 8" />
+                    </svg>
+                  </button>
+                )}
+              </div>
+              <div className="dsc-model-scroll">
+                {catalogOptions.length === 0 ? (
+                  <div className="dsc-model-status">{needle === '' ? words.empty : words.noMatches}</div>
+                ) : catalogDisplay.map(item => (
+                  <ProviderGroup
+                    key={item.group.id}
+                    base={base}
+                    level="catalog"
+                    group={item.group}
+                    label={item.label}
+                    models={item.models}
+                    current={current}
+                    collapsed={needle === '' && collapsed.has(item.group.id)}
+                    language={languageValue}
+                    copyLoaded={copy !== null}
+                    preferences={preferences}
+                    activeId={activeId}
+                    pending={pendingKey !== null}
+                    onToggle={() => {
+                      resizeOnCommit.current = true
+                      const next = new Set(collapsed)
+                      if (next.has(item.group.id)) next.delete(item.group.id)
+                      else next.add(item.group.id)
+                      setCollapsed(next)
+                    }}
+                    onActivate={setActiveId}
+                    onChoose={(group, model) => void choose(group, model)}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </div>,
+        document.body,
+      )}
+
+      {teamDialog ? (
+        <AgentTeamDialog
+          document={document}
+          language={languageValue}
+          pending={teamDialogPending}
+          error={teamDialogError}
+          onCancel={() => {
+            if (teamDialogPending) return
+            setTeamDialog(false)
+            triggerRef.current?.focus()
+          }}
+          onConfirm={() => void confirmTeamOff()}
+        />
+      ) : null}
     </>
   )
 }

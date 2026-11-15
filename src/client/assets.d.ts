@@ -8,6 +8,12 @@ declare module '*.css' {
   export default text
 }
 
+/** Vendor lockups are inlined markup, so the row can inherit its own text colour. */
+declare module '*.svg' {
+  const markup: string
+  export default markup
+}
+
 declare namespace NodeJS {
   interface Require {
     /**

@@ -15,7 +15,61 @@ This repository is MIT licensed. The following third-party works inform or are r
   - The Sodium rendering engine (`packages/client/src/features/sodium/` and `packages/engine/src/sheet-rewrite.ts`) is PolyForm Shield 1.0.0, not MIT.
   - Anthropic font files are proprietary and included in that repository for personal use only.
   - Clawd character frames are not covered by MIT.
-- Use in `dsh-deepclaude`: design patterns and interaction ideas only. No Sodium code, no Anthropic font files, and no Clawd art are copied.
+- Use in `dsh-deepclaude`: the model-picker design and interaction as a React/port adaptation, the model-description rule document, the vendored brand-lockup registry, and adapted peak-rate catalog/matcher/schedule logic. No Sodium code, no Anthropic font files, no Clawd art, and no third-party plugin runtime is copied. The MIT permission notice below covers the copied material.
+
+```
+MIT License
+
+Copyright (c) 2026 Nwflower
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## Lobe Icons
+
+- Source: https://github.com/lobehub/lobe-icons
+- License: MIT (Copyright (c) 2023 LobeHub)
+- Use: the vendor lockups under `src/client/features/composer-model/assets/combine/`; brand names and logos remain trademarks of their respective owners.
+
+```
+MIT License
+
+Copyright (c) 2023 LobeHub
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ## zanwei/claude-model-selector
 
@@ -39,4 +93,4 @@ This repository bundles no font files. The theme uses the host font stack; it do
 
 ## Dependency boundary
 
-`dsh-deepclaude` does not depend on `dsh-cost-meter`, the Sodium rendering engine, Anthropic fonts, or Clawd art. No cost, balance, or peak UI is included.
+`dsh-deepclaude` does not depend on `dsh-cost-meter`, the Sodium rendering engine, Anthropic fonts, or Clawd art. No cost, balance, or session billing UI is included. The composer model menu's peak-rate badge is the sole peak-UI exception and reads a catalog served by this plugin's host half.

@@ -29,8 +29,9 @@ function snapshotOf(
   context: RuntimeHostContext,
   binding: SessionBindingLike | null,
   sessionId: string | null,
+  remoteReady: boolean,
 ): AgentTeamSnapshot {
-  if (binding === null || sessionId === null) return EMPTY
+  if (!remoteReady || binding === null || sessionId === null) return EMPTY
   const session = binding.session
   const subagent = session?.getSnapshot?.().subagent
   if (subagent !== null && subagent !== undefined) return EMPTY
@@ -60,11 +61,11 @@ export function createComposerAgentTeamPort(
   document: Document,
 ): ComposerAgentTeamPort | null {
   const sessions = service(context, 'sessions')
-  const remote = service(context, 'remote')
-  if (sessions?.binding === undefined || remote === undefined) return null
+  if (sessions?.binding === undefined) return null
 
   const listeners = new Set<() => void>()
   let snapshot = EMPTY
+  let remote: RuntimeHostContext['remote'] | undefined
   let boundSession: string | null = null
   let bound: SessionBindingLike | null = null
   let offDirectory: (() => void) | undefined
@@ -75,7 +76,7 @@ export function createComposerAgentTeamPort(
     for (const listener of [...listeners]) listener()
   }
   const publish = () => {
-    const next = snapshotOf(context, bound, boundSession)
+    const next = snapshotOf(context, bound, boundSession, remote !== undefined)
     if (sameSnapshot(snapshot, next)) return
     snapshot = next
     notify()
@@ -117,6 +118,32 @@ export function createComposerAgentTeamPort(
     offList = undefined
     unbind()
   }
+  const readRemote = (scope: RuntimeHostContext) => {
+    try {
+      if (scope.remote !== undefined) return scope.remote
+    } catch {
+      // A collapsed Cordis proxy throws nested gets until `remote` is injected.
+    }
+    return service(scope, 'remote')
+  }
+  const adoptRemote = (next: RuntimeHostContext['remote'] | undefined) => {
+    if (remote === next) return
+    remote = next
+    publish()
+  }
+
+  if (typeof context.inject === 'function') {
+    try {
+      context.inject(['remote', 'remote.agentTeams'], scope => {
+        adoptRemote(readRemote(scope))
+        return () => adoptRemote(undefined)
+      })
+    } catch {
+      adoptRemote(readRemote(context))
+    }
+  } else {
+    adoptRemote(readRemote(context))
+  }
 
   return {
     getSnapshot: () => snapshot,
@@ -134,7 +161,7 @@ export function createComposerAgentTeamPort(
         return { ok: false, message: 'no active session' }
       }
       try {
-        const setEnabled = service(context, 'remote')?.agentTeams?.setEnabled
+        const setEnabled = remote?.agentTeams?.setEnabled
         if (setEnabled === undefined) {
           return { ok: false, message: 'agent teamwork is unavailable' }
         }

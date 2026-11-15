@@ -176,7 +176,7 @@ test('a late modelDirectories service takes over the native composer seat', asyn
   assert.equal(native.hidden, true)
   const trigger = host.document.querySelector<HTMLButtonElement>('[data-dsc-model-picker] .dsc-model-trigger')
   assert.ok(trigger)
-  assert.equal(trigger.querySelector('.dsc-model-label')?.textContent, 'DeepSeek Chat')
+  assert.equal(trigger.querySelector('.dsc-model-trigger-label')?.textContent, 'DeepSeek Chat')
   assert.equal(trigger.title, 'DeepSeek Chat')
   assert.equal(host.document.querySelector('.dsc-effort-trigger')?.textContent, 'High')
   assert.ok(host.loads > 0)

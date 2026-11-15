@@ -5,6 +5,7 @@ import { resolve } from 'node:path'
 import vm from 'node:vm'
 import { JSDOM } from 'jsdom'
 import * as React from 'react'
+import * as ReactDOM from 'react-dom'
 import * as ReactDOMClient from 'react-dom/client'
 import * as JSXRuntime from 'react/jsx-runtime'
 import type { ThemeHostContext, ThemeLogger } from '../src/client/activation.ts'
@@ -98,6 +99,7 @@ test('built client bundle registers the public activation entry', { skip: !exist
 
   const module = factory((id) => {
     if (id === 'react') return React
+    if (id === 'react-dom') return ReactDOM
     if (id === 'react-dom/client') return ReactDOMClient
     if (id === 'react/jsx-runtime') return JSXRuntime
     throw new Error(`unexpected external module request: ${id}`)

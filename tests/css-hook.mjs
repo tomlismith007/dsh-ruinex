@@ -12,7 +12,7 @@ import { registerHooks } from 'node:module'
 
 registerHooks({
   load(url, context, nextLoad) {
-    if (!url.endsWith('.css')) return nextLoad(url, context)
+    if (!url.endsWith('.css') && !url.endsWith('.svg')) return nextLoad(url, context)
     const text = readFileSync(new URL(url), 'utf8')
     return { format: 'module', shortCircuit: true, source: `export default ${JSON.stringify(text)}` }
   },

@@ -3,7 +3,7 @@ import type { SettingsLauncherPort, SettingsPort, SettingsSectionPort, SettingsS
 import type { SidebarFooterActionsPort, SidebarGroupsPort, SidebarGroupsSurfacePort } from './sidebar.ts'
 import type { SidebarActionsPort, SidebarPanelsPort, SidebarPanelsSurfacePort } from './sidebar-panels.ts'
 import type { ConversationHeaderPort, ConversationHeaderSurfacePort } from './conversation-header.ts'
-import type { ComposerModelPort, ComposerModelSurfacePort } from './composer-model.ts'
+import type { ComposerModelPort, ComposerModelSurfacePort, ModelSeatPort } from './composer-model.ts'
 import type { ComposerEffortPort, ComposerEffortSurfacePort } from './composer-effort.ts'
 import type { ComposerPermissionPort, ComposerPermissionSurfacePort } from './composer-permissions.ts'
 import type { ComposerContextPort, ComposerContextSurfacePort } from './composer-context.ts'
@@ -33,6 +33,7 @@ export interface HostServices {
   readonly conversationHeaderSurface?: ConversationHeaderSurfacePort
   readonly composerModel?: ComposerModelPort
   readonly composerModelSurface?: ComposerModelSurfacePort
+  readonly modelSeat?: ModelSeatPort
   readonly composerEffort?: ComposerEffortPort
   readonly composerEffortSurface?: ComposerEffortSurfacePort
   readonly composerPermission?: ComposerPermissionPort

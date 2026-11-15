@@ -48,12 +48,21 @@ function createHarness() {
 }
 
 function modelPort(): ComposerModelPort {
-  const selected = { id: 'a', provider: 'deepseek', name: 'DeepSeek Chat' }
+  const selected = { id: 'a', name: 'DeepSeek Chat' }
   const snapshot: ModelSnapshot = {
-    providers: [{ id: 'deepseek', name: 'DeepSeek', models: [selected, { id: 'b', provider: 'deepseek', name: 'DeepSeek Reasoner' }] }],
-    selected,
+    sessionId: 's1',
+    phase: 'ready',
+    groups: [{ id: 'deepseek', name: 'DeepSeek', models: [selected, { id: 'b', name: 'DeepSeek Reasoner' }] }],
+    current: { provider: 'deepseek', model: 'a' },
+    currentEntry: { group: { id: 'deepseek', name: 'DeepSeek', models: [selected, { id: 'b', name: 'DeepSeek Reasoner' }] }, model: selected },
+    pending: null,
+    error: null,
   }
-  return { getSnapshot: () => snapshot, subscribe: () => () => {}, select() {} }
+  return {
+    getSnapshot: () => snapshot,
+    subscribe: () => () => {},
+    select: async () => ({ ok: true }),
+  }
 }
 
 function effortPort(): ComposerEffortPort {
