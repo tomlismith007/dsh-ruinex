@@ -51,6 +51,26 @@ html[data-dsc-running-active] [class*="_runningContent"] > [class*="_runningText
   content: none;
 }
 
+/*
+ * The overtime badge: a turn that has sat open with nothing to report. It rides
+ * on the row itself because the strip's two pseudo-elements are already the
+ * phrase and the clock; it only appears while the attribute is set.
+ */
+[data-dsc-running-waiting]::after {
+  content: attr(data-dsc-running-waiting);
+  align-self: center;
+  flex: none;
+  order: 3;
+  margin-inline-start: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--dsw-alias-fill-tsp-secondary, rgba(127, 127, 127, 0.12));
+  color: var(--dsw-alias-label-caption, currentColor);
+  font-size: calc(var(--dsh-content-font-size, 14px) - 5px);
+  line-height: calc(18px + var(--dsh-content-font-delta, 0px));
+  white-space: nowrap;
+}
+
 @keyframes dsc-tool-text-shine {
   from { background-position: 100% 0; }
   to { background-position: 0% 0; }

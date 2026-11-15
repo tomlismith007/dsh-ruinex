@@ -113,6 +113,12 @@ export const ANCHOR = {
   conversationScroll: '[data-conversation-scroll]',
   composerSeat: '[data-composer-seat]',
   /**
+   * A tool row in the host's flow. The host marks every flow item with the kind
+   * of thing it is; the tool rows are the ones this adapter opens while they
+   * run, and no class name is involved.
+   */
+  toolFlow: '[data-chat-flow-kind="tool-call"]',
+  /**
    * The same group read from a row that may not sit directly under the body:
    * the group element, its header button wherever the host wraps it, the list
    * that holds the rows, and the shimmer the header carries while the turn runs.

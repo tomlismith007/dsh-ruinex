@@ -2,6 +2,25 @@
 
 Date: 2026-11-03. Host baseline: DSH Desktop `0.2.1-rc.5`. Status: v1 implemented; the header real-host pass is complete; the right-panel and transcript ports are code- and harness-verified. Windows Supported, macOS Best-effort/unverified, DSH Web out of scope.
 
+## Running line names the call (2026-11-15)
+
+- **Wording** — the line now reads the host chat target instead of only the
+  transcript: a started read/edit/write call names its file (`大肥鱼正在读取
+  src/app.ts`), a command call names the description it declared, a call with
+  neither keeps the generic tool words, and reasoning keeps the model's own
+  ending clause when it has one. A word stands for a second so the per-call
+  wording cannot flicker, while the streaming rename still lands at once.
+- **Overtime badge** — a turn that has sat open with no reasoning, reply or call
+  for ten seconds carries `暂未响应` / `No response yet` on the running row.
+- **Running tool rows open themselves** — while a row reports a running phase
+  (`data-state` `preparing`/`running`, or `data-cordis-status="client-pending"`)
+  the theme presses the host's own disclosure once, and once again when the row
+  settles. A reader click or Enter/Space wins for that phase, and teardown
+  restores only the rows the theme moved.
+- **Unchanged** — the host still owns the row, the whale, the live region and the
+  clock; the theme writes attributes and paints from them (ADR 0023). The ported
+  grouping, labels and body caps from the branch stay out (ADR 0033).
+
 ## Two-level model picker (2026-11-15)
 
 - **Catalog projection** — model and Effort now share one session-scoped projection of the

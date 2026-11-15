@@ -171,3 +171,15 @@ _Avoid_: giving the process fold and thinking rows separate phase vocabularies.
 **思考行 (Thinking row)**:
 The host's leaf row for one reasoning block, marked `[data-variant="think"]`. It carries `data-state` (`running` while the model reasons, `ok` when it stops) and `data-expanded` while the detail is open. The theme follows that state; the reader's own open/close choice belongs to the current state.
 _Avoid_: "reasoning row" for the host row; "process group" when only the leaf is meant.
+
+**运行行 (Running line)**:
+The host's own row while a turn works, marked `[data-chat-running]`. The theme writes `data-dsc-running-line` on the row and the phrase and clock on the row's inline content strip; the sheet hides the host's words inside that strip and paints from the attributes, so the host's row, whale, live region and clock stay its own (ADR 0023). With the host chat target present the phrase names the call in flight (ADR 0033).
+_Avoid_: "status bar" for the row; "spinner" when the line is meant.
+
+**等待徽标 (Overtime badge)**:
+The `暂未响应` / `No response yet` mark on a running row whose open turn has produced no reasoning, reply or call for ten seconds. It is the row's `::after`, drawn only while `data-dsc-running-waiting` is set.
+_Avoid_: "timeout error" (nothing failed; the turn is still open).
+
+**工具行 (Tool row)**:
+The host's own flow row for one tool call, marked `[data-chat-flow-kind="tool-call"]`. The theme writes no selector inside it; while it reports `data-state` `preparing`/`running` or `data-cordis-status="client-pending"` the theme presses the host's own disclosure once to open it, and once to close it when the row settles (ADR 0033).
+_Avoid_: "tool call card" for the row; "group" when one row is meant.

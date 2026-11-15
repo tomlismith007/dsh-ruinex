@@ -13,6 +13,7 @@ import type { BrowserEntryPort } from './browser-entry.ts'
 import type { FileActionsPort } from './file-actions.ts'
 import type { AccountCardPort } from './account-card.ts'
 import type { ThemePort } from './theme.ts'
+import type { RunningLinePort } from './running-line.ts'
 
 /** Ports the theme may receive from the host; every member is optional. */
 export interface HostServices {
@@ -45,4 +46,6 @@ export interface HostServices {
   readonly browserEntry?: BrowserEntryPort
   readonly fileActions?: FileActionsPort
   readonly theme?: ThemePort
+  /** What the open turn is doing, read from the host's chat target. */
+  readonly runningLine?: RunningLinePort
 }

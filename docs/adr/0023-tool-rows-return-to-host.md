@@ -4,6 +4,8 @@ status: accepted
 
 # Tool rows go back to the host, and the running line rides the host's own row
 
+> Amended by [ADR 0033](0033-running-line-reads-the-call.md): the line's words now come from the host chat target (the call's own file or description), a silent open turn carries a 暂未响应 badge, and a running tool row opens itself through the host's own disclosure. The row ownership and the attribute-plus-pseudo-element mechanism are unchanged.
+
 The v1 theme ported `dsh-claude-desktop-theme`'s whole tool-call layer — grouping, labels, details, row preview — and built a running line on the fold toggle it created (`docs/adr/0013`, `docs/adr/0014`, `docs/adr/0015`). After the reply surface followed `dsh-claude-style` (`docs/adr/0021`), that layer was the last transplanted surface. On the live window the ported rows read as a flat wall: one black 20px line per call, the `思考` label touching its preview, a chevron floating at the row's end, while every tool row in the reference is simply the host's own. The user asked for the rows to go back (`m01199`): drop the Chinese labels, the compaction and the icon hiding, keep only the running line's 大肥鱼 phrase.
 
 ## Decision

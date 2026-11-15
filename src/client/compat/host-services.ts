@@ -36,6 +36,7 @@ import {
 } from './host/panels.ts'
 import { createAccountCardPort } from './host/account.ts'
 import { createThemePort } from './host/theme.ts'
+import { createRunningLineSignal } from './running-line.ts'
 import type { ModelSeatPort } from '../contracts/composer-model.ts'
 
 const MODEL_SLOT_KEY = 'conversation.input.model'
@@ -154,6 +155,11 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
   } catch {
     // Theme switching is optional; a missing host theme keeps its stock controls.
   }
+
+  // The running line asks the chat target what the open turn is doing; a host
+  // without one leaves the line on its DOM reading, so this port is always
+  // present and always answers.
+  services.runningLine = createRunningLineSignal(context, document)
 
   try {
     const panels = createSidebarPanelsPort(context, document)

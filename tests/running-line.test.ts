@@ -6,6 +6,8 @@ import type { ThemeHostContext, ThemeLogger } from '../src/client/activation.ts'
 import { toolCallsFeature } from '../src/client/features/tool-calls/mount.ts'
 import runningLineCss from '../src/client/features/tool-calls/running-line.css'
 import { runningClock, runningPhrase } from '../src/client/features/tool-calls/running-phrase.ts'
+import type { HostServices } from '../src/client/contracts/host.ts'
+import type { RunningLinePort, RunningLineReading } from '../src/client/contracts/running-line.ts'
 
 /**
  * The running line is renderer code: it reads `MutationObserver` and `Element`
@@ -120,13 +122,14 @@ async function withTheme(
   dom: JSDOM,
   harness: ReturnType<typeof createHarness>,
   body: (document: Document) => Promise<void>,
+  host: HostServices = {},
 ): Promise<void> {
   const restore = useDomGlobals(dom)
   const document = dom.window.document
   const dispose = activateTheme(harness.ctx, {
     document,
     features: [toolCallsFeature],
-    host: {},
+    host,
     logger: harness.logger,
   })
   try {
@@ -298,4 +301,101 @@ test('every activity has a phrase, and the clock reads the host duration', () =>
   assert.equal(runningClock('3分42秒', 'zh'), '用时 3分42秒')
   assert.equal(runningClock('1m 20s', 'en'), 'for 1m 20s')
   assert.equal(runningClock('', 'zh'), '')
+})
+
+/**
+ * The chat target as the theme reads it: one reading at a time, a listener per
+ * subscriber, and the same follow semantics as the host port.
+ */
+function fakeReading(initial: RunningLineReading): {
+  port: RunningLinePort
+  set(next: RunningLineReading): void
+} {
+  let current = initial
+  const listeners = new Set<() => void>()
+  return {
+    port: {
+      read: () => current,
+      subscribe(listener) {
+        listeners.add(listener)
+        return () => { listeners.delete(listener) }
+      },
+    },
+    set(next) {
+      current = next
+      for (const listener of [...listeners]) listener()
+    },
+  }
+}
+
+test('a running call names its own file on the row of its own turn', async () => {
+  const { dom, row, content } = createDocument()
+  const harness = createHarness()
+  const reading = fakeReading({
+    turn: 1,
+    startTime: Date.now(),
+    newestKind: 'tool-call',
+    reasoningText: null,
+    call: { name: 'read', phase: 'start', argsRaw: '{"file_path":"src/app.ts"}' },
+  })
+
+  await withTheme(dom, harness, async () => {
+    assert.equal(content?.getAttribute('data-dsc-running-phrase'), '大肥鱼正在读取 app.ts')
+    assert.equal(row?.getAttribute('data-dsc-running-line'), 'tools')
+    assert.equal(content?.getAttribute('data-dsc-running-clock'), '用时 3分42秒')
+    assert.equal(row?.hasAttribute('data-dsc-running-waiting'), false)
+  }, { runningLine: reading.port })
+
+  assert.deepEqual(harness.failures, [])
+})
+
+test('a turn that sits open with nothing to say says so, and stops saying it', async () => {
+  const { dom, row } = createDocument()
+  const harness = createHarness()
+  const reading = fakeReading({
+    turn: 1,
+    startTime: Date.now() - 30_000,
+    newestKind: null,
+    reasoningText: null,
+    call: null,
+  })
+
+  await withTheme(dom, harness, async () => {
+    assert.equal(row?.getAttribute('data-dsc-running-waiting'), '暂未响应')
+    // The plain wait keeps the fish's own words, not the badge's.
+    assert.equal(row?.getAttribute('data-dsc-running-line'), 'thinking')
+
+    reading.set({
+      turn: 1,
+      startTime: Date.now() - 30_000,
+      newestKind: 'tool-call',
+      reasoningText: null,
+      call: { name: 'bash', phase: 'start', argsRaw: '{"description":"run the suite"}' },
+    })
+    await flush()
+    assert.equal(row?.hasAttribute('data-dsc-running-waiting'), false)
+    assert.equal(row?.getAttribute('data-dsc-running-line'), 'tools')
+  }, { runningLine: reading.port })
+
+  assert.deepEqual(harness.failures, [])
+})
+
+test('a reading about another turn leaves this row to the DOM', async () => {
+  const { dom, row, content } = createDocument()
+  const harness = createHarness()
+  const reading = fakeReading({
+    turn: 2,
+    startTime: Date.now() - 30_000,
+    newestKind: 'tool-call',
+    reasoningText: null,
+    call: { name: 'read', phase: 'start', argsRaw: '{"file_path":"src/other.ts"}' },
+  })
+
+  await withTheme(dom, harness, async () => {
+    assert.equal(content?.getAttribute('data-dsc-running-phrase'), '大肥鱼正在思考')
+    assert.equal(row?.getAttribute('data-dsc-running-line'), 'thinking')
+    assert.equal(row?.hasAttribute('data-dsc-running-waiting'), false)
+  }, { runningLine: reading.port })
+
+  assert.deepEqual(harness.failures, [])
 })
