@@ -71,6 +71,30 @@ _Avoid_: "usage heatmap" when the whole card is meant.
 The theme-owned snapshot of the New Session composer (text and attached files) kept in `dsh-deepclaude.composer-memory` IndexedDB and offered back through one chip when the page returns under a different blank session. It replays only through the composer's own input surfaces and never writes host session state.
 _Avoid_: "draft history" or "composer cache" when the remembered New Session snapshot is meant.
 
+**模型选择器 (Model picker)**:
+The theme-owned two-level composer menu projected from the host's one per-session
+`modelDirectories` store. Level one carries the lead provider, quick providers and the
+current model; level two carries the remaining catalog or the whole catalog while
+searching. The menu never stores a second selection.
+_Avoid_: "model catalog" when the UI is meant; the catalog belongs to the host.
+
+**快捷供应商 (Quick provider)**:
+A provider the reader chooses for the first model-picker level. It never replaces the
+official/account lead and never creates a second catalog.
+_Avoid_: "favorite model" when a whole provider group is meant.
+
+**模型描述表 (Model description table)**:
+The versioned `model-descriptions.json` document served by the host half. Its ordered
+family and tier rules resolve against the model id, then display name, and fall back to
+the host's own description.
+_Avoid_: "model name table" when descriptions and brand rules are meant.
+
+**费率徽标 (Rate badge)**:
+The peak/off-peak/promotion multiplier and next-switch countdown on a composer model row.
+It reads the host-served peak-rate catalog and is not a balance, cost or session-billing
+panel.
+_Avoid_: "cost meter" when the badge is meant.
+
 ## Compatibility
 
 **兼容性分级 (Compatibility tier)**:

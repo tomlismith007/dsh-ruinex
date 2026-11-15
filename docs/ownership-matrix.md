@@ -20,7 +20,7 @@ Status: v1 implemented. Rows reflect the assembled feature set; see the [release
 - **Supported** — verified installed matrix: `dsh-better-sidebar` 0.28.2, `dsh-context` 0.79.0, `dshmarket` 1.66.44, `billion-context` 0.1.202, `@linxin666/dsh-client-ui-git-graph` 0.4.14, `@linxin666/dsh-client-ui-skill-explorer` 0.4.14, `@linxin666/dsh-client-ui-task-board` 0.4.8, `@michengai/dsh-skills-manager` 1.2.26, `@local/dsh-coding-preset`.
 - **Best-effort** — other third-party plugins that use public slots/ports; coexistence is intended, pixel identity is not promised.
 - **Unsupported** — custom message renderers, other themes, and plugins that replace host DOM or claim the same single-occupancy slots.
-- **Removed from the matrix** — `dsh-cost-meter` was uninstalled by the user; v1 must not depend on it, and no cost/balance/peak fallback is provided.
+- **Removed from the matrix** — `dsh-cost-meter` was uninstalled by the user; v1 must not depend on it, and no cost/balance fallback is provided. The composer's model menu owns one narrow peak-rate badge ([ADR 0032](adr/0032-composer-rate-badges.md)).
 
 ## 1. Shell and left sidebar
 
@@ -67,8 +67,10 @@ Status: v1 implemented. Rows reflect the assembled feature set; see the [release
 | Surface | v1? | Owner | Data source | Fallback | Acceptance |
 |---|---|---|---|---|---|
 | Composer card and inline variant | yes | Host-owned | host DOM | stock | CSS/tokens only |
-| Model picker | yes | Theme-owned | `modelDirectories` service | host picker | search, keyboard, no duplicate selection state |
-| Model icons | yes | Theme-owned | model IDs | text label | fallback icon when unknown |
+| Model picker | yes | Theme-owned projection over host state | `modelDirectories` service; `modelDescriptions`, `quickProviders`, `modelOrder`, `modelOrderRows`, `modelHoverOpen` preferences | host picker | first level (official/account lead, quick providers, current-model row, More models), second level search, two-stage Escape, hover/click timing, listbox/dialog semantics, state reset on close/session switch, last-good catalog through re-enumeration, main-composer-only seat, third-party seat yield, external mount API; no duplicate selection state ([ADR 0031](adr/0031-two-level-model-picker.md)) |
+| Model icons | yes | Theme-owned | `model-descriptions.json` brand rules and vendored lockups | name alone | a matching vendor lockup replaces its wordmark; a model no rule claims keeps its name alone |
+| Model descriptions and order | yes | Theme-owned over host catalog | `model-descriptions.json`; ID/brand/catalog/custom preferences | host description; ID order | family → tier → host-description fallback, id then display-name matching, descriptions only in level 1, accessible custom-order editor |
+| Composer model-rate badge | yes | Theme-owned over host-served catalog | `/api/dsh-deepclaude/peakrate`; shipped/cached catalog | no badge | current multiplier and next switch on both picker levels; unknown model/supplier or unavailable catalog shows nothing; no cost or balance ([ADR 0032](adr/0032-composer-rate-badges.md)) |
 | Effort slider | yes | Theme-owned | host reasoning efforts | host control | keyboard; the reading's colour follows the rung, top rung = slider end; no > 50 ms long task target |
 | Agent teamwork option (0.2.2+) | conditional | Host-owned state + theme menu | `agentTeam` / `modelSelection` projections; `remote.agentTeams` | native host menu | the custom model menu carries the same per-session switch, hides it for subagent sessions, asks before disabling after a model has run, and surfaces write failures |
 | Permission card/menu | yes | Theme-owned | permission services/projection | host picker | risk labels and confirmation preserved |
@@ -83,7 +85,7 @@ Status: v1 implemented. Rows reflect the assembled feature set; see the [release
 | Blank-session usage card | yes | Theme-owned card over a host-half fold | `GET /api/dsc-usage` snapshot ([ADR 0007](adr/0007-token-heatmap-host-fold.md)) | no card | two whole-history donuts (workspace top three + `其他`; input/output with cache excluded and reported separately), a 26-week heatmap, and a seven-day bar chart whose values appear at the bar top on hover or keyboard focus; totals, active days, streak and session count come from the same snapshot; a first-snapshot reveal sweeps the donuts, grows the bars, fades the heatmap in and counts every visible reading up from zero once, never replays on a poll, and reduced motion shows the settled card; the client half never reads a log |
 | Usage seat (hero shell body) | yes | Theme-owned seat in a host container | `[class*="_composerHero"]` > `[class*="_body"]` | no seat | one seat reused across hero rebuilds, removed with the hero; the card never creates a second one |
 | New-session draft memory | yes | Theme-owned store over the composer's own input surfaces | `[data-phase="hero"]`, `[data-conversation-session]`, `[data-composer-card]`, `[data-composer-input]`, the hero's hidden file input; IndexedDB `dsh-deepclaude.composer-memory` | no chip (host draft unchanged) | one chip offers the snapshot back only while the composer is untouched, replays text as a synthetic `paste` and files through the file input's own `change`, and never writes host state; TTL 7 d, 8 records/files, 64 KiB text, 10 MiB/file, 20 MiB/snapshot; toggle `composer-memory` ([ADR 0018](adr/0018-composer-draft-memory.md)) |
-| Token/cost readout (host meter) | no | Host/plugin-owned | n/a | hide | no cost, balance or peak UI in v1 |
+| Token/cost readout (host meter) | no | Host/plugin-owned | n/a | hide | no cost, balance or session billing UI; the picker's rate badge is the sole peak exception |
 | Command/slash menu | yes | Host-owned | host | stock | CSS only |
 | Voice waveform | no | Host/plugin-owned | n/a | hide | later |
 
@@ -126,7 +128,7 @@ Status: v1 implemented. Rows reflect the assembled feature set; see the [release
 
 - Home layout, statistics panels beyond the blank session's usage card (books, model and hour breakdowns), greetings.
 - Brand skin switching; Claude/Anthropic fonts; Clawd art; Sodium engine.
-- Context breakdown panel, Context page, cost, balance, peak/off-peak UI.
+- Context breakdown panel, Context page, cost, balance, and peak/off-peak UI outside the composer's model-rate badge.
 - Full custom settings center.
 - Custom Markdown/message renderer.
 - Custom file tree, terminal, or browser engine.

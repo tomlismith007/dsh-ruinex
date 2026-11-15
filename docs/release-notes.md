@@ -2,6 +2,45 @@
 
 Date: 2026-11-03. Host baseline: DSH Desktop `0.2.1-rc.5`. Status: v1 implemented; the header real-host pass is complete; the right-panel and transcript ports are code- and harness-verified. Windows Supported, macOS Best-effort/unverified, DSH Web out of scope.
 
+## Two-level model picker (2026-11-15)
+
+- **Catalog projection** — model and Effort now share one session-scoped projection of the
+  host's `modelDirectories` store. The model name, rows and Effort levels hold their last
+  good value through the host's `selecting` round trip; a session switch clears the held
+  value before the next directory resolves. The theme continues to expose only the primary
+  composer's seat, excludes docked subagent composers, and yields to a third-party model
+  seat at non-zero slot priority.
+- **Menu** — first level carries the official/account lead, quick providers, the current
+  model's fallback row, More models and Agent Teams. Second level carries the remaining
+  catalog or the whole catalog while searching. Search and provider folds reset on close;
+  hover opens after 100 ms, closes after 150 ms across the two-card gap; printable input on
+  level one opens the search. The cards use dialog/combobox/listbox semantics, keyboard
+  navigation, focus return and reduced-motion behavior.
+- **Model data** — the picker uses a versioned model-description document, vendor lockups,
+  `1017` release markers, description lines, ID/brand/catalog/custom ordering, and an
+  accessible custom-order editor. Descriptions fall back from family to tier to the host
+  field; an unknown brand never receives an invented subtitle.
+- **Rates and interoperability** — model rows may show the live peak/off-peak/promotion
+  multiplier and next switch from `/api/dsh-deepclaude/peakrate`; the host keeps the shipped and
+  cached documents and never exposes a browser-to-third-party fetch. `mountModelPicker` and
+  `window.__DSH_DEEPCLAUDE_CONTROLS__` mount independent model+Effort controls against a
+  caller-supplied directory.
+- **Settings** — the flat DeepClaude settings page gains model description, hover, quick
+  provider, order, custom-order and rate controls. Existing settings transactions,
+  language following and rollback behavior are unchanged.
+- **Licenses** — copied/adapted dsh-claude-style material and Lobe Icons lockups are
+  recorded in `THIRD_PARTY_NOTICES.md`; Sodium, Anthropic fonts and Clawd art remain
+  excluded.
+- **Live rc.3 pass** — DSH Desktop `0.2.2-rc.3` was restarted against the local build and
+  showed the two-level menu in light and dark themes with the right sidebar open: localized
+  descriptions, 28 brand lockups, `1017`, the shipped 42-profile rate fallback, quick
+  providers, the custom-order editor, the two-stage Escape path, and the Agent Teams write
+  plus disable confirmation. The host routes live under `/api/dsh-deepclaude/*`; the bare
+  paths were rejected by the desktop connection layer. The remote rate refresh failed in
+  that network session, so the observed `origin: bundled` is the intended fallback rather
+  than a remote-refresh success. Narrow-window, simultaneous main/subagent and external
+  mount cases remain covered by the host-faithful harness.
+
 ## Sidebar account card (2026-11-14)
 
 - **Account card** — the sidebar footer now becomes a 79px light, slowly drifting glass card on the expanded column. The host avatar and name remain the button that opens the account menu; the settings gear and the third-party Remote footer entry become 24px top-right icons, and the optional `accountUi` contact appears as a second line.

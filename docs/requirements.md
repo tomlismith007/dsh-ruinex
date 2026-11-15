@@ -102,7 +102,8 @@ Acceptance criteria:
 
 Acceptance criteria:
 
-- Given a model picker is opened, when I search/select, the host selection updates; when `modelDirectories` is absent, the host picker remains usable.
+- Given a model picker is opened, when I search/select, the host selection updates; when `modelDirectories` is absent, the host picker remains usable. The first level carries the official or account route, configured quick providers and the current model; the second level carries the remaining catalog or the whole catalog while searching. A host re-enumeration keeps the last catalog that named the seat, and a session switch never carries that snapshot over. Closing resets the search and provider folds. The custom order editor exposes the `modelOrderRows` list, and a menu opened by hover does not steal focus while a click on More models does. A third-party model-seat winner makes the theme yield the seat; the external `model-picker` control mounts the same menu against a caller-provided directory.
+- Given a model row is shown, when the rate catalog is available, the row may carry the current peak/off-peak/promotion multiplier and countdown. The badge reads `/api/dsh-deepclaude/peakrate`, keeps the shipped or cached catalog on failure, and disappears for models with no matching clock. It does not add cost, balance or billing-ledger UI ([ADR 0032](adr/0032-composer-rate-badges.md)).
 - Given Effort is available, when I use keyboard/pointer, the host effort updates; the control has an accessible name and reduced-motion behavior.
 - Given DSH publishes the 0.2.2 model-menu options slot, when Agent Teams is available, the custom menu keeps its per-session switch, writes through the host's Agent Teams service, hides the option for subagent sessions, asks before disabling during a used conversation, and shows a failed write without changing the projection state.
 - Given a permission card is opened, when I choose a level, risk labels and confirmation remain; when the host service is absent, the host picker remains.
@@ -195,7 +196,7 @@ Acceptance criteria:
 - FR3: The theme must publish `data-dsh-deepclaude` and `data-dsc-theme`, and preserve `data-ds-dark-theme` / `color-scheme`.
 - FR4: Optional plugins (`dsh-better-sidebar`, `dsh-context`) must be detected with `ctx.get`/capability checks, not top-level `inject`.
 - FR5: Every v1 surface in [ownership-matrix.md](ownership-matrix.md) must implement its stated fallback.
-- FR6: The composer's context ring must read the host projection; no custom context breakdown, cost, balance, or peak UI in v1.
+- FR6: The composer's context ring must read the host projection; no custom context breakdown, cost or balance UI is added. The model menu may show the peak-rate badge defined by ADR 0032.
 - FR7: The theme must support zh/en copy where it owns copy; host copy remains host-owned.
 - FR8: Keyboard and ARIA behavior must match the host controls the theme replaces or extends.
 - FR9: All observers, timers, listeners, and injected nodes must clean up on unmount.
@@ -218,8 +219,8 @@ Acceptance criteria:
 - **Supported**: `dsh-better-sidebar` 0.28.2, `dsh-context` 0.79.0, `dshmarket` 1.66.44, `billion-context` 0.1.202, `@linxin666/dsh-client-ui-git-graph` 0.4.14, `@linxin666/dsh-client-ui-skill-explorer` 0.4.14, `@linxin666/dsh-client-ui-task-board` 0.4.8, `@michengai/dsh-skills-manager` 1.2.26, `@local/dsh-coding-preset`.
 - **Best-effort**: other plugins that use public slots/ports.
 - **Unsupported**: custom message renderers, other themes, plugins that replace host DOM or claim single-occupancy slots.
-- **Removed**: `dsh-cost-meter` is uninstalled and is not a v1 dependency; no cost/balance/peak fallback is provided.
-- **Host**: Windows DSH `0.2.1-rc.5`, `0.2.2-rc.1` and `0.2.2-rc.2` = Supported; macOS = Best-effort/unverified; DSH Web = Out of scope.
+- **Removed**: `dsh-cost-meter` is uninstalled and is not a v1 dependency; no cost/balance fallback is provided. The composer model menu's rate badge is served by this theme's own host route.
+- **Host**: Windows DSH `0.2.1-rc.5`, `0.2.2-rc.1`, `0.2.2-rc.2` and `0.2.2-rc.3` = Supported; macOS = Best-effort/unverified; DSH Web = Out of scope.
 
 ## 9. Quality gates
 
@@ -243,10 +244,10 @@ See [ownership-matrix.md](ownership-matrix.md) §6. In short: home layout, stati
 
 ## 11. Verification limits
 
-- Windows `0.2.1-rc.5`, `0.2.2-rc.1` and `0.2.2-rc.2` are Supported; macOS remains Best-effort/unverified until its `app.asar` prefix/shell is checked. rc.2 was verified live for the late `modelDirectories` service and the merged model/Effort composer seat.
-- Runtime DockKit and composer-chain behavior are verified by the host-faithful harness, not a live rc.5 debug session.
-- The final browser visual checklist used a host-faithful Chromium fixture; a live-host visual pass remains a manual follow-up because the running app exposes no debug endpoint and profile installation was not authorized.
+- Windows `0.2.1-rc.5`, `0.2.2-rc.1`, `0.2.2-rc.2` and `0.2.2-rc.3` are Supported; macOS remains Best-effort/unverified until its `app.asar` prefix/shell is checked. rc.3 was verified live for the two-level picker, localized descriptions and brand lockups, peak-rate fallback, quick providers, custom-order editor and Agent Teams write/disable confirmation. rc.2 was verified live for the late `modelDirectories` service and the merged model/Effort composer seat.
+- Runtime DockKit, 360px layout, simultaneous main/subagent composer mounts, third-party seat yield and external mounting remain host-faithful harness checks rather than live rc.3 UI checks.
+- The final browser visual checklist used a host-faithful Chromium fixture. The rc.3 live pass covered the model picker in light/dark themes with the right sidebar open, its search and two-stage Escape behavior, the settings dialogs and the Agent Teams confirmation; the remaining narrow and multi-composer cases stay harness-verified.
 - Accessibility coverage is behavioral (roles, names, keyboard paths), not a full WCAG audit.
 - The usage card is harness-verified end to end (fold, snapshot, route, seat, poller, ring math, week view, card markup). The built card was rendered from a seeded v2 snapshot in light and dark at the 770px Composer width and at 320–720px to exercise the board and ring breakpoints. The host route was benchmarked against the real 31-log store; the live desktop window was not re-timed after the cache change. The first-snapshot reveal was captured as a paused fixture frame at 240 ms (the headless virtual-time sampler does not expose compositor transform frames); the settled card matches the earlier 770px captures, and the live Desktop window is a manual follow-up. The reading count-up is covered by `tests/usage-reveal.test.ts` with a deterministic frame clock; that paused fixture is static markup, so its readings are settled and the image does not prove the count-up timing.
 - The cold fold cost is measured on the real 31-log store at 5.5 s; a warm start answers in 0 ms from a 9.1 KB per-session fold cache, with `FOLD_CONCURRENCY` and a one-minute retry cooldown still bounding a changed-revision refold.
-- `dsh-cost-meter` is removed; no cost/balance/peak fallback exists.
+- `dsh-cost-meter` is removed; no cost/balance fallback exists. The model menu's own peak-rate badge is the sole peak-UI exception.
