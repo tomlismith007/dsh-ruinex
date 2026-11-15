@@ -11,3 +11,4 @@ dsh-claude-desktop-theme/
 # Local working storage and tool state never ship with the theme.
 .scratch/
 .mimosa/
+.taste-skill/
