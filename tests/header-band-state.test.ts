@@ -20,10 +20,12 @@ test('caption settling is bounded and ends in a named state', () => {
       { status: 'settled', signature: 'wide' },
     ],
   }, {
-    name: 'a layout that never stops changing is capped',
+    name: 'a layout that never stops changing is capped after five passes',
     from: INITIAL_CAPTION_SETTLE_STATE,
     events: [
       { type: 'inputsChanged', signature: 'moving' },
+      { type: 'placed', changed: true, signature: 'moving' },
+      { type: 'placed', changed: true, signature: 'moving' },
       { type: 'placed', changed: true, signature: 'moving' },
       { type: 'placed', changed: true, signature: 'moving' },
       { type: 'placed', changed: true, signature: 'moving' },
@@ -32,6 +34,8 @@ test('caption settling is bounded and ends in a named state', () => {
       { status: 'placing', passes: 0, signature: 'moving' },
       { status: 'placing', passes: 1, signature: 'moving' },
       { status: 'placing', passes: 2, signature: 'moving' },
+      { status: 'placing', passes: 3, signature: 'moving' },
+      { status: 'placing', passes: 4, signature: 'moving' },
       { status: 'capped', signature: 'moving' },
     ],
   }, {

@@ -46,15 +46,27 @@ body[data-dsh-deepclaude] [data-slot="conversation.header"] > header[data-dsc-he
   border-bottom: 1px solid var(--dsc-border);
 }
 
+/* The title, utilities and corner keep taking the pointer and stay out of the
+   drag surface. */
 body[data-dsh-deepclaude] [data-dsc-header-band-title],
 body[data-dsh-deepclaude] [data-dsc-header-band-utilities],
-body[data-dsh-deepclaude] [data-dsc-header-band-corner],
-body[data-dsh-deepclaude] [data-dsc-header-band-tabs] {
+body[data-dsh-deepclaude] [data-dsc-header-band-corner] {
   position: fixed !important;
   z-index: 30 !important;
   margin: 0 !important;
   pointer-events: auto;
   -webkit-app-region: no-drag !important;
+  user-select: none;
+}
+
+/* The tab row's measured box is a transparent corridor: it must keep the
+   caption row draggable and let the pointer reach whatever sits under it. Only
+   the capsule's own halves are clickable and drag-free. */
+body[data-dsh-deepclaude] [data-dsc-header-band-tabs] {
+  position: fixed !important;
+  z-index: 30 !important;
+  margin: 0 !important;
+  pointer-events: none !important;
   user-select: none;
 }
 
@@ -74,10 +86,28 @@ body[data-dsh-deepclaude] [data-dsc-header-band-corner] {
   transform: translateY(-50%) !important;
 }
 
+/* The measured box is exactly the corridor wide and centred on the capsule, so
+   the host's own budget reads the corridor and never the visible count. The
+   visual capsule is the box's centred content. */
 body[data-dsh-deepclaude] [data-dsc-header-band-tabs] {
   top: var(--dsc-band-top) !important;
   left: var(--dsc-band-left) !important;
-  width: max-content !important;
-  max-width: var(--dsc-band-max) !important;
+  width: var(--dsc-band-tabs-width) !important;
+  max-width: none !important;
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0 !important;
+  box-sizing: border-box;
+  overflow: visible !important;
   transform: translate(-50%, -50%) !important;
+}
+
+body[data-dsh-deepclaude] [data-dsc-header-band-tabs] > * {
+  pointer-events: auto !important;
+}
+
+body[data-dsh-deepclaude] [data-dsc-header-band-tabs] * {
+  -webkit-app-region: no-drag !important;
 }

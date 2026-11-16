@@ -8,7 +8,9 @@ import {
   reduceCaptionSettleState,
   type CaptionSettleState,
 } from './settle-state.ts'
+import { tabsBudget, TITLE_FLOOR } from './tabs-budget.ts'
 import headerBandCss from './header-band.css'
+import tabsCapsuleCss from './tabs-capsule.css'
 
 const HEADER_SELECTOR = '[data-slot="conversation.header"] > header'
 const SESSION_HEADER_SELECTOR = '[data-slot="conversation.session.header"]'
@@ -25,14 +27,14 @@ const TOP_VAR = '--dsc-band-top'
 const LEFT_VAR = '--dsc-band-left'
 const RIGHT_VAR = '--dsc-band-right'
 const MAX_VAR = '--dsc-band-max'
+const TABS_WIDTH_VAR = '--dsc-band-tabs-width'
 
 const GAP = 8
-const MIN_TITLE = 120
 const FALLBACK_HEIGHT = 40
 const FALLBACK_CONTROLS = 140
 
 const ROLE_ATTRIBUTES = [HEADER_ATTR, TITLE_ATTR, UTILITIES_ATTR, CORNER_ATTR, TABS_ATTR] as const
-const LAYOUT_VARIABLES = [TOP_VAR, LEFT_VAR, RIGHT_VAR, MAX_VAR] as const
+const LAYOUT_VARIABLES = [TOP_VAR, LEFT_VAR, RIGHT_VAR, MAX_VAR, TABS_WIDTH_VAR] as const
 
 interface WindowControlsOverlayLike {
   readonly visible?: boolean
@@ -62,12 +64,14 @@ interface Placement {
   readonly titleMax: number
   readonly utilitiesRight: number | null
   readonly cornerRight: number | null
-  readonly tabsLeft: number | null
-  readonly tabsMax: number
+  readonly tabsCenter: number | null
+  readonly tabsWidth: number | null
 }
 
 interface PlacementState {
   titleInset: number | null
+  /** The title's uncapped width, captured on the one frame it is measurable. */
+  titleNatural: number | null
 }
 
 interface Pen {
@@ -158,6 +162,29 @@ function widthOf(element: HTMLElement | null): number {
   return Number.isFinite(box.width) && box.width > 0 ? box.width : 0
 }
 
+/**
+ * Visual width of the stitched capsule: the tablist, the `...` wrapper, and one
+ * `GAP` per seam. The halves are painted with no gap of their own, so that seam
+ * allowance is a deliberate safety inset — the budget then treats the capsule as
+ * slightly wider than it paints, and the painted capsule can never touch the
+ * title or the right furniture. 0 means "not measured yet" so the budget falls
+ * back to `CAPSULE_MIN` instead of reading a first frame as a zero-wide capsule.
+ */
+function capsuleWidth(tabs: HTMLElement | null): number {
+  if (tabs === null) return 0
+  let width = 0
+  let halves = 0
+  let listMeasured = false
+  for (const child of tabs.children) {
+    const measured = widthOf(child as HTMLElement)
+    if (measured <= 0) continue
+    if (child.matches('[role="tablist"]')) listMeasured = true
+    width += measured
+    halves += 1
+  }
+  return listMeasured ? width + GAP * (halves - 1) : 0
+}
+
 function inputSignature(document: Document, band: CaptionBand | null, parts: HeaderParts | null): string {
   const header = parts?.header.getBoundingClientRect() ?? null
   const menu = document.querySelector<HTMLElement>(MENU_SELECTOR)?.getBoundingClientRect() ?? null
@@ -185,8 +212,14 @@ function placementFor(document: Document, state: PlacementState): Placement | nu
   const titleBox = parts.title.getBoundingClientRect()
   const titleWidth = Number.isFinite(titleBox.width) && titleBox.width > 0 ? titleBox.width : 0
   if (titleWidth <= 0) return null
+  // The last frame that shows the title's natural width is the one before this
+  // feature's own markers land: from then on `--dsc-band-max` caps the cluster.
+  // Capture the inset and the natural width in that same frame; never re-measure
+  // a marked title, so neither the placement nor the usage feeds back into the
+  // measurement layer.
   if (!parts.title.hasAttribute(TITLE_ATTR) && titleBox.left >= headerBox.left) {
     state.titleInset = titleBox.left - headerBox.left
+    state.titleNatural = titleWidth
   }
   const leading = state.titleInset ?? number(headerStyle?.paddingLeft || '')
   const menu = document.querySelector<HTMLElement>(MENU_SELECTOR)?.getBoundingClientRect() ?? null
@@ -195,19 +228,23 @@ function placementFor(document: Document, state: PlacementState): Placement | nu
 
   const utilitiesWidth = widthOf(parts.utilities)
   const cornerWidth = widthOf(parts.corner)
-  const tabsWidth = widthOf(parts.tabs)
   const rightWidth = utilitiesWidth + cornerWidth + (utilitiesWidth > 0 && cornerWidth > 0 ? GAP : 0)
   const rightStop = band.width - band.controls - GAP - (rightWidth > 0 ? rightWidth + GAP : 0)
-  const available = rightStop - left
-  const titleCap = available - (tabsWidth > 0 ? tabsWidth + GAP * 3 : 0)
-  if (available <= 0 || titleCap <= 0) return null
-  if (titleWidth > titleCap && titleCap < MIN_TITLE) return null
-  if (tabsWidth > available) return null
+  const corridor = rightStop - left
+  const budget = parts.tabs === null
+    ? (corridor > 0 ? { boxWidth: corridor, center: left + corridor / 2, titleMax: corridor } : null)
+    : tabsBudget({
+        corridor,
+        capsuleWidth: capsuleWidth(parts.tabs),
+        columnCenter: headerBox.left + headerBox.width / 2,
+        left,
+        rightStop,
+        titleWidth: state.titleNatural ?? titleWidth,
+        gap: GAP,
+        minTitle: TITLE_FLOOR,
+      })
+  if (budget === null) return null
 
-  const titleWidthUsed = Math.min(titleWidth, titleCap)
-  const tabsLeft = tabsWidth > 0
-    ? (left + titleWidthUsed + GAP + rightStop) / 2
-    : null
   const cornerRight = band.controls + GAP
   const utilitiesRight = cornerWidth > 0
     ? cornerRight + cornerWidth + GAP
@@ -217,11 +254,11 @@ function placementFor(document: Document, state: PlacementState): Placement | nu
     parts,
     top: Math.round(band.height / 2),
     titleLeft: Math.round(left),
-    titleMax: Math.round(titleCap),
+    titleMax: Math.round(budget.titleMax),
     utilitiesRight: utilitiesWidth > 0 ? Math.round(utilitiesRight) : null,
     cornerRight: cornerWidth > 0 ? Math.round(cornerRight) : null,
-    tabsLeft: tabsLeft === null ? null : Math.round(tabsLeft),
-    tabsMax: Math.round(available),
+    tabsCenter: parts.tabs === null ? null : Math.round(budget.center),
+    tabsWidth: parts.tabs === null ? null : Math.round(budget.boxWidth),
   }
 }
 
@@ -287,14 +324,14 @@ function pensFor(placement: Placement): Pen[] {
       variables: { [TOP_VAR]: `${top}px`, [RIGHT_VAR]: `${placement.cornerRight}px` },
     })
   }
-  if (tabs !== null && placement.tabsLeft !== null) {
+  if (tabs !== null && placement.tabsCenter !== null && placement.tabsWidth !== null) {
     pens.push({
       element: tabs,
       attributes: [TABS_ATTR],
       variables: {
         [TOP_VAR]: `${top}px`,
-        [LEFT_VAR]: `${placement.tabsLeft}px`,
-        [MAX_VAR]: `${placement.tabsMax}px`,
+        [LEFT_VAR]: `${placement.tabsCenter}px`,
+        [TABS_WIDTH_VAR]: `${placement.tabsWidth}px`,
       },
     })
   }
@@ -326,7 +363,7 @@ export function mountHeaderBand(
   let lastTitle: HTMLElement | null = null
   let lastLeading: HTMLElement | null = null
   let stateHost: HTMLElement | null = null
-  const state: PlacementState = { titleInset: null }
+  const state: PlacementState = { titleInset: null, titleNatural: null }
   const overlay = overlayOf(document)
 
   const publishState = (header: HTMLElement | null, band: CaptionBand | null) => {
@@ -352,6 +389,7 @@ export function mountHeaderBand(
         if (pens.length > 0) settlePens(pens, [])
         pens = []
         state.titleInset = null
+        state.titleNatural = null
         settleState = reduceCaptionSettleState(settleState, { type: 'inputsChanged', signature })
         settleSignature = signature
         lastHeader = parts?.header ?? null
@@ -422,6 +460,7 @@ export function mountHeaderBand(
     settleSignature = ''
     settleState = INITIAL_CAPTION_SETTLE_STATE
     state.titleInset = null
+    state.titleNatural = null
     lifecycle.dispose()
   }
 }
@@ -430,6 +469,7 @@ export const headerBandFeature: ThemeFeature = {
   id: 'header-band',
   install(env) {
     env.cleanup.add(mountStyle(env.document, 'data-dsc-header-band-style', headerBandCss))
+    env.cleanup.add(mountStyle(env.document, 'data-dsc-tabs-capsule-style', tabsCapsuleCss))
     env.cleanup.add(mountHeaderBand(
       env.document,
       error => env.logger.error('header band: geometry pass failed', error),

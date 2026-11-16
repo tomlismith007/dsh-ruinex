@@ -1,4 +1,9 @@
-export const CAPTION_SETTLE_LIMIT = 3
+// The capsule chain has one more hop than the old fixed-width row: writing the
+// measured corridor changes the host's own ResizeObserver input, which changes
+// the capsule's visible count and width, which moves the title cap and the
+// capsule placement. Give that longer chain two extra passes before naming it
+// capped; `capped` is still a stable end state and never self-schedules.
+export const CAPTION_SETTLE_LIMIT = 5
 
 export type CaptionSettleState =
   | { readonly status: 'idle' }
