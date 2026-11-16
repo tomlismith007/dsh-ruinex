@@ -28,6 +28,13 @@ body[data-dsh-deepclaude] {
   --dsc-hover: #f5f5f4;
   --dsc-selected: #edece8;
   --dsc-control: #f0f0ef;
+  /* View tabs capsule: the track sits a shade below the control fill so the
+     white selected pill reads as raised; hover is the step in between. */
+  --dsc-segment-track: #efefee;
+  --dsc-segment-pill: #ffffff;
+  --dsc-segment-hover: #e7e7e5;
+  --dsc-segment-ink: #6b6b6b;
+  --dsc-segment-ink-active: #1f1f1f;
   --dsc-code-bg: #f3f3f3;
   --dsc-account-card-fill: rgb(255 255 255 / 82%);
   --dsc-account-card-border: rgb(255 255 255 / 72%);
@@ -235,6 +242,13 @@ body[data-dsh-deepclaude][data-ds-dark-theme] {
   --dsc-hover: #282828;
   --dsc-selected: #303030;
   --dsc-control: #2a2a2a;
+  /* View tabs capsule, dark palette: the pill is lighter than the track, which
+     is what keeps the selected view raised instead of recessed. */
+  --dsc-segment-track: #232323;
+  --dsc-segment-pill: #333333;
+  --dsc-segment-hover: #2c2c2c;
+  --dsc-segment-ink: #a3a3a3;
+  --dsc-segment-ink-active: #f2f2f2;
   --dsc-code-bg: #2a2a2a;
   --dsc-effort-knob: #ffffff;
   --dsc-effort-pixel-left: 51 66 120;

@@ -1,0 +1,170 @@
+/*
+ * Capsule surface for the conversation view tabs (issue 03).
+ *
+ * Mounted with the caption band so it only reaches Windows desktop, where the
+ * tab row is lifted into the fixed band; web and macOS never load this sheet.
+ * Geometry (where the row is and how wide it measures) is owned by
+ * header-band.css — this sheet owns appearance only.
+ *
+ * The row is one track painted by two halves, spliced with no gap:
+ *
+ *   [data-dsc-header-band-tabs]            measured row, transparent (host's .tabs)
+ *   ├── [role="tablist"]                   left half: track + 3px padding, square right end
+ *   │   └── [role="tab"][aria-selected]    inner pill, selected = solid fill
+ *   └── :not([role="tablist"])             right half: track + 3px padding, square left end
+ *       └── button[aria-haspopup="menu"]   the host's `...` launcher
+ *
+ * With no `...` the tablist is the row's only child, so :only-child closes the
+ * right end and the capsule keeps its full radius. Both halves are direct
+ * children of the row: the host wraps its `...` launcher in the menu anchor.
+ *
+ * Host defaults this sheet overrides (all selected by attribute or structure,
+ * never by a hashed host class name):
+ *   .tab         negative margin, 35px min-height, 10/9px padding, ::after underline
+ *   .viewTabs    32px gap, wrapping, 25px min-height
+ *   .tabs        8px left padding, 16px/20px gap, inline horizontal scrolling
+ *   .viewsMore   22×22 box, -3px top margin
+ *   conversation-header/mount.ts   overflow-x: auto and the 16px tablist gap
+ *
+ * The colours come from the five --dsc-segment-* tokens in tokens.ts; the
+ * selected pill is deliberately lighter than the track in both palettes.
+ */
+
+/* The measured row stays transparent: the halves paint the track. Only the
+   host defaults that would leak into the capsule are cleared here. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] {
+  box-sizing: border-box;
+  gap: 0;
+  padding: 0;
+  overflow: visible;
+}
+
+/* Left half. The right end stays square because the `...` half continues the
+   same fill; there is no border between them, so the splice cannot double up. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > [role="tablist"] {
+  display: flex;
+  flex: none;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  height: 34px;
+  min-height: 0;
+  margin: 0;
+  padding: 3px;
+  border: 0;
+  border-radius: 999px 0 0 999px;
+  background: var(--dsc-segment-track);
+}
+
+/* No `...` launcher: the tablist is the whole capsule. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > [role="tablist"]:only-child {
+  border-radius: 999px;
+}
+
+/* A view pill. The host keeps role, aria state, click handler, tooltip and
+   keyboard order; only the box the theme paints is replaced. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > [role="tablist"] > [role="tab"] {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 28px;
+  min-height: 28px;
+  margin: 0;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dsc-segment-ink);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* The host already caps its label at 88px; pin the same contract value here so
+   the capsule does not depend on a host class name for it. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > [role="tablist"] > [role="tab"] > span {
+  max-width: 88px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The filled pill replaces the host underline; nothing may paint below it. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > [role="tablist"] > [role="tab"]::after {
+  content: none;
+  display: none;
+}
+
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > [role="tablist"] > [role="tab"][aria-selected="true"] {
+  background: var(--dsc-segment-pill);
+  color: var(--dsc-segment-ink-active);
+  box-shadow: 0 1px 2px var(--dsc-shadow-soft);
+}
+
+/* Hover is the step between the track and the selected pill. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > [role="tablist"] > [role="tab"]:not([aria-selected="true"]):hover {
+  background: var(--dsc-segment-hover);
+}
+
+/* Right half. Its left end stays square so the two fills read as one track. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > :not([role="tablist"]) {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 34px;
+  margin: 0;
+  padding: 3px;
+  border: 0;
+  border-radius: 0 999px 999px 0;
+  background: var(--dsc-segment-track);
+}
+
+/* `...` is a pill the same height as a view. Its colour stays host-owned: the
+   host paints the icon with the primary colour when the active view is folded
+   into the menu (design §6.3), and that cue has to survive. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > :not([role="tablist"]) button[aria-haspopup="menu"] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* Open and hover share the middle fill, matching an unselected view pill. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > :not([role="tablist"]) button[aria-haspopup="menu"]:hover,
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > :not([role="tablist"]) button[aria-haspopup="menu"][aria-expanded="true"] {
+  background: var(--dsc-segment-hover);
+}
+
+/* The global ring sits 2px outside; pull it inside so it stays visible within
+   the track instead of clipping at the caption band. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] :is([role="tab"], button[aria-haspopup="menu"]):focus-visible {
+  outline: 2px solid var(--dsc-focus);
+  outline-offset: -2px;
+}
+
+/* The capsule adds no motion of its own; this only clears any the host carries
+   under the same preference. */
+@media (prefers-reduced-motion: reduce) {
+  html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] :is([role="tab"], button[aria-haspopup="menu"]) {
+    transition: none;
+  }
+}
