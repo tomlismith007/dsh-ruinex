@@ -63,6 +63,20 @@ and view-tab boxes in that row with fixed geometry; it does not move those host
 nodes or take over the native menu and window controls.
 _Avoid_: "top bar" when the native caption row is meant.
 
+**走廊 (Corridor)**:
+The free run of the Windows caption row between where the session title starts
+and where the utilities stop, shortened by the title floor and the gaps. It is
+the width the view-tab row is measured at, so the host's fold reads the corridor
+rather than the entries that already fit.
+_Avoid_: "available space" — the corridor is a measured width, not a leftover.
+
+**视图胶囊 (View-tab capsule)**:
+The pill that holds the conversation and trajectory entries in the caption band:
+one track painted by the host's tablist and overflow anchor, with the selected
+entry raised as a filled pill. It is appearance only; the caption geometry layer
+owns its width and place ([ADR 0034](docs/adr/0034-view-tabs-budget-capsule.md)).
+_Avoid_: "tab bar" for the capsule; "pill" for the whole track.
+
 **使用卡 (Usage card)**:
 The theme-owned blank-session token card under the greeting: two whole-history donuts (workspace share, input/output share with cache excluded), a 26-week daily heatmap, and a seven-day bar chart. The card reads one v2 snapshot and never opens a session log itself.
 _Avoid_: "usage heatmap" when the whole card is meant.

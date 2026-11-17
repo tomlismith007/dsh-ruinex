@@ -22,7 +22,9 @@ padding.
   not move a host node between parents or replace a host control.
 - The session title starts after the header's own leading inset and the native
   `[data-windows-menu]`; right-side clusters stop before the native window
-  buttons. The tab strip is centred in the corridor between them.
+  buttons. The tab strip is given the whole corridor as its measured width, so
+  the host's own fold can show as many views as fit (amended by
+  [ADR 0034](0034-view-tabs-budget-capsule.md)).
 - The header closes to zero height once its flow children are lifted. A narrow
   window that cannot keep a usable title returns every piece to the host row.
 - The sidebar and workbench fills are extended upward with outer box shadows,
