@@ -1,10 +1,11 @@
 /*
- * Capsule surface for the conversation view tabs (issue 03).
+ * Capsule surface for the conversation view tabs (ADR 0034, ticket 03).
  *
- * Mounted with the caption band so it only reaches Windows desktop, where the
- * tab row is lifted into the fixed band; web and macOS never load this sheet.
- * Geometry (where the row is and how wide it measures) is owned by
- * header-band.css — this sheet owns appearance only.
+ * Mounted with the caption band on every platform, but every selector here is
+ * gated behind the Windows caption markers, so the sheet only paints on Windows
+ * desktop; web and macOS keep the stock row. Geometry (where the row is and how
+ * wide it measures) is owned by header-band.css — this sheet owns appearance
+ * only, plus the one host default it has to clear: the row's left padding.
  *
  * The row is one track painted by two halves, spliced with no gap:
  *
@@ -30,17 +31,17 @@
  * selected pill is deliberately lighter than the track in both palettes.
  */
 
-/* The measured row stays transparent: the halves paint the track. Only the
-   host defaults that would leak into the capsule are cleared here. */
+/* The measured row stays transparent: the halves paint the track. Only the host
+   defaults that would leak into the capsule are cleared here — gap, box sizing
+   and overflow are already owned by header-band.css. */
 html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] {
-  box-sizing: border-box;
-  gap: 0;
   padding: 0;
-  overflow: visible;
 }
 
 /* Left half. The right end stays square because the `...` half continues the
-   same fill; there is no border between them, so the splice cannot double up. */
+   same fill; there is no border between them, so the splice cannot double up.
+   Height is a floor, not a fixed box: a larger label or font must grow the pill
+   instead of being clipped (spec user story 24). */
 html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > [role="tablist"] {
   display: flex;
   flex: none;
@@ -48,8 +49,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [da
   align-items: center;
   gap: 2px;
   box-sizing: border-box;
-  height: 34px;
-  min-height: 0;
+  min-height: 34px;
   margin: 0;
   padding: 3px;
   border: 0;
@@ -71,7 +71,6 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [da
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  height: 28px;
   min-height: 28px;
   margin: 0;
   padding: 0 10px;
@@ -119,7 +118,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [da
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  height: 34px;
+  min-height: 34px;
   margin: 0;
   padding: 3px;
   border: 0;
@@ -129,7 +128,8 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [da
 
 /* `...` is a pill the same height as a view. Its colour stays host-owned: the
    host paints the icon with the primary colour when the active view is folded
-   into the menu (design §6.3), and that cue has to survive. */
+   into the menu, and that cue has to survive. The box stays fixed because the
+   icon is, so the pill's rhythm cannot drift with the label font. */
 html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > :not([role="tablist"]) button[aria-haspopup="menu"] {
   display: inline-flex;
   flex: none;

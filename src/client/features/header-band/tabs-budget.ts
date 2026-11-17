@@ -1,5 +1,5 @@
 /**
- * The three-layer budget for the Windows caption row (design report §8.1).
+ * The three-layer budget for the Windows caption row (ADR 0034).
  *
  * The row is split into three independent layers so no layer has to guess what
  * another one will do:
@@ -52,6 +52,16 @@ export const CAPSULE_MIN = 88
 export const TITLE_FLOOR = 120
 
 const DEFAULT_GAP = 8
+
+/**
+ * The budget for a caption row with no tab row at all (a single view, or a host
+ * that hides the tabs): the title owns the whole corridor and there is no
+ * capsule to place, so all three layers collapse onto the corridor.
+ */
+export function corridorBudget(corridor: number, left: number): TabsBudget | null {
+  if (!Number.isFinite(corridor) || corridor <= 0) return null
+  return { boxWidth: corridor, center: left + corridor / 2, titleMax: corridor }
+}
 
 /**
  * Resolve the caption budget, or `null` when the corridor cannot satisfy it.

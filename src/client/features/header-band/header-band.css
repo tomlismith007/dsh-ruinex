@@ -92,7 +92,7 @@ body[data-dsh-deepclaude] [data-dsc-header-band-corner] {
 body[data-dsh-deepclaude] [data-dsc-header-band-tabs] {
   top: var(--dsc-band-top) !important;
   left: var(--dsc-band-left) !important;
-  width: var(--dsc-band-tabs-width) !important;
+  width: var(--dsc-band-corridor-width) !important;
   max-width: none !important;
   display: flex !important;
   flex-wrap: nowrap !important;

@@ -8,7 +8,7 @@ import {
   reduceCaptionSettleState,
   type CaptionSettleState,
 } from './settle-state.ts'
-import { tabsBudget, TITLE_FLOOR } from './tabs-budget.ts'
+import { corridorBudget, tabsBudget } from './tabs-budget.ts'
 import headerBandCss from './header-band.css'
 import tabsCapsuleCss from './tabs-capsule.css'
 
@@ -27,14 +27,14 @@ const TOP_VAR = '--dsc-band-top'
 const LEFT_VAR = '--dsc-band-left'
 const RIGHT_VAR = '--dsc-band-right'
 const MAX_VAR = '--dsc-band-max'
-const TABS_WIDTH_VAR = '--dsc-band-tabs-width'
+const CORRIDOR_VAR = '--dsc-band-corridor-width'
 
 const GAP = 8
 const FALLBACK_HEIGHT = 40
 const FALLBACK_CONTROLS = 140
 
 const ROLE_ATTRIBUTES = [HEADER_ATTR, TITLE_ATTR, UTILITIES_ATTR, CORNER_ATTR, TABS_ATTR] as const
-const LAYOUT_VARIABLES = [TOP_VAR, LEFT_VAR, RIGHT_VAR, MAX_VAR, TABS_WIDTH_VAR] as const
+const LAYOUT_VARIABLES = [TOP_VAR, LEFT_VAR, RIGHT_VAR, MAX_VAR, CORRIDOR_VAR] as const
 
 interface WindowControlsOverlayLike {
   readonly visible?: boolean
@@ -65,7 +65,7 @@ interface Placement {
   readonly utilitiesRight: number | null
   readonly cornerRight: number | null
   readonly tabsCenter: number | null
-  readonly tabsWidth: number | null
+  readonly corridorWidth: number | null
 }
 
 interface PlacementState {
@@ -163,26 +163,23 @@ function widthOf(element: HTMLElement | null): number {
 }
 
 /**
- * Visual width of the stitched capsule: the tablist, the `...` wrapper, and one
- * `GAP` per seam. The halves are painted with no gap of their own, so that seam
- * allowance is a deliberate safety inset — the budget then treats the capsule as
- * slightly wider than it paints, and the painted capsule can never touch the
- * title or the right furniture. 0 means "not measured yet" so the budget falls
- * back to `CAPSULE_MIN` instead of reading a first frame as a zero-wide capsule.
+ * Visual width of the stitched capsule: the tablist plus the `...` wrapper. The
+ * host paints the two halves with no gap of their own, so their widths add up
+ * exactly; the budget must use the painted width, not a padded guess. 0 means
+ * "not measured yet" so the budget falls back to `CAPSULE_MIN` instead of
+ * reading a first frame as a zero-wide capsule.
  */
 function capsuleWidth(tabs: HTMLElement | null): number {
   if (tabs === null) return 0
   let width = 0
-  let halves = 0
   let listMeasured = false
   for (const child of tabs.children) {
     const measured = widthOf(child as HTMLElement)
     if (measured <= 0) continue
     if (child.matches('[role="tablist"]')) listMeasured = true
     width += measured
-    halves += 1
   }
-  return listMeasured ? width + GAP * (halves - 1) : 0
+  return listMeasured ? width : 0
 }
 
 function inputSignature(document: Document, band: CaptionBand | null, parts: HeaderParts | null): string {
@@ -232,7 +229,7 @@ function placementFor(document: Document, state: PlacementState): Placement | nu
   const rightStop = band.width - band.controls - GAP - (rightWidth > 0 ? rightWidth + GAP : 0)
   const corridor = rightStop - left
   const budget = parts.tabs === null
-    ? (corridor > 0 ? { boxWidth: corridor, center: left + corridor / 2, titleMax: corridor } : null)
+    ? corridorBudget(corridor, left)
     : tabsBudget({
         corridor,
         capsuleWidth: capsuleWidth(parts.tabs),
@@ -240,8 +237,6 @@ function placementFor(document: Document, state: PlacementState): Placement | nu
         left,
         rightStop,
         titleWidth: state.titleNatural ?? titleWidth,
-        gap: GAP,
-        minTitle: TITLE_FLOOR,
       })
   if (budget === null) return null
 
@@ -258,7 +253,7 @@ function placementFor(document: Document, state: PlacementState): Placement | nu
     utilitiesRight: utilitiesWidth > 0 ? Math.round(utilitiesRight) : null,
     cornerRight: cornerWidth > 0 ? Math.round(cornerRight) : null,
     tabsCenter: parts.tabs === null ? null : Math.round(budget.center),
-    tabsWidth: parts.tabs === null ? null : Math.round(budget.boxWidth),
+    corridorWidth: parts.tabs === null ? null : Math.round(budget.boxWidth),
   }
 }
 
@@ -324,14 +319,14 @@ function pensFor(placement: Placement): Pen[] {
       variables: { [TOP_VAR]: `${top}px`, [RIGHT_VAR]: `${placement.cornerRight}px` },
     })
   }
-  if (tabs !== null && placement.tabsCenter !== null && placement.tabsWidth !== null) {
+  if (tabs !== null && placement.tabsCenter !== null && placement.corridorWidth !== null) {
     pens.push({
       element: tabs,
       attributes: [TABS_ATTR],
       variables: {
         [TOP_VAR]: `${top}px`,
         [LEFT_VAR]: `${placement.tabsCenter}px`,
-        [TABS_WIDTH_VAR]: `${placement.tabsWidth}px`,
+        [CORRIDOR_VAR]: `${placement.corridorWidth}px`,
       },
     })
   }

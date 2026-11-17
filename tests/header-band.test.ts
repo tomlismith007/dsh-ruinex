@@ -56,13 +56,15 @@ const TAB_LABELS = ['对话', '轨迹', '上下文', '编队', '统计', '技能
 const TRACK_PADDING = 3
 const MORE_BUTTON = 28
 const MORE_WRAPPER_WIDTH = MORE_BUTTON + TRACK_PADDING * 2
-const TABS_ROW_GAP = 8
+// Space between neighbouring caption layers: title | capsule | right furniture.
+// The row's own halves sit flush (no seam), so this gap is a corridor gap only.
+const BAND_GAP = 8
 // The fixture's tab row has always measured 320 wide and the existing
 // `--dsc-band-max: 997px` assertion is derived from that number. Keep the
 // default row at the same width so the pre-existing assertions stay exact; the
 // tablist takes whatever the two halves leave.
 const LEGACY_TABS_ROW_WIDTH = 320
-const DEFAULT_TABLIST_WIDTH = LEGACY_TABS_ROW_WIDTH - TABS_ROW_GAP - MORE_WRAPPER_WIDTH
+const DEFAULT_TABLIST_WIDTH = LEGACY_TABS_ROW_WIDTH - MORE_WRAPPER_WIDTH
 const DEFAULT_TITLE_WIDTH = 330
 const LONG_TITLE_WIDTH = 1600
 
@@ -111,7 +113,7 @@ function tabsRow(tabs: TabsFixture): string {
                 </div>`
 }
 
-function hostMarkup(tabs: TabsFixture): string {
+function hostMarkup(tabs: TabsFixture | null): string {
   return `
   <div data-windows-menu></div>
   <div data-slot="root"><div class="frame">
@@ -133,7 +135,7 @@ function hostMarkup(tabs: TabsFixture): string {
                 <div class="header-corner">
                   <span data-slot="conversation.session.header.corner"></span>
                 </div>
-              </div>${tabsRow(tabs)}
+              </div>${tabs === null ? '' : tabsRow(tabs)}
             </div>
           </header>
         </div>
@@ -151,18 +153,20 @@ function hostMarkup(tabs: TabsFixture): string {
  *    `views.actions` has no registered entries and the host never collapses.
  * 3. `createDocument({ titleWidth: LONG_TITLE_WIDTH })` — a title cluster far
  *    wider than the corridor, to exercise the structural title cap.
+ * 4. `createDocument({ tabs: false })` — no tab row at all (a single view), so
+ *    the caption has nothing to place and the title takes the whole corridor.
  */
 function createDocument(options: {
   readonly width?: number
   readonly windows?: boolean
   readonly overlay?: boolean
   readonly headerLeft?: number
-  readonly tabs?: TabsFixture
+  readonly tabs?: TabsFixture | false
   readonly titleWidth?: number
 } = {}) {
   const width = options.width ?? 1920
   const windows = options.windows ?? true
-  const tabs = options.tabs ?? {}
+  const tabs = options.tabs === false ? null : options.tabs ?? {}
   const dom = new JSDOM(
     `<!doctype html><html ${windows ? 'data-windows-titlebar style="--dsh-windows-titlebar-height:40px"' : ''}>`
       + `<head></head><body data-dsh-deepclaude>${hostMarkup(tabs)}</body></html>`,
@@ -195,29 +199,31 @@ function createDocument(options: {
   stubBox(document.querySelector('.header-utilities'), { left: 1280, top: 49, width: 92, height: 28 })
   stubBox(document.querySelector('.header-corner'), { left: 1378, top: 49, width: 28, height: 28 })
 
-  const more = tabs.more ?? true
-  const tablistWidth = tabs.tablistWidth ?? DEFAULT_TABLIST_WIDTH
-  const moreWidth = tabs.moreWidth ?? MORE_WRAPPER_WIDTH
-  // The host row sizes itself from its content: tablist + gap + `...` anchor.
-  stubBox(document.querySelector('.tabs-row'), {
-    left: 600,
-    top: 77,
-    width: tablistWidth + (more ? TABS_ROW_GAP + moreWidth : 0),
-    height: 36,
-  })
-  stubBox(document.querySelector('[role="tablist"][data-conversation-tabs]'), {
-    left: 600,
-    top: 78,
-    width: tablistWidth,
-    height: 34,
-  })
-  if (more) {
-    stubBox(document.querySelector('.views-more-anchor'), {
-      left: 600 + tablistWidth + TABS_ROW_GAP,
+  if (tabs !== null) {
+    const more = tabs.more ?? true
+    const tablistWidth = tabs.tablistWidth ?? DEFAULT_TABLIST_WIDTH
+    const moreWidth = tabs.moreWidth ?? MORE_WRAPPER_WIDTH
+    // The host row sizes itself from its content: tablist + `...` anchor, no seam.
+    stubBox(document.querySelector('.tabs-row'), {
+      left: 600,
+      top: 77,
+      width: tablistWidth + (more ? moreWidth : 0),
+      height: 36,
+    })
+    stubBox(document.querySelector('[role="tablist"][data-conversation-tabs]'), {
+      left: 600,
       top: 78,
-      width: moreWidth,
+      width: tablistWidth,
       height: 34,
     })
+    if (more) {
+      stubBox(document.querySelector('.views-more-anchor'), {
+        left: 600 + tablistWidth,
+        top: 78,
+        width: moreWidth,
+        height: 34,
+      })
+    }
   }
   return document
 }
@@ -296,7 +302,7 @@ test('the Windows header lifts its host pieces into the caption row without repa
   assert.equal(title.style.getPropertyValue('--dsc-band-top'), '20px')
   assert.equal(title.style.getPropertyValue('--dsc-band-left'), '295px')
   // The title keeps the room left of the sitting capsule. This fixture's
-  // capsule is 320px wide (278px tablist + 8px gap + 34px `...`), so its left
+  // capsule is 320px wide (286px tablist + 34px `...`, flush), so its left
   // edge is 1097.5 (column centre) - 160 = 937.5px and the title cap is 937.5
   // - 8 - 295 = 634.5px, rounded.
   assert.equal(title.style.getPropertyValue('--dsc-band-max'), '635px')
@@ -307,7 +313,7 @@ test('the Windows header lifts its host pieces into the caption row without repa
   assert.equal(tabs.style.getPropertyValue('--dsc-band-left'), '1098px')
   // The measured box is the whole corridor (1920 - 579 = 1341px), not the
   // capsule — that is the number the host budget reads.
-  assert.equal(tabs.style.getPropertyValue('--dsc-band-tabs-width'), '1341px')
+  assert.equal(tabs.style.getPropertyValue('--dsc-band-corridor-width'), '1341px')
   assert.equal(tabs.style.getPropertyValue('--dsc-band-max'), '')
 
   const style = document.querySelector<HTMLStyleElement>('style[data-dsc-header-band-style]')
@@ -322,7 +328,7 @@ test('the Windows header lifts its host pieces into the caption row without repa
   assert.ok(tabsRule)
   assert.match(tabsRule[1] ?? '', /pointer-events:\s*none/)
   assert.doesNotMatch(tabsRule[1] ?? '', /-webkit-app-region/)
-  assert.match(css, /width: var\(--dsc-band-tabs-width\) !important/)
+  assert.match(css, /width: var\(--dsc-band-corridor-width\) !important/)
   assert.match(css, /max-width: none !important/)
   assert.match(css, /\[data-dsc-header-band-tabs\]\s*>\s*\*\s*\{[^}]*pointer-events:\s*auto/)
   assert.match(css, /\[data-dsc-header-band-tabs\]\s*\*\s*\{[^}]*-webkit-app-region:\s*no-drag/)
@@ -332,7 +338,7 @@ test('the Windows header lifts its host pieces into the caption row without repa
   assert.equal(header.hasAttribute('data-dsc-header-band-state'), false)
   assert.equal(title.hasAttribute('data-dsc-header-band-title'), false)
   assert.equal(title.style.getPropertyValue('--dsc-band-top'), '')
-  assert.equal(tabs.style.getPropertyValue('--dsc-band-tabs-width'), '')
+  assert.equal(tabs.style.getPropertyValue('--dsc-band-corridor-width'), '')
   assert.equal(document.querySelector('style[data-dsc-header-band-style]'), null)
 })
 
@@ -450,7 +456,7 @@ test('the tab-row fixture mirrors the host capsule halves and its variants', () 
   assert.equal(row.getBoundingClientRect().width, LEGACY_TABS_ROW_WIDTH)
   assert.equal(
     row.getBoundingClientRect().width,
-    tablist.getBoundingClientRect().width + TABS_ROW_GAP + more.getBoundingClientRect().width,
+    tablist.getBoundingClientRect().width + more.getBoundingClientRect().width,
   )
   byDefault.defaultView?.close()
 
@@ -459,7 +465,7 @@ test('the tab-row fixture mirrors the host capsule halves and its variants', () 
   const declaredList = declared.querySelector<HTMLElement>('[role="tablist"][data-conversation-tabs]')
   assert.ok(declaredRow && declaredList)
   assert.equal(declaredList.getBoundingClientRect().width, 150)
-  assert.equal(declaredRow.getBoundingClientRect().width, 150 + TABS_ROW_GAP + 34)
+  assert.equal(declaredRow.getBoundingClientRect().width, 150 + 34)
   declared.defaultView?.close()
 
   const withoutMore = createDocument({ tabs: { more: false } })
@@ -485,11 +491,16 @@ test('the tab-row fixture mirrors the host capsule halves and its variants', () 
  * matching capsule size so both layers line up as they do on a real host.
  */
 const WINDOW_ROWS = [
-  { width: 1920, visible: 6, tabsWidth: '1341px', tabsLeft: '1098px', titleMax: '619px' },
-  { width: 1440, visible: 6, tabsWidth: '861px', tabsLeft: '858px', titleMax: '379px' },
-  { width: 1280, visible: 5, tabsWidth: '701px', tabsLeft: '785px', titleMax: '330px' },
-  { width: 1100, visible: 3, tabsWidth: '521px', tabsLeft: '711px', titleMax: '310px' },
-  { width: 960, visible: 2, tabsWidth: '381px', tabsLeft: '601px', titleMax: '231px' },
+  { width: 1920, visible: 6, corridorWidth: '1341px', tabsLeft: '1098px', titleMax: '619px' },
+  { width: 1600, visible: 6, corridorWidth: '1021px', tabsLeft: '938px', titleMax: '459px' },
+  { width: 1440, visible: 6, corridorWidth: '861px', tabsLeft: '858px', titleMax: '379px' },
+  { width: 1280, visible: 5, corridorWidth: '701px', tabsLeft: '785px', titleMax: '330px' },
+  { width: 1100, visible: 3, corridorWidth: '521px', tabsLeft: '711px', titleMax: '310px' },
+  { width: 960, visible: 2, corridorWidth: '381px', tabsLeft: '601px', titleMax: '231px' },
+  // The corridor is still wide enough for the title floor and the smallest
+  // capsule here, so the band keeps the header instead of handing it back —
+  // which is exactly the acceptance point the spec calls out below 900.
+  { width: 820, visible: 1, corridorWidth: '241px', tabsLeft: '485px', titleMax: '139px' },
 ] as const
 
 test('the caption row gives the host the full corridor and a capsule that fits it', async () => {
@@ -499,7 +510,7 @@ test('the caption row gives the host the full corridor and a capsule that fits i
       width: row.width,
       tabs: {
         count: row.visible,
-        tablistWidth: capsuleWidth - TABS_ROW_GAP - MORE_WRAPPER_WIDTH,
+        tablistWidth: capsuleWidth - MORE_WRAPPER_WIDTH,
       },
     })
     const dispose = install(document)
@@ -514,8 +525,8 @@ test('the caption row gives the host the full corridor and a capsule that fits i
 
     const corridor = row.width - CORRIDOR_OFFSET
     // The host budget reads the measured box: it must be the corridor itself.
-    assert.equal(tabs.style.getPropertyValue('--dsc-band-tabs-width'), row.tabsWidth, label)
-    assert.equal(Number.parseFloat(row.tabsWidth), corridor, label)
+    assert.equal(tabs.style.getPropertyValue('--dsc-band-corridor-width'), row.corridorWidth, label)
+    assert.equal(Number.parseFloat(row.corridorWidth), corridor, label)
     assert.equal(hostVisibleViews(corridor), row.visible, label)
     // ...and it must not be fed back through the title cap variable.
     assert.equal(tabs.style.getPropertyValue('--dsc-band-max'), '', label)
@@ -526,10 +537,10 @@ test('the caption row gives the host the full corridor and a capsule that fits i
     // The visual capsule stays inside the corridor and clear of the title.
     const capsuleLeft = Number.parseFloat(row.tabsLeft) - capsuleWidth / 2
     const capsuleRight = capsuleLeft + capsuleWidth
-    assert.ok(capsuleLeft >= 295 + TABS_ROW_GAP, label)
-    assert.ok(capsuleRight <= row.width - RIGHT_FURNITURE - TABS_ROW_GAP + 1, label)
+    assert.ok(capsuleLeft >= 295 + BAND_GAP, label)
+    assert.ok(capsuleRight <= row.width - RIGHT_FURNITURE - BAND_GAP + 1, label)
     const titleRoom = Math.min(DEFAULT_TITLE_WIDTH, Number.parseFloat(row.titleMax))
-    assert.ok(capsuleLeft >= 295 + titleRoom + TABS_ROW_GAP, label)
+    assert.ok(capsuleLeft >= 295 + titleRoom + BAND_GAP, label)
 
     finish(document, dispose)
   }
@@ -539,7 +550,7 @@ test('the measured corridor is stable across capsule and title widths', async ()
   const variants = [
     createDocument(),
     createDocument({
-      tabs: { count: 6, tablistWidth: capsuleWidthFor(6) - TABS_ROW_GAP - MORE_WRAPPER_WIDTH },
+      tabs: { count: 6, tablistWidth: capsuleWidthFor(6) - MORE_WRAPPER_WIDTH },
     }),
     createDocument({ titleWidth: LONG_TITLE_WIDTH }),
   ]
@@ -548,7 +559,7 @@ test('the measured corridor is stable across capsule and title widths', async ()
     await settle(document)
     const tabs = document.querySelector<HTMLElement>('.tabs-row')
     assert.ok(tabs)
-    assert.equal(tabs.style.getPropertyValue('--dsc-band-tabs-width'), '1341px')
+    assert.equal(tabs.style.getPropertyValue('--dsc-band-corridor-width'), '1341px')
     finish(document, dispose)
   }
 })
@@ -571,8 +582,8 @@ test('an overlong title only slides the capsule as far as the title needs', asyn
   // The capsule slides to the right stop instead of being squeezed: its right
   // edge ends one gap before the right furniture.
   const capsuleLeft = Number.parseFloat(tabs.style.getPropertyValue('--dsc-band-left')) - LEGACY_TABS_ROW_WIDTH / 2
-  assert.equal(capsuleLeft + LEGACY_TABS_ROW_WIDTH, 1920 - RIGHT_FURNITURE - TABS_ROW_GAP)
-  assert.equal(capsuleLeft, 295 + 1005 + TABS_ROW_GAP)
+  assert.equal(capsuleLeft + LEGACY_TABS_ROW_WIDTH, 1920 - RIGHT_FURNITURE - BAND_GAP)
+  assert.equal(capsuleLeft, 295 + 1005 + BAND_GAP)
 
   finish(document, dispose)
 })
@@ -586,10 +597,10 @@ test('a row without the `...` anchor measures only the tablist', async () => {
   const tabs = document.querySelector<HTMLElement>('.tabs-row')
   assert.ok(title && tabs)
   assert.equal(tabs.hasAttribute('data-dsc-header-band-tabs'), true)
-  assert.equal(tabs.style.getPropertyValue('--dsc-band-tabs-width'), '1341px')
+  assert.equal(tabs.style.getPropertyValue('--dsc-band-corridor-width'), '1341px')
   assert.equal(tabs.style.getPropertyValue('--dsc-band-left'), '1098px')
-  // Capsule width is the bare tablist (278px): 958.5 - 8 - 295 = 655.5px.
-  assert.equal(title.style.getPropertyValue('--dsc-band-max'), '656px')
+  // Capsule width is the bare tablist (286px): 954.5 - 8 - 295 = 651.5px.
+  assert.equal(title.style.getPropertyValue('--dsc-band-max'), '652px')
 
   finish(document, dispose)
 })
@@ -616,6 +627,23 @@ test('an unmeasured capsule falls back to the capsule minimum instead of collaps
   finish(document, dispose)
 })
 
+test('a header without a tab row gives the title the whole corridor', async () => {
+  const document = createDocument({ tabs: false })
+  const dispose = install(document)
+  await settle(document)
+
+  const header = document.querySelector<HTMLElement>('.host-header')
+  const title = document.querySelector<HTMLElement>('.title-cluster')
+  assert.ok(header && title)
+  assert.equal(header.getAttribute('data-dsc-header-band-state'), 'settled')
+  assert.equal(document.querySelector('.tabs-row'), null)
+  // Nothing to measure and nothing to place: the title cap is the corridor.
+  assert.equal(title.style.getPropertyValue('--dsc-band-left'), '295px')
+  assert.equal(title.style.getPropertyValue('--dsc-band-max'), '1341px')
+
+  finish(document, dispose)
+})
+
 test('a caption row too narrow for the title floor and capsule hands the header back', async () => {
   const document = createDocument({ width: 780 })
   const dispose = install(document)
@@ -629,7 +657,7 @@ test('a caption row too narrow for the title floor and capsule hands the header 
   assert.equal(header.getAttribute('data-dsc-header-band-state'), 'fallback')
   assert.equal(title.hasAttribute('data-dsc-header-band-title'), false)
   assert.equal(tabs.hasAttribute('data-dsc-header-band-tabs'), false)
-  assert.equal(tabs.style.getPropertyValue('--dsc-band-tabs-width'), '')
+  assert.equal(tabs.style.getPropertyValue('--dsc-band-corridor-width'), '')
   assert.equal(title.style.getPropertyValue('--dsc-band-max'), '')
 
   finish(document, dispose)
