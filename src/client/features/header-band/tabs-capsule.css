@@ -118,7 +118,9 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [da
   background: var(--dsc-segment-hover);
 }
 
-/* Right half: layout only, like the left half. */
+/* Right half: layout only, like the left half. The host Menu/Tooltip root can
+   carry a surface of its own; clear its box, background, radius and shadow so
+   it cannot cut the track's right end cap. */
 html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > :not([role="tablist"]) {
   display: flex;
   flex: none;
@@ -128,17 +130,37 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [da
   min-height: 28px;
   margin: 0;
   padding: 3px;
-  border: 0;
+  border: 0 !important;
+  border-radius: 0 !important;
   background: transparent !important;
+  box-shadow: none !important;
 }
 
-/* The `...` side can carry a host wrapper surface of its own (a 36px box with
-   the host's small radius). It must never paint over the capsule's end cap;
-   the button keeps its own fill and hover above the track. */
+/* Every nested wrapper on the `...` side is surface-free; the button is the
+   only element allowed a fill (its own hover/expanded state). */
 html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > :not([role="tablist"]) *:not(button[aria-haspopup="menu"]) {
   background: transparent !important;
   background-image: none !important;
+  border: 0 !important;
   border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+/* Pseudo-elements are not elements: the `*` rule above cannot reach a host
+   ::before/::after that paints a small-radius surface. The host's `...`
+   wrapper can carry a 9px-round surface this way; it covers the track's right
+   end cap and makes the whole capsule read as an ellipse. Clear those pseudo
+   surfaces too, while the button keeps its own icon and hover fill. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > :not([role="tablist"])::before,
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > :not([role="tablist"])::after,
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > :not([role="tablist"]) *:not(button[aria-haspopup="menu"])::before,
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > :not([role="tablist"]) *:not(button[aria-haspopup="menu"])::after {
+  content: none !important;
+  background: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
 }
 
 /* `...` is a pill the same height as a view. Its colour stays host-owned: the

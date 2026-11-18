@@ -349,6 +349,12 @@ test('the Windows header lifts its host pieces into the caption row without repa
   assert.match(capsuleCss, /box-shadow: inset 0 0 0 1px var\(--dsc-segment-edge\)/)
   assert.equal(/999px 0 0 999px/.test(capsuleCss), false)
   assert.equal(/0 999px 999px 0/.test(capsuleCss), false)
+  // The `...` side can carry a host wrapper surface with its own small radius,
+  // including on a ::before/::after. The sheet clears every nested surface and
+  // pseudo surface so the track's right end cap cannot be cut by it.
+  assert.match(capsuleCss, /> :not\(\[role="tablist"\]\)::before/)
+  assert.match(capsuleCss, /content: none !important/)
+  assert.match(capsuleCss, /box-shadow: none !important/)
 
   finish(document, dispose)
   assert.equal(header.hasAttribute('data-dsc-header-band'), false)
