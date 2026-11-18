@@ -52,9 +52,9 @@ interface TabsFixture {
 const DEFAULT_TAB_COUNT = 2
 const TAB_LABELS = ['对话', '轨迹', '上下文', '编队', '统计', '技能'] as const
 
-// Capsule sizes from the spec contract: a 26px inner button inside a 3px track.
+// Capsule sizes from the spec contract: a 22px inner button inside a 3px track.
 const TRACK_PADDING = 3
-const MORE_BUTTON = 26
+const MORE_BUTTON = 22
 const MORE_WRAPPER_WIDTH = MORE_BUTTON + TRACK_PADDING * 2
 // Space between neighbouring caption layers: title | capsule | right furniture.
 // The row's own halves sit flush (no seam), so this gap is a corridor gap only.
@@ -668,10 +668,10 @@ test('a row without the `...` anchor measures only the tablist', async () => {
   assert.equal(tabs.hasAttribute('data-dsc-header-band-tabs'), true)
   assert.equal(tabs.style.getPropertyValue('--dsc-band-corridor-width'), '1341px')
   assert.equal(tabs.style.getPropertyValue('--dsc-band-left'), '427px')
-  assert.equal(tabs.style.getPropertyValue('--dsc-band-capsule-offset'), '527px')
-  assert.equal(tabs.style.getPropertyValue('--dsc-band-capsule-width'), '288px')
-  // Capsule width is the bare tablist (288px): 953.5 - 8 - 295 = 650.5px.
-  assert.equal(title.style.getPropertyValue('--dsc-band-max'), '651px')
+  assert.equal(tabs.style.getPropertyValue('--dsc-band-capsule-offset'), '525px')
+  assert.equal(tabs.style.getPropertyValue('--dsc-band-capsule-width'), '292px')
+  // Capsule width is the bare tablist (292px): 951.5 - 8 - 295 = 648.5px.
+  assert.equal(title.style.getPropertyValue('--dsc-band-max'), '649px')
 
   finish(document, dispose)
 })

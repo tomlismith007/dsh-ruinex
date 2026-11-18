@@ -62,7 +62,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [da
   align-items: center;
   gap: 4px;
   box-sizing: border-box;
-  min-height: 32px;
+  min-height: 28px;
   margin: 0;
   padding: 3px;
   border: 0;
@@ -78,16 +78,16 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [da
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  min-height: 26px;
+  min-height: 22px;
   margin: 0;
   padding: 0 10px;
   border: 0;
   border-radius: 999px;
   background: transparent;
   color: var(--dsc-segment-ink);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
-  line-height: 20px;
+  line-height: 18px;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -125,7 +125,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [da
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  min-height: 32px;
+  min-height: 28px;
   margin: 0;
   padding: 3px;
   border: 0;
@@ -152,10 +152,10 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [da
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  width: 26px;
-  height: 26px;
-  min-width: 26px;
-  min-height: 26px;
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
   margin: 0;
   padding: 0;
   border: 0;
