@@ -50,12 +50,14 @@ test('theme tokens mount under the root markers and are removed on teardown', ()
   // The view-tabs capsule keeps its own surface tokens: the selected pill has to
   // stay lighter than the track in both palettes, so these cannot borrow the
   // page-surface values.
-  assert.match(style.textContent ?? '', /--dsc-segment-track:\s*#efefee/i)
-  assert.match(style.textContent ?? '', /--dsc-segment-track:\s*#232323/i)
+  assert.match(style.textContent ?? '', /--dsc-segment-track:\s*#ebebe9/i)
+  assert.match(style.textContent ?? '', /--dsc-segment-track:\s*#262626/i)
   assert.match(style.textContent ?? '', /--dsc-segment-pill:\s*#ffffff/i)
   assert.match(style.textContent ?? '', /--dsc-segment-pill:\s*#333333/i)
   assert.match(style.textContent ?? '', /--dsc-segment-hover:\s*#e7e7e5/i)
   assert.match(style.textContent ?? '', /--dsc-segment-hover:\s*#2c2c2c/i)
+  assert.match(style.textContent ?? '', /--dsc-segment-edge:\s*rgb\(0 0 0 \/ 14%\)/i)
+  assert.match(style.textContent ?? '', /--dsc-segment-edge:\s*rgb\(255 255 255 \/ 14%\)/i)
   assert.match(style.textContent ?? '', /--dsc-segment-ink:\s*#6b6b6b/i)
   assert.match(style.textContent ?? '', /--dsc-segment-ink:\s*#a3a3a3/i)
   assert.match(style.textContent ?? '', /--dsc-segment-ink-active:\s*#1f1f1f/i)

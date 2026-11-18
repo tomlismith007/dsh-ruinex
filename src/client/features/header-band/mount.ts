@@ -28,13 +28,23 @@ const LEFT_VAR = '--dsc-band-left'
 const RIGHT_VAR = '--dsc-band-right'
 const MAX_VAR = '--dsc-band-max'
 const CORRIDOR_VAR = '--dsc-band-corridor-width'
+const CAPSULE_WIDTH_VAR = '--dsc-band-capsule-width'
+const CAPSULE_OFFSET_VAR = '--dsc-band-capsule-offset'
 
 const GAP = 8
 const FALLBACK_HEIGHT = 40
 const FALLBACK_CONTROLS = 140
 
 const ROLE_ATTRIBUTES = [HEADER_ATTR, TITLE_ATTR, UTILITIES_ATTR, CORNER_ATTR, TABS_ATTR] as const
-const LAYOUT_VARIABLES = [TOP_VAR, LEFT_VAR, RIGHT_VAR, MAX_VAR, CORRIDOR_VAR] as const
+const LAYOUT_VARIABLES = [
+  TOP_VAR,
+  LEFT_VAR,
+  RIGHT_VAR,
+  MAX_VAR,
+  CORRIDOR_VAR,
+  CAPSULE_WIDTH_VAR,
+  CAPSULE_OFFSET_VAR,
+] as const
 
 interface WindowControlsOverlayLike {
   readonly visible?: boolean
@@ -64,13 +74,20 @@ interface Placement {
   readonly titleMax: number
   readonly utilitiesRight: number | null
   readonly cornerRight: number | null
-  readonly tabsCenter: number | null
+  readonly tabsBoxLeft: number | null
   readonly corridorWidth: number | null
+  readonly capsuleWidth: number | null
+  readonly capsuleOffset: number | null
 }
 
 interface PlacementState {
+  /** The title's flow inset, captured on an unmarked read. */
   titleInset: number | null
-  /** The title's uncapped width, captured on the one frame it is measurable. */
+  /** The cap the last placement wrote; a title at this width is truncated. */
+  titleCap: number
+  /** The title text the cached natural width belongs to. */
+  titleText: string | null
+  /** The title's uncapped width for `titleText`, read once per text. */
   titleNatural: number | null
 }
 
@@ -198,26 +215,81 @@ function inputSignature(document: Document, band: CaptionBand | null, parts: Hea
   ].join('|')
 }
 
+/**
+ * The leading geometry the title's flow inset is captured against.
+ *
+ * A window resize changes the corridor but never these numbers, so the inset
+ * survives a drag instead of forcing an unmarked re-read on every frame. A
+ * sidebar move or a native-menu change does recapture it once.
+ */
+function leadingSignature(document: Document, parts: HeaderParts | null): string {
+  const header = parts?.header.getBoundingClientRect() ?? null
+  const menu = document.querySelector<HTMLElement>(MENU_SELECTOR)?.getBoundingClientRect() ?? null
+  const leading = document.querySelector<HTMLElement>('[data-conversation-header-leading]')?.getBoundingClientRect() ?? null
+  return [
+    header?.left ?? 0,
+    menu?.right ?? 0,
+    leading?.left ?? 0,
+    leading?.width ?? 0,
+  ].join('|')
+}
+
+/**
+ * Read the title's flow inset and its uncapped width from the DOM.
+ *
+ * The title is fixed while the band is placed, so its capped box only exposes
+ * the cap. Unmarking the title alone returns it to its host row for one read:
+ * the header, the tab row and every other pen stay in place, so the host's fold
+ * never sees a torn-down caption. The marker is restored before anything can
+ * paint.
+ */
+function measureTitle(
+  title: HTMLElement,
+  headerBox: DOMRect,
+  state: PlacementState,
+): number {
+  const marked = title.hasAttribute(TITLE_ATTR)
+  if (marked) title.removeAttribute(TITLE_ATTR)
+  const raw = title.getBoundingClientRect()
+  if (marked) title.setAttribute(TITLE_ATTR, '')
+
+  if (state.titleInset === null && Number.isFinite(raw.left)) {
+    state.titleInset = raw.left - headerBox.left
+  }
+  return Number.isFinite(raw.width) && raw.width > 0 ? raw.width : 0
+}
+
 function placementFor(document: Document, state: PlacementState): Placement | null {
   const band = captionBand(document)
   const parts = headerParts(document)
-  if (band === null || parts === null || parts.title === null) return null
+  if (band === null || parts === null) return null
+  const title = parts.title
+  if (title === null) return null
   const headerBox = parts.header.getBoundingClientRect()
   if (headerBox.width <= 0) return null
 
   const headerStyle = document.defaultView?.getComputedStyle(parts.header)
-  const titleBox = parts.title.getBoundingClientRect()
-  const titleWidth = Number.isFinite(titleBox.width) && titleBox.width > 0 ? titleBox.width : 0
-  if (titleWidth <= 0) return null
-  // The last frame that shows the title's natural width is the one before this
-  // feature's own markers land: from then on `--dsc-band-max` caps the cluster.
-  // Capture the inset and the natural width in that same frame; never re-measure
-  // a marked title, so neither the placement nor the usage feeds back into the
-  // measurement layer.
-  if (!parts.title.hasAttribute(TITLE_ATTR) && titleBox.left >= headerBox.left) {
-    state.titleInset = titleBox.left - headerBox.left
-    state.titleNatural = titleWidth
+  const titleBox = title.getBoundingClientRect()
+  const measuredWidth = Number.isFinite(titleBox.width) && titleBox.width > 0 ? titleBox.width : 0
+  const titleText = title.textContent ?? ''
+  if (state.titleText !== titleText) {
+    state.titleText = titleText
+    state.titleNatural = null
   }
+  // A marked title sitting at its cap is truncated: its box exposes the cap,
+  // not the text. Unmark the title alone for one read, and only on that frame
+  // (or when the leading geometry changed and the inset has to be recaptured).
+  const capped = title.hasAttribute(TITLE_ATTR)
+    && state.titleCap >= 0
+    && measuredWidth >= state.titleCap - 0.5
+  let titleNatural = measuredWidth
+  if (state.titleInset === null || (capped && state.titleNatural === null)) {
+    const natural = measureTitle(title, headerBox, state)
+    if (natural > 0) state.titleNatural = natural
+  }
+  if (capped && state.titleNatural !== null) titleNatural = state.titleNatural
+  if (titleNatural <= 0) return null
+
   const leading = state.titleInset ?? number(headerStyle?.paddingLeft || '')
   const menu = document.querySelector<HTMLElement>(MENU_SELECTOR)?.getBoundingClientRect() ?? null
   const furniture = menu === null ? 0 : Math.max(0, menu.right)
@@ -228,22 +300,40 @@ function placementFor(document: Document, state: PlacementState): Placement | nu
   const rightWidth = utilitiesWidth + cornerWidth + (utilitiesWidth > 0 && cornerWidth > 0 ? GAP : 0)
   const rightStop = band.width - band.controls - GAP - (rightWidth > 0 ? rightWidth + GAP : 0)
   const corridor = rightStop - left
+  const measuredCapsule = parts.tabs === null ? 0 : capsuleWidth(parts.tabs)
   const budget = parts.tabs === null
     ? corridorBudget(corridor, left)
     : tabsBudget({
         corridor,
-        capsuleWidth: capsuleWidth(parts.tabs),
+        capsuleWidth: measuredCapsule,
         columnCenter: headerBox.left + headerBox.width / 2,
         left,
         rightStop,
-        titleWidth: state.titleNatural ?? titleWidth,
+        titleWidth: titleNatural,
       })
   if (budget === null) return null
+  state.titleCap = Math.round(budget.titleMax)
 
   const cornerRight = band.controls + GAP
   const utilitiesRight = cornerWidth > 0
     ? cornerRight + cornerWidth + GAP
     : cornerRight
+
+  // Edge-anchored integer geometry. The box and the capsule content both start
+  // on whole pixels, so a drag cannot flip the capsule between two half-pixel
+  // positions at fractional device ratios.
+  let tabsBoxLeft: number | null = null
+  let corridorWidth: number | null = null
+  let paintedWidth: number | null = null
+  let capsuleOffset: number | null = null
+  if (parts.tabs !== null) {
+    corridorWidth = Math.round(budget.boxWidth)
+    const budgetWidth = Math.max(0, Math.ceil(budget.capsuleWidth ?? measuredCapsule))
+    const offset = Math.max(0, Math.round((corridorWidth - budgetWidth) / 2))
+    capsuleOffset = offset
+    tabsBoxLeft = Math.round(budget.capsuleLeft ?? budget.center) - offset
+    paintedWidth = Math.max(0, Math.ceil(measuredCapsule))
+  }
 
   return {
     parts,
@@ -252,8 +342,10 @@ function placementFor(document: Document, state: PlacementState): Placement | nu
     titleMax: Math.round(budget.titleMax),
     utilitiesRight: utilitiesWidth > 0 ? Math.round(utilitiesRight) : null,
     cornerRight: cornerWidth > 0 ? Math.round(cornerRight) : null,
-    tabsCenter: parts.tabs === null ? null : Math.round(budget.center),
-    corridorWidth: parts.tabs === null ? null : Math.round(budget.boxWidth),
+    tabsBoxLeft,
+    corridorWidth,
+    capsuleWidth: paintedWidth,
+    capsuleOffset,
   }
 }
 
@@ -319,14 +411,22 @@ function pensFor(placement: Placement): Pen[] {
       variables: { [TOP_VAR]: `${top}px`, [RIGHT_VAR]: `${placement.cornerRight}px` },
     })
   }
-  if (tabs !== null && placement.tabsCenter !== null && placement.corridorWidth !== null) {
+  if (
+    tabs !== null
+    && placement.tabsBoxLeft !== null
+    && placement.corridorWidth !== null
+    && placement.capsuleWidth !== null
+    && placement.capsuleOffset !== null
+  ) {
     pens.push({
       element: tabs,
       attributes: [TABS_ATTR],
       variables: {
         [TOP_VAR]: `${top}px`,
-        [LEFT_VAR]: `${placement.tabsCenter}px`,
+        [LEFT_VAR]: `${placement.tabsBoxLeft}px`,
         [CORRIDOR_VAR]: `${placement.corridorWidth}px`,
+        [CAPSULE_WIDTH_VAR]: `${placement.capsuleWidth}px`,
+        [CAPSULE_OFFSET_VAR]: `${placement.capsuleOffset}px`,
       },
     })
   }
@@ -357,8 +457,9 @@ export function mountHeaderBand(
   let lastHeader: HTMLElement | null = null
   let lastTitle: HTMLElement | null = null
   let lastLeading: HTMLElement | null = null
+  let lastLeadingSignature = ''
   let stateHost: HTMLElement | null = null
-  const state: PlacementState = { titleInset: null, titleNatural: null }
+  const state: PlacementState = { titleInset: null, titleCap: 0, titleText: null, titleNatural: null }
   const overlay = overlayOf(document)
 
   const publishState = (header: HTMLElement | null, band: CaptionBand | null) => {
@@ -375,21 +476,38 @@ export function mountHeaderBand(
       const parts = headerParts(document)
       const leading = document.querySelector<HTMLElement>('[data-conversation-header-leading]')
       const signature = inputSignature(document, band, parts)
-      if (
-        signature !== settleSignature
-        || parts?.header !== lastHeader
+      const partsChanged = parts?.header !== lastHeader
         || parts?.title !== lastTitle
         || leading !== lastLeading
-      ) {
+      if (partsChanged) {
+        // The host swapped a node: the old pens belong to detached elements and
+        // the title inset has to be read again. This is the only path that
+        // tears the caption down; a width change never does.
         if (pens.length > 0) settlePens(pens, [])
         pens = []
         state.titleInset = null
+        state.titleCap = 0
+        state.titleText = null
         state.titleNatural = null
-        settleState = reduceCaptionSettleState(settleState, { type: 'inputsChanged', signature })
-        settleSignature = signature
         lastHeader = parts?.header ?? null
         lastTitle = parts?.title ?? null
         lastLeading = leading
+        lastLeadingSignature = leadingSignature(document, parts)
+        settleState = reduceCaptionSettleState(settleState, { type: 'inputsChanged', signature })
+        settleSignature = signature
+      } else {
+        const currentLeading = leadingSignature(document, parts)
+        if (currentLeading !== lastLeadingSignature) {
+          // The sidebar or the native menu moved: recapture the inset once.
+          state.titleInset = null
+          lastLeadingSignature = currentLeading
+        }
+        if (signature !== settleSignature) {
+          // A wider/narrower corridor restarts the placement accounting but
+          // keeps every marker and variable on the host nodes.
+          settleState = reduceCaptionSettleState(settleState, { type: 'inputsChanged', signature })
+          settleSignature = signature
+        }
       }
       const placement = placementFor(document, state)
       const changed = settlePens(pens, placement === null ? [] : pensFor(placement))
@@ -452,9 +570,12 @@ export function mountHeaderBand(
     lastHeader = null
     lastTitle = null
     lastLeading = null
+    lastLeadingSignature = ''
     settleSignature = ''
     settleState = INITIAL_CAPTION_SETTLE_STATE
     state.titleInset = null
+    state.titleCap = 0
+    state.titleText = null
     state.titleNatural = null
     lifecycle.dispose()
   }

@@ -29,10 +29,14 @@ body[data-dsh-deepclaude] {
   --dsc-selected: #edece8;
   --dsc-control: #f0f0ef;
   /* View tabs capsule: the track sits a shade below the control fill so the
-     white selected pill reads as raised; hover is the step in between. */
-  --dsc-segment-track: #efefee;
+     white selected pill reads as raised; hover is the step in between. The
+     edge is the one continuous hairline that makes the capsule's end caps
+     legible against the page, which a fill this close to the canvas cannot do
+     on its own. */
+  --dsc-segment-track: #ebebe9;
   --dsc-segment-pill: #ffffff;
   --dsc-segment-hover: #e7e7e5;
+  --dsc-segment-edge: rgb(0 0 0 / 14%);
   --dsc-segment-ink: #6b6b6b;
   --dsc-segment-ink-active: #1f1f1f;
   --dsc-code-bg: #f3f3f3;
@@ -243,10 +247,12 @@ body[data-dsh-deepclaude][data-ds-dark-theme] {
   --dsc-selected: #303030;
   --dsc-control: #2a2a2a;
   /* View tabs capsule, dark palette: the pill is lighter than the track, which
-     is what keeps the selected view raised instead of recessed. */
-  --dsc-segment-track: #232323;
+     is what keeps the selected view raised instead of recessed. The edge is a
+     low-alpha white hairline: the end caps need a boundary, not another fill. */
+  --dsc-segment-track: #262626;
   --dsc-segment-pill: #333333;
   --dsc-segment-hover: #2c2c2c;
+  --dsc-segment-edge: rgb(255 255 255 / 14%);
   --dsc-segment-ink: #a3a3a3;
   --dsc-segment-ink-active: #f2f2f2;
   --dsc-code-bg: #2a2a2a;

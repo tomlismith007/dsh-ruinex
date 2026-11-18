@@ -72,9 +72,11 @@ _Avoid_: "available space" — the corridor is a measured width, not a leftover.
 
 **视图胶囊 (View-tab capsule)**:
 The pill that holds the conversation and trajectory entries in the caption band:
-one track painted by the host's tablist and overflow anchor, with the selected
-entry raised as a filled pill. It is appearance only; the caption geometry layer
-owns its width and place ([ADR 0034](docs/adr/0034-view-tabs-budget-capsule.md)).
+one track painted by the theme on the measured row, with the host's tablist and
+overflow anchor sitting transparently inside it and the selected entry raised as
+a filled pill. It is appearance only; the caption geometry layer owns its width
+and place ([ADR 0034](docs/adr/0034-view-tabs-budget-capsule.md),
+[ADR 0035](docs/adr/0035-caption-measurement-and-single-capsule.md)).
 _Avoid_: "tab bar" for the capsule; "pill" for the whole track.
 
 **使用卡 (Usage card)**:

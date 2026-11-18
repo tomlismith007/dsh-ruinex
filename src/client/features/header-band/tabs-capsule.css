@@ -5,61 +5,68 @@
  * gated behind the Windows caption markers, so the sheet only paints on Windows
  * desktop; web and macOS keep the stock row. Geometry (where the row is and how
  * wide it measures) is owned by header-band.css — this sheet owns appearance
- * only, plus the one host default it has to clear: the row's left padding.
+ * only. The host's row padding is cleared there too, because the capsule offset
+ * is part of the measured box.
  *
- * The row is one track painted by two halves, spliced with no gap:
+ * The track is painted once, on the measured row's ::before, instead of on the
+ * host's two halves:
  *
  *   [data-dsc-header-band-tabs]            measured row, transparent (host's .tabs)
- *   ├── [role="tablist"]                   left half: track + 3px padding, square right end
+ *   ├── ::before                           one rounded track + one hairline edge
+ *   ├── [role="tablist"]                   left half, transparent: pills only
  *   │   └── [role="tab"][aria-selected]    inner pill, selected = solid fill
- *   └── :not([role="tablist"])             right half: track + 3px padding, square left end
+ *   └── :not([role="tablist"])             right half, transparent
  *       └── button[aria-haspopup="menu"]   the host's `...` launcher
  *
- * With no `...` the tablist is the row's only child, so :only-child closes the
- * right end and the capsule keeps its full radius. Both halves are direct
- * children of the row: the host wraps its `...` launcher in the menu anchor.
+ * Painting the track on two independent halves rounded only the outer ends and
+ * left a seam in the middle; a single surface gives the whole capsule one
+ * continuous edge, one shadow and no splice to drift at fractional DPR. The
+ * halves keep their layout (padding, gap, heights) exactly as before.
  *
  * Host defaults this sheet overrides (all selected by attribute or structure,
  * never by a hashed host class name):
  *   .tab         negative margin, 35px min-height, 10/9px padding, ::after underline
  *   .viewTabs    32px gap, wrapping, 25px min-height
- *   .tabs        8px left padding, 16px/20px gap, inline horizontal scrolling
  *   .viewsMore   22×22 box, -3px top margin
  *   conversation-header/mount.ts   overflow-x: auto and the 16px tablist gap
  *
- * The colours come from the five --dsc-segment-* tokens in tokens.ts; the
- * selected pill is deliberately lighter than the track in both palettes.
+ * The colours come from the five --dsc-segment-* tokens in tokens.ts plus the
+ * hairline edge; the selected pill is deliberately lighter than the track in
+ * both palettes.
  */
 
-/* The measured row stays transparent: the halves paint the track. Only the host
-   defaults that would leak into the capsule are cleared here — gap, box sizing
-   and overflow are already owned by header-band.css. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] {
-  padding: 0;
+/* The one track. Its width and offset come from the caption budget; the row is
+   the only box that spans the whole capsule, so it owns the surface. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs]::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: var(--dsc-band-capsule-offset, 0px);
+  width: var(--dsc-band-capsule-width, 0px);
+  border-radius: 999px !important;
+  background: var(--dsc-segment-track);
+  box-shadow: inset 0 0 0 1px var(--dsc-segment-edge);
+  pointer-events: none;
+  /* Above the host's non-positioned wrappers (the `...` menu root can carry a
+     small-radius surface of its own), but below the positioned pills. */
+  z-index: 0;
 }
 
-/* Left half. The right end stays square because the `...` half continues the
-   same fill; there is no border between them, so the splice cannot double up.
-   Height is a floor, not a fixed box: a larger label or font must grow the pill
-   instead of being clipped (spec user story 24). */
+/* Left half: layout only. The right end needs no radius because the track is
+   painted behind it. Height is a floor, not a fixed box: a larger label or font
+   must grow the pill instead of being clipped (spec user story 24). */
 html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > [role="tablist"] {
   display: flex;
   flex: none;
   flex-wrap: nowrap;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
   box-sizing: border-box;
-  min-height: 34px;
+  min-height: 32px;
   margin: 0;
   padding: 3px;
   border: 0;
-  border-radius: 999px 0 0 999px;
-  background: var(--dsc-segment-track);
-}
-
-/* No `...` launcher: the tablist is the whole capsule. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > [role="tablist"]:only-child {
-  border-radius: 999px;
+  background: transparent;
 }
 
 /* A view pill. The host keeps role, aria state, click handler, tooltip and
@@ -71,7 +78,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [da
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  min-height: 28px;
+  min-height: 26px;
   margin: 0;
   padding: 0 10px;
   border: 0;
@@ -111,19 +118,27 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [da
   background: var(--dsc-segment-hover);
 }
 
-/* Right half. Its left end stays square so the two fills read as one track. */
+/* Right half: layout only, like the left half. */
 html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > :not([role="tablist"]) {
   display: flex;
   flex: none;
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  min-height: 34px;
+  min-height: 32px;
   margin: 0;
   padding: 3px;
   border: 0;
-  border-radius: 0 999px 999px 0;
-  background: var(--dsc-segment-track);
+  background: transparent !important;
+}
+
+/* The `...` side can carry a host wrapper surface of its own (a 36px box with
+   the host's small radius). It must never paint over the capsule's end cap;
+   the button keeps its own fill and hover above the track. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > :not([role="tablist"]) *:not(button[aria-haspopup="menu"]) {
+  background: transparent !important;
+  background-image: none !important;
+  border-radius: 0 !important;
 }
 
 /* `...` is a pill the same height as a view. Its colour stays host-owned: the
@@ -131,15 +146,16 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [da
    into the menu, and that cue has to survive. The box stays fixed because the
    icon is, so the pill's rhythm cannot drift with the label font. */
 html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > :not([role="tablist"]) button[aria-haspopup="menu"] {
+  position: relative;
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  width: 28px;
-  height: 28px;
-  min-width: 28px;
-  min-height: 28px;
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
   margin: 0;
   padding: 0;
   border: 0;

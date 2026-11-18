@@ -37,13 +37,20 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div >
 
 /* With the flow pieces fixed, the header is only the line below the caption
    row. The host's 76/48px minimum would otherwise leave an empty strip above
-   the transcript. */
+   the transcript. A placed band draws no rule under the capsule: a full-width
+   straight line 3px below a pill is what makes it read as a toolbar. The host
+   rows keep their dividers whenever the band falls back. */
 body[data-dsh-deepclaude] [data-slot="conversation.header"] > header[data-dsc-header-band] {
   box-sizing: border-box;
   height: 0 !important;
   min-height: 0 !important;
   padding-block: 0 !important;
-  border-bottom: 1px solid var(--dsc-border);
+  border-bottom: 0 !important;
+}
+
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="conversation.header"]:has(> header[data-dsc-header-band]),
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="conversation.header"]:has(> header[data-dsc-header-band]) [data-slot="conversation.session.header"] {
+  border-bottom-color: transparent !important;
 }
 
 /* The title, utilities and corner keep taking the pointer and stay out of the
@@ -86,9 +93,11 @@ body[data-dsh-deepclaude] [data-dsc-header-band-corner] {
   transform: translateY(-50%) !important;
 }
 
-/* The measured box is exactly the corridor wide and centred on the capsule, so
-   the host's own budget reads the corridor and never the visible count. The
-   visual capsule is the box's centred content. */
+/* The measured box is exactly the corridor wide and starts on the capsule's
+   box, so the host's own budget reads the corridor and never the visible count.
+   The capsule itself is the box's offset content: both the box and the offset
+   are whole pixels, so a drag cannot alternate the capsule between half-pixel
+   positions. */
 body[data-dsh-deepclaude] [data-dsc-header-band-tabs] {
   top: var(--dsc-band-top) !important;
   left: var(--dsc-band-left) !important;
@@ -96,12 +105,13 @@ body[data-dsh-deepclaude] [data-dsc-header-band-tabs] {
   max-width: none !important;
   display: flex !important;
   flex-wrap: nowrap !important;
-  align-items: center !important;
-  justify-content: center !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
   gap: 0 !important;
+  padding: 0 0 0 var(--dsc-band-capsule-offset, 0px) !important;
   box-sizing: border-box;
   overflow: visible !important;
-  transform: translate(-50%, -50%) !important;
+  transform: translateY(-50%) !important;
 }
 
 body[data-dsh-deepclaude] [data-dsc-header-band-tabs] > * {

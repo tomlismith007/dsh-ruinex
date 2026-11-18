@@ -4,6 +4,11 @@ status: accepted
 
 # The view-tab row is measured at the caption corridor's width
 
+> Amended by [ADR 0035](0035-caption-measurement-and-single-capsule.md): the
+> corridor, the three layers and the capsule ownership are unchanged; the band
+> no longer tears down on a resize, and the track is painted once on the
+> measured row.
+
 The host decides how many views its tab row shows from that row's own
 `clientWidth` (`floor((width - 48) / 120)`, at least one). The caption band gave
 the row `width: max-content`, so the host measured the one or two entries that
