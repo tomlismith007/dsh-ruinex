@@ -2042,3 +2042,180 @@ test('a panel without a host handle keeps its own presses', () => {
   dispose()
 })
 
+test('a surface collapsed to zero width hides the fixed panes until it has room again', async () => {
+  const dom = new JSDOM(`<!doctype html><html lang="en"><head></head><body data-dsh-deepclaude="true">
+    <div data-sidebar-right-session="s1">
+      <div data-sidebar-right-panel="push" data-sidebar-right-open>
+        <div data-dockkit-surface>
+          <div data-dockkit-content="t1">
+            <div data-dockkit-float-grip><span data-dockkit-float-title>Terminal</span><button type="button" data-dockkit-float-close>x</button></div>
+            <div data-terminal><pre>t</pre></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body></html>`)
+  const document = dom.window.document
+  const surface = document.querySelector<HTMLElement>('[data-dockkit-surface]')
+  const panel = document.querySelector<HTMLElement>('[data-sidebar-right-panel]')
+  assert.ok(surface)
+  assert.ok(panel)
+  if (surface === null || panel === null) return
+  const box = { x: 600, y: 40, width: 600, height: 800, top: 40, left: 600, right: 1200, bottom: 840 }
+  surface.getBoundingClientRect = (() => ({ ...box, toJSON: () => box })) as unknown as () => DOMRect
+
+  const records = [{ sessionId: 's1', tabId: 't1', kind: 'terminal' }] as const
+  const port: SidebarRightPort = {
+    openTabs: { getSnapshot: () => records },
+    openTab() {},
+    focus() {},
+    float(tab) {
+      document.querySelector<HTMLElement>(`[data-dockkit-content="${tab}"]`)?.setAttribute('data-dockkit-float', `pane-${tab}`)
+    },
+    dock(pane) {
+      document.querySelector(`[data-dockkit-float="${pane}"]`)?.removeAttribute('data-dockkit-float')
+    },
+  }
+
+  const scope = globalThis as unknown as Record<string, unknown>
+  const globals = ['window', 'document', 'MutationObserver', 'Element', 'HTMLElement', 'Node', 'AbortController', 'requestAnimationFrame', 'cancelAnimationFrame'] as const
+  const saved = globals.map(name => [name, scope[name]] as const)
+  const failures: unknown[] = []
+  const capture = (error: unknown) => { failures.push(error) }
+  scope.window = dom.window
+  scope.document = document
+  scope.MutationObserver = dom.window.MutationObserver
+  scope.Element = dom.window.Element
+  scope.HTMLElement = dom.window.HTMLElement
+  scope.Node = dom.window.Node
+  scope.AbortController = dom.window.AbortController
+  scope.requestAnimationFrame = (callback: (time: number) => void) => setTimeout(() => callback(0), 0)
+  scope.cancelAnimationFrame = (handle: number) => clearTimeout(handle)
+  dom.window.requestAnimationFrame = (callback: (time: number) => void) => setTimeout(() => callback(0), 0) as unknown as number
+  dom.window.cancelAnimationFrame = (handle: number) => clearTimeout(handle)
+  let dispose = () => {}
+  try {
+    dispose = mountRightPanes(port, document, capture)
+    await new Promise(resolve => setTimeout(resolve, 30))
+    assert.deepEqual(failures, [])
+    assert.equal(document.querySelectorAll('[data-dsc-pane]').length, 1)
+    assert.equal(panel.hasAttribute('data-dsc-panes-empty'), false)
+
+    /* The host's `computeColumns` can drop the right track to zero while the
+       panel is still open. A pane is `position: fixed`, so leaving its last
+       rectangle behind paints it over the centre column. */
+    box.width = 0
+    box.right = box.x
+    dom.window.dispatchEvent(new dom.window.Event('resize'))
+    await new Promise(resolve => setTimeout(resolve, 30))
+    assert.equal(panel.hasAttribute('data-dsc-panes-empty'), true, 'a zero-width surface marks the pane layer empty')
+
+    box.width = 600
+    box.right = box.x + 600
+    dom.window.dispatchEvent(new dom.window.Event('resize'))
+    await new Promise(resolve => setTimeout(resolve, 30))
+    assert.deepEqual(failures, [])
+    assert.equal(panel.hasAttribute('data-dsc-panes-empty'), false, 'room returns the layer to the card')
+    assert.equal(document.querySelectorAll('[data-dsc-pane]').length, 1)
+  } finally {
+    dispose()
+    for (const [name, value] of saved) scope[name] = value
+  }
+})
+
+test('a resize across the compact threshold flips the Files layout once per direction', async () => {
+  const dom = new JSDOM(`<!doctype html><html lang="en"><head></head><body data-dsh-deepclaude="true">
+    <div data-sidebar-right-session="s1">
+      <div data-sidebar-right-panel="push" data-sidebar-right-open>
+        <div data-dockkit-surface>
+          <div data-dockkit-content="files">
+            <div data-dockkit-float-grip><span data-dockkit-float-title>Files</span><button type="button" data-dockkit-float-close>x</button></div>
+            <div data-files-root>
+              <div data-dsc-files-header><span data-files-path="D:\\repo">D:\\repo</span></div>
+              <div data-files-body>
+                <div data-files-entry="file" data-files-path="README.md"><button>README.md</button></div>
+              </div>
+              <div data-dsc-files-landing>Choose a file</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body></html>`)
+  const document = dom.window.document
+  const surface = document.querySelector<HTMLElement>('[data-dockkit-surface]')
+  const root = document.querySelector<HTMLElement>('[data-files-root]')
+  assert.ok(surface)
+  assert.ok(root)
+  if (surface === null || root === null) return
+  const box = { x: 600, y: 40, width: 600, height: 800, top: 40, left: 600, right: 1200, bottom: 840 }
+  surface.getBoundingClientRect = (() => ({ ...box, toJSON: () => box })) as unknown as () => DOMRect
+
+  const records = [{ sessionId: 's1', tabId: 'files', kind: 'files' }] as const
+  const port: SidebarRightPort = {
+    openTabs: { getSnapshot: () => records },
+    openTab() {},
+    focus() {},
+    float(tab) {
+      document.querySelector<HTMLElement>(`[data-dockkit-content="${tab}"]`)?.setAttribute('data-dockkit-float', `pane-${tab}`)
+    },
+    dock(pane) {
+      document.querySelector(`[data-dockkit-float="${pane}"]`)?.removeAttribute('data-dockkit-float')
+    },
+  }
+
+  const scope = globalThis as unknown as Record<string, unknown>
+  const globals = ['window', 'document', 'MutationObserver', 'Element', 'HTMLElement', 'Node', 'AbortController', 'requestAnimationFrame', 'cancelAnimationFrame'] as const
+  const saved = globals.map(name => [name, scope[name]] as const)
+  const failures: unknown[] = []
+  const capture = (error: unknown) => { failures.push(error) }
+  scope.window = dom.window
+  scope.document = document
+  scope.MutationObserver = dom.window.MutationObserver
+  scope.Element = dom.window.Element
+  scope.HTMLElement = dom.window.HTMLElement
+  scope.Node = dom.window.Node
+  scope.AbortController = dom.window.AbortController
+  scope.requestAnimationFrame = (callback: (time: number) => void) => setTimeout(() => callback(0), 0)
+  scope.cancelAnimationFrame = (handle: number) => clearTimeout(handle)
+  dom.window.requestAnimationFrame = (callback: (time: number) => void) => setTimeout(() => callback(0), 0) as unknown as number
+  dom.window.cancelAnimationFrame = (handle: number) => clearTimeout(handle)
+  let dispose = () => {}
+  try {
+    dispose = mountRightPanes(port, document, capture)
+    await new Promise(resolve => setTimeout(resolve, 30))
+    assert.deepEqual(failures, [])
+
+    const at = async (width: number) => {
+      box.width = width
+      box.right = box.x + width
+      dom.window.dispatchEvent(new dom.window.Event('resize'))
+      await new Promise(resolve => setTimeout(resolve, 30))
+      return root.hasAttribute('data-dsc-files-compact')
+    }
+    const sweep = async (widths: readonly number[]) => {
+      let flips = 0
+      let last = root.hasAttribute('data-dsc-files-compact')
+      for (const width of widths) {
+        const now = await at(width)
+        if (now !== last) flips += 1
+        last = now
+      }
+      return flips
+    }
+
+    assert.equal(root.hasAttribute('data-dsc-files-compact'), false, 'a wide card keeps the two halves')
+    const down = await sweep([500, 440, 420, 419, 400, 300])
+    assert.equal(down, 1, 'one-way narrowing flips the layout once, at the 420px threshold')
+    assert.equal(root.hasAttribute('data-dsc-files-compact'), true)
+    const up = await sweep([400, 419, 420, 440, 500, 600])
+    assert.equal(up, 1, 'one-way widening flips it back once')
+    assert.equal(root.hasAttribute('data-dsc-files-compact'), false)
+    assert.equal(surface.hasAttribute('data-dsc-pane-motion'), false, 'a resize draws no takeover motion')
+    assert.deepEqual(failures, [])
+  } finally {
+    dispose()
+    for (const [name, value] of saved) scope[name] = value
+  }
+})
+

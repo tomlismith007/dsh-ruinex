@@ -12,6 +12,7 @@ Current behavior is defined by [requirements.md](../requirements.md) and [owners
 | `fixtures/transcript-fixture.html` | release notes | Transcript, code card, table, blockquote, running line. |
 | `fixtures/hero-fixture.html` | release notes | Blank-session hero, seat, workspace row, workbench fill. |
 | `fixtures/right-panel-fixture.html` | archived right-panel analysis; release notes | Dock/float geometry and pane/card modes. |
+| `fixtures/right-panel-resize.html` | [ADR 0036](../adr/0036-right-panel-resize-follows-the-host.md); [ADR 0027](../adr/0027-preview-tree-leading-edge.md) amendment | The host's `computeColumns` column math, the 1024 px left-sidebar collapse, the 768 px auto-fullscreen and the zero-room track, with one recorded snapshot per width step (`?mode=host\|theme`, `?tabs=files`, `?left=forceopen`, `?widths=…`). |
 | `fixtures/work-steps-fixture.html` | release notes | A settled turn's process group closed with the counted sentence, the same group opened by the reader (`#open`), a running turn (`#running`), the folded form under the host's own presentation (`#off`) and the dark palette (`#dark`). |
 | `fixtures/thinking-row-fixture.html` | ADR 0020 | A running thinking row opens, settled rows close, `#off` restores the host card, `#dark` swaps the palette, and `#debug` prints computed border, radius, fill, indent, cap and overflow. |
 

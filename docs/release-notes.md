@@ -2,6 +2,35 @@
 
 Date: 2026-11-03. Host baseline: DSH Desktop `0.2.1-rc.5`. Status: v1 implemented; the header real-host pass is complete; the right-panel and transcript ports are code- and harness-verified. Windows Supported, macOS Best-effort/unverified, DSH Web out of scope.
 
+## Right panel resize (2026-11-17)
+
+- **Why it flashed** — the host's column math (`computeColumns`) sizes the
+  right panel from the window and has three hard, un-hysteresised thresholds:
+  at 1024 px an expanded left sidebar auto-collapses and the panel gains its
+  280 px in one frame; below 768 px the panel becomes a `100vw` fullscreen
+  overlay; and when the window can no longer afford the track the panel's width
+  goes to 0 while it stays open. Shrinking 1140 → 700 px crosses all three, so
+  the card and its panes repaint several times in a short drag.
+- **Zero room paints nothing** — the pane layer now marks the panel
+  `data-dsc-panes-empty` when the surface has no area; the sheet hides the
+  panes and seams and the surface, whose hairline and shadow were the only paint
+  left on a zero-width card. The 8 px inset stays: it is not part of the width
+  the host writes, and restoring it inside the measuring pass would skew that
+  pass. A fixed pane is no longer left at its last rectangle over the centre
+  column.
+- **Leading tree follows the host mode** — the preview navigator's leading-edge
+  rules key on `data-files-navigator-mode` (`push`/`overlay`) instead of
+  `@media (width >= 768px)`. A full-screen panel below 768 px is ~100vw wide and
+  now keeps the leading tree instead of snapping back to the host's small-pane
+  layout on the same frame the host expands it.
+- **Unchanged** — the host keeps the panel's width and its jumps (ADR 0036);
+  the theme adds no width transition, debounce or second layout decision, and a
+  resize still writes no takeover motion (ADR 0009). The 420 px compact rule
+  (ADR 0008) remains the only width-driven layout in the theme.
+- **Evidence** — `docs/evidence/fixtures/right-panel-resize.html` reproduces
+  the host's column math and records one snapshot per width step; the resize
+  behaviour is pinned by two new `tests/right-panel.test.ts` cases.
+
 ## Running line names the call (2026-11-15)
 
 - **Wording** — the line now reads the host chat target instead of only the

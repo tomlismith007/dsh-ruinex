@@ -31,3 +31,19 @@ The theme still does not float the Files tab set, call `openTab('files')`, adopt
 - If a future host draws the navigator on the leading edge itself, the CSS still paints the same box and the adapter's mirror becomes redundant; removing the adapter and its sheet restores the host behavior.
 
 Considered options: a new plugin button in the strip (rejected: it appears abruptly when a preview replaces the Files page, and duplicates a mark the tab already owns); reparenting the navigator into the strip or leading edge (rejected: it is a React-owned node and its host handlers assume their current owner); a second toggle with its own store (rejected: two owners for one open state); CSS-only placement while leaving the host toggle in the document header (rejected: it does not make the persistent Files mark the switch); changing the host package (rejected: this package is a theme layer and must survive host updates).
+
+## Amendment (2026-11-17)
+
+The 768 px viewport gate is gone. It was written for a host that kept the panel
+in its grid at every window size, but DSH 0.2.2 auto-fullscreens the right panel
+below 768 px: the pane is then ~100vw while the viewport is narrow, and the
+media query dropped the full-screen card back to the host's small-pane layout in
+the same frame the host expanded it. Measured in
+`docs/evidence/fixtures/right-panel-resize.html` at a 760 px window, the
+navigator computed `order: 0; position: static; width: 744px` before the change
+and `order: -1; position: relative; width: 240px` after it.
+
+The condition is now the host's own navigator mode: the `push`/`overlay` boxes
+take the leading edge wherever they are drawn, and `fill` keeps the host's
+whole-content layout. The host already chooses the mode by pane width, and the
+mode is what the rules were really about ([ADR 0036](0036-right-panel-resize-follows-the-host.md)).

@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>Right panel resize fixture</title>
+<style>
+  /* The host shell, reduced to the boxes the right panel is measured against.
+     The column math below is the host's own `computeColumns` + `setViewportWidth`
+     (AppFrame module of the shipped asar); the theme only dresses the card. */
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; background: #fff; color: #0b0b0b; }
+  #stage { height: 100vh; }
+  #frame {
+    box-sizing: border-box;
+    height: 100%;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    position: relative;
+    overflow: hidden;
+    background: #fff;
+  }
+  #sidebarCol { grid-area: 1 / 1; min-width: 0; overflow: hidden; background: #f2f2f1; }
+  #centerCol { grid-area: 1 / 2; min-width: 0; padding: 16px 24px; background: #fff; }
+  #rightbarCol { grid-area: 1 / 3; min-width: 0; position: relative; overflow: visible; background: #f7f7f7; }
+  #panel { position: absolute; top: 0; bottom: 0; right: 0; display: flex; flex-direction: column; overflow: clip; --files-navigator-width: 240px; }
+  [data-sidebar-right-session] { display: flex; flex: 1; min-width: 0; min-height: 0; }
+  [data-dockkit-surface] { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; position: relative; }
+  [data-dockkit-strip] { display: flex; align-items: center; flex: none; }
+  [data-dockkit-pane] { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  [data-dockkit-content] { display: flex; flex-direction: column; min-height: 0; }
+  /* DockKit turns a floated leaf into a viewport-fixed window; the theme writes
+     the four viewport coordinates on top of that box. */
+  [data-dockkit-content][data-dockkit-float] { position: fixed; }
+  [data-dockkit-float-grip] { display: flex; align-items: center; gap: 2px; flex: none; }
+  [data-dockkit-float-title] { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  [data-files-root] { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  [data-files-body] { flex: 1; overflow: auto; }
+  #report { position: fixed; inset: auto 8px 8px 8px; max-height: 45vh; overflow: auto; margin: 0; padding: 8px; background: #0b0b0b; color: #d8ffd8; font: 11px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; z-index: 9999; }
+</style>
+</head>
+<body data-dsh-deepclaude="true">
+<div data-slot="root"><div id="stage"><div id="frame" class="fixture_frame">
+  <div id="sidebarCol" class="fixture_sidebarCol"></div>
+  <main id="centerCol" class="fixture_centerCol">
+    <p>宿主近似：本文件复刻宿主的列宽计算与三个阈值，只用来量右栏。</p>
+  </main>
+  <div id="rightbarCol" class="fixture_rightbarCol">
+    <div data-sidebar-right-session="fixture">
+      <aside id="panel" data-sidebar-right-panel="push" data-sidebar-right-open>
+        <div id="surface" data-dockkit-surface>
+          <div data-dockkit-strip>
+            <button type="button" data-dockkit-tab="files" aria-selected="true" data-dsc-files-tab>
+              <span data-dockkit-tab-title><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 2h6l4 4v8H3z"/></svg>文件</span>
+            </button>
+            <button type="button" data-dockkit-tab="terminal" aria-selected="false">
+              <span data-dockkit-tab-title><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="3" width="12" height="10" rx="1.5"/></svg>终端</span>
+            </button>
+            <button type="button" data-dockkit-tab="browser" aria-selected="false">
+              <span data-dockkit-tab-title><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="6"/></svg>浏览器</span>
+            </button>
+          </div>
+          <div data-dockkit-host>
+            <div data-dockkit-content="files">
+              <div data-dockkit-float-grip>
+                <span data-dockkit-float-title>文件</span>
+                <button type="button" data-dockkit-float-close aria-label="关闭"></button>
+              </div>
+              <div data-files-root>
+                <div data-dsc-files-header><span data-files-path title="D:/dsh-deepclaude">dsh-deepclaude</span></div>
+                <div data-files-body>
+                  <div data-files-entry="directory"><button type="button" aria-expanded="true"><span>src</span></button></div>
+                  <div data-files-entry="file"><button type="button"><span>package.json</span></button></div>
+                  <div data-files-entry="file"><button type="button"><span>README.md</span></button></div>
+                </div>
+                <div data-dsc-files-landing>选择一个文件</div>
+              </div>
+            </div>
+            <div data-dockkit-content="terminal">
+              <div data-dockkit-float-grip>
+                <span data-dockkit-float-title>终端</span>
+                <button type="button" data-dockkit-float-close aria-label="关闭"></button>
+              </div>
+              <div data-terminal><pre>PS D:\dsh-deepclaude&gt; npm run check</pre></div>
+            </div>
+            <div data-dockkit-content="browser">
+              <div data-dockkit-float-grip>
+                <span data-dockkit-float-title>浏览器</span>
+                <button type="button" data-dockkit-float-close aria-label="关闭"></button>
+              </div>
+              <div data-browser><div data-browser-page>页面内容</div></div>
+            </div>
+            <div data-dockkit-content="preview">
+              <div data-dockkit-float-grip>
+                <span data-dockkit-float-title>README.md</span>
+                <button type="button" data-dockkit-float-close aria-label="关闭"></button>
+              </div>
+              <div data-textpreview-content>
+                <div data-textpreview-document>预览正文</div>
+                <aside data-files-navigator="pane" data-files-navigator-mode="push" data-files-root="D:\\dsh-deepclaude">
+                  <button type="button" data-files-navigator-toggle aria-expanded="true">隐藏文件树</button>
+                  <div data-files-navigator-resize></div>
+                  <div data-files-body></div>
+                </aside>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+</div></div></div>
+<pre id="report">booting</pre>
+<script>
+  window.__ModuleLoader__ = { load(entry) { window.__dshThemeEntry = entry } }
+  window.addEventListener('error', event => {
+    document.title = 'ERR ' + String(event.error?.stack ?? event.message).slice(0, 400)
+  })
+  const jsx = (type, props, key) => {
+    const { children, ...rest } = props ?? {}
+    if (key !== undefined) rest.key = key
+    return { type, props: rest, children }
+  }
+  window.__dshRequire = id => {
+    if (id === 'react') return { createElement: jsx, Fragment: 'fragment' }
+    if (id === 'react-dom') return { createPortal: children => children, flushSync: run => run() }
+    if (id === 'react-dom/client') return { createRoot: () => ({ render() {}, unmount() {} }) }
+    if (id === 'react/jsx-runtime') return { Fragment: 'fragment', jsx, jsxs: jsx }
+    if (id === '@deepseek-ai/cordis') return { symbols: { original: Symbol('original') } }
+    throw new Error('unexpected external module: ' + id)
+  }
+</script>
+<script>
+  /* ---------------------------------------------------------------- host ---- */
+  /* Reproduced from the host's AppFrame module (D:/dsh/resources/app.asar):
+     `computeColumns`, `setViewportWidth`'s narrow resets, the 768 auto-fullscreen
+     and the inline panel width. The numbers here are the host's; the fixture is
+     only a stand-in for the window that carries them. One deviation: the
+     fullscreen panel takes the stage width instead of `100vw`, so the sweep can
+     run inside a fixed browser window. The viewport-keyed media queries are
+     therefore not exercised by `?widths`; open the page at a window below 768px
+     to check them. */
+  const RATIO = 0.7
+  const clampWidth = (px, min, max) => Math.min(max, Math.max(min, Math.round(px)))
+  function computeColumns(viewport, sidebar, rightbar) {
+    const s = sidebar === 0 ? 0 : clampWidth(sidebar, 264, 420)
+    const available = viewport - s - 400
+    const r = rightbar === 0 || available < 300 ? 0
+      : Math.min(available, clampWidth(rightbar, 300, viewport * RATIO))
+    return { sidebar: s, center: Math.max(0, viewport - s - r), rightbar: r }
+  }
+
+  const params = new URLSearchParams(location.search)
+  const mode = params.get('mode') === 'host' ? 'host' : 'theme'
+  const left = params.get('left') ?? 'open'
+  const frame = document.getElementById('frame')
+  const stage = document.getElementById('stage')
+  const sidebarCol = document.getElementById('sidebarCol')
+  const centerCol = document.getElementById('centerCol')
+  const rightbarCol = document.getElementById('rightbarCol')
+  const panel = document.getElementById('panel')
+  const surface = document.getElementById('surface')
+  const report = document.getElementById('report')
+
+  if (mode === 'host') {
+    // 0.2.2's frame class identifies a build whose Files navigator is host-owned.
+    frame.className = 'mP3x-q_frame'
+    sidebarCol.className = 'mP3x-q_sidebarCol'
+    centerCol.className = 'mP3x-q_centerCol'
+    rightbarCol.className = 'mP3x-q_rightbarCol'
+  } else {
+    // An unlisted frame class keeps the theme's own Files tiling path live, and
+    // removes the preview so the navigator cannot flip it into host mode.
+    document.querySelector('[data-dockkit-content="preview"]').remove()
+  }
+  document.documentElement.toggleAttribute('data-windows-titlebar', params.get('win') === '1')
+
+  let viewport = Number(params.get('width') ?? 1280)
+  let userWidth = 280
+  let userCollapsed = left === 'closed'
+  let narrowExpanded = false
+  let previousViewport = viewport
+  let pref = Math.round(viewport * 0.45)
+
+  const applyWidth = next => {
+    const width = Math.max(320, Math.round(next))
+    if (previousViewport !== width) {
+      if ((previousViewport < 1024) !== (width < 1024) || (previousViewport < 768) !== (width < 768)) {
+        narrowExpanded = false
+      }
+      previousViewport = width
+    }
+    /* `forceopen` is the reader who expands the left sidebar again in the
+       host's narrow mode; without it the host keeps it collapsed and the
+       right track never loses its room. */
+    if (left === 'forceopen' && width < 1024) narrowExpanded = true
+    viewport = width
+    stage.style.width = width + 'px'
+    const narrow = width < 1024
+    const collapsed = narrow ? !narrowExpanded : userCollapsed
+    const normal = computeColumns(width, collapsed ? 0 : userWidth, pref)
+    const autoFullscreen = width < 768
+    const track = !autoFullscreen
+    const rightbarMax = track ? clampWidth(pref, 300, width * RATIO) : 0
+    frame.style.gridTemplateColumns = `${normal.sidebar}px minmax(${track ? 400 : 0}px, 1fr) minmax(0px, ${rightbarMax}px)`
+    sidebarCol.style.display = collapsed ? 'none' : ''
+    panel.style.width = (autoFullscreen ? width : normal.rightbar) + 'px'
+    panel.setAttribute('data-sidebar-right-panel', autoFullscreen ? 'fullscreen' : 'push')
+    frame.toggleAttribute('data-rightbar-collapsed', !track || normal.rightbar === 0)
+    frame.toggleAttribute('data-rightbar-fullscreen', autoFullscreen)
+    rightbarCol.style.visibility = normal.rightbar === 0 && !autoFullscreen ? 'hidden' : ''
+    return { width, narrow, collapsed, autoFullscreen, normal }
+  }
+
+  /* --------------------------------------------------------------- mocks ---- */
+  const allFeatures = Object.fromEntries(
+    ['sidebar', 'right-panel', 'new-session', 'conversation', 'tool-calls', 'statistics', 'composer-pet',
+     'composer-stats', 'context-panel', 'hero-ripples'].map(id => [id, id !== 'composer-stats']),
+  )
+  const formValue = {
+    enabled: true, density: 'comfortable', features: allFeatures, accent: '#4d6bfe', radius: 8, font: '',
+    appearance: { canvas: '', sidebar: '' },
+    fonts: { uiLatin: '', uiCjk: '', code: '' },
+    view: { showEmptyGroups: true, groupByStatus: true, showHeaderSubagents: true, showHeaderTeam: true,
+      showHeaderJobs: true, showSidebarBrand: true, showModelIcons: true, showApiBalance: true,
+      expandConversationProcess: true },
+    personalization: { petStyle: 'claude', runningStyle: 'claude', replySignatureStyle: 'claude', greetingStyle: 'claude', greetingName: '' },
+  }
+  const form = { getSnapshot: () => ({ value: formValue }), subscribe: () => () => {}, set: () => true }
+  const store = snapshot => ({ getSnapshot: () => snapshot, subscribe: () => () => {} })
+  const onlyFiles = params.get('tabs') === 'files'
+  const records = [
+    { sessionId: 'fixture', tabId: 'files', kind: 'files' },
+    ...(onlyFiles ? [] : [
+      { sessionId: 'fixture', tabId: 'terminal', kind: 'terminal' },
+      { sessionId: 'fixture', tabId: 'browser', kind: 'browser' },
+    ]),
+    ...(mode === 'host' ? [{ sessionId: 'fixture', tabId: 'preview', kind: 'text', contentId: 'dsh-resource://file/D:/dsh-deepclaude/README.md' }] : []),
+  ]
+  const tabs = { getSnapshot: () => records, subscribe: () => () => {} }
+  const hostFloat = (tabId, float) => {
+    const node = document.querySelector('[data-dockkit-content="' + tabId + '"]')
+    if (node === null) throw new Error('fixture: no dock content for ' + tabId)
+    if (float) node.setAttribute('data-dockkit-float', 'pane-' + tabId)
+    else node.removeAttribute('data-dockkit-float')
+  }
+  const ctx = {
+    effect(run) { const dispose = run(); if (typeof dispose === 'function') (window.__themeDisposers ??= []).push(dispose) },
+    inject(...args) {
+      const callback = args.find(argument => typeof argument === 'function')
+      const dispose = callback?.(ctx)
+      return typeof dispose === 'function' ? dispose : () => {}
+    },
+    logger: { error: (...args) => { (window.__themeErrors ??= []).push(args.map(a => String(a?.message ?? a)).join(' ')); console.error('theme error', ...args) } },
+    configForms: { get: id => (id === 'ui-skin-deepclaude' || id === 'ui-skin-ccd-style' ? form : undefined) },
+    sessions: { list: store({ ids: ['fixture'], byId: { fixture: { displayTitle: 'Fixture', updatedAt: 1 } } }) },
+    workspaces: { list: store({ items: [], pinnedSessionIds: [] }) },
+    uiSession: { currentSessionId: 'fixture', sessionStatus: store(new Map()) },
+    slots: { entriesOfSlot: () => [], subscribe: () => () => {}, inject: () => () => {}, register: () => () => {} },
+    theme: { overrideTokens: () => () => {} },
+    locale: { register: () => {}, bind: () => key => key },
+    layout: { selectPanel: () => {}, beginNavigation: () => {} },
+    uiWorkspace: { startSession: () => {} },
+    sidebarRight: {
+      openTab: () => {}, openResource: () => {}, openTabs: tabs, focus: () => {}, close: () => {},
+      toggleExpanded: () => {}, isExpanded: () => true,
+      float: tabId => hostFloat(tabId, true),
+      dock: pane => hostFloat(String(pane).replace(/^pane-/u, ''), false),
+    },
+    sidebarRightTabs: { get: kind => ({ id: kind }) },
+    betterSidebar: { version: '0.28.2', features: [] },
+  }
+
+  /* ------------------------------------------------------------ recorder ---- */
+  const round = value => Math.round(value * 10) / 10
+  const box = node => {
+    const r = node.getBoundingClientRect()
+    return { x: round(r.left), y: round(r.top), w: round(r.width), h: round(r.height) }
+  }
+  const snapshot = () => {
+    const s = box(surface)
+    const panes = [...surface.querySelectorAll('[data-dsc-pane]')].map(node => {
+      const r = box(node)
+      return {
+        tab: node.getAttribute('data-dockkit-content'),
+        box: r,
+        outside: r.w > 0 && (r.x < s.x - 1 || r.x + r.w > s.x + s.w + 1 || r.y < s.y - 1 || r.y + r.h > s.y + s.h + 1),
+      }
+    })
+    const filesRoots = [...surface.querySelectorAll('[data-files-root]')]
+    const navigator = surface.querySelector('[data-files-navigator]')
+    const navigatorStyle = navigator === null ? null : (() => {
+      const css = getComputedStyle(navigator)
+      const seam = navigator.querySelector('[data-files-navigator-resize]')
+      return { order: css.order, position: css.position, width: css.width, inset: css.inset, seam: seam === null ? null : getComputedStyle(seam).display }
+    })()
+    return {
+      panel: box(panel),
+      surface: s,
+      frameX: box(frame).x,
+      rightbar: box(rightbarCol),
+      scrollX: window.scrollX,
+      navigator: navigatorStyle,
+      grid: getComputedStyle(frame).gridTemplateColumns,
+      left: sidebarCol.getBoundingClientRect().width,
+      mode: panel.getAttribute('data-sidebar-right-panel'),
+      open: panel.hasAttribute('data-sidebar-right-open'),
+      collapsed: frame.hasAttribute('data-rightbar-collapsed'),
+      fullscreen: frame.hasAttribute('data-rightbar-fullscreen'),
+      panes: surface.getAttribute('data-dsc-panes'),
+      compact: filesRoots.filter(node => node.hasAttribute('data-dsc-files-compact')).length,
+      tree: filesRoots.map(node => node.getAttribute('data-dsc-files-tree') ?? '-').join('|'),
+      motion: surface.hasAttribute('data-dsc-pane-motion'),
+      treeWidth: filesRoots.map(node => node.style.getPropertyValue('--dsc-rp-files-tree-width')).join('|'),
+      outside: panes.filter(pane => pane.outside).length,
+      visible: [...surface.querySelectorAll('[data-dsc-pane]')]
+        .filter(node => getComputedStyle(node).display !== 'none').length,
+      empty: panel.hasAttribute('data-dsc-panes-empty'),
+      paneBoxes: panes.map(pane => pane.tab + ':' + [pane.box.x, pane.box.y, pane.box.w, pane.box.h].join(',')),
+    }
+  }
+
+  let writes = 0
+  let counting = false
+  const observer = new MutationObserver(list => { if (counting) writes += list.length })
+  observer.observe(frame, { attributes: true, subtree: true, childList: true, characterData: true })
+
+  const settle = () => new Promise(resolve => setTimeout(resolve, 180))
+  /* Headless virtual time advances timers more reliably than animation frames;
+     one 16ms tick is the same budget a frame gives the layer. */
+  const frameOnce = () => new Promise(resolve => setTimeout(resolve, 16))
+
+  async function step(width) {
+    const host = applyWidth(width)
+    counting = true
+    writes = 0
+    window.dispatchEvent(new Event('resize'))
+    const samples = []
+    let last = ''
+    for (let index = 0; index < 8; index += 1) {
+      await frameOnce()
+      const snap = snapshot()
+      const text = JSON.stringify(snap)
+      if (text !== last) { samples.push({ frame: index, ...snap }); last = text }
+    }
+    await settle()
+    const final = snapshot()
+    const text = JSON.stringify(final)
+    if (text !== last) samples.push({ frame: 'settled', ...final })
+    counting = false
+    return {
+      width: host.width,
+      left: host.collapsed ? 'collapsed' : 'open',
+      autoFullscreen: host.autoFullscreen,
+      rightbar: round(host.normal.rightbar),
+      frames: samples,
+      writes,
+    }
+  }
+
+  async function boot() {
+    applyWidth(viewport)
+    const bundle = document.createElement('script')
+    bundle.src = '../../lib/client.js'
+    bundle.onload = async () => {
+      try {
+        const module = window.__dshThemeEntry.factory(window.__dshRequire)
+        module.apply(ctx, { document })
+        window.__fixtureReady = true
+      } catch (error) {
+        report.textContent = 'APPLY ERR ' + String(error?.stack ?? error)
+        return
+      }
+      await settle()
+      report.textContent = 'applied'
+      try {
+        const widths = (params.get('widths') ?? '1280,1200,1160,1120,1112,1100,1024,1023,1000,900,800,769,768,767,700')
+          .split(',').map(Number).filter(value => Number.isFinite(value))
+        const steps = []
+        for (const width of widths) steps.push(await step(width))
+        const flips = {}
+        for (const entry of steps) {
+          for (const sample of entry.frames) {
+            const key = sample.compact + '/' + sample.tree + '/' + sample.mode + '/' + sample.panes + '/' + sample.motion
+            flips[key] = (flips[key] ?? 0) + 1
+          }
+        }
+        const summary = {
+          mode,
+          left,
+          steps,
+          errors: window.__themeErrors ?? [],
+        }
+        window.__resizeReport = summary
+        report.textContent = JSON.stringify(summary, null, 1)
+        document.title = 'RESIZE ' + steps.map(entry =>
+          `${entry.width}:${entry.rightbar}:${entry.frames.length}`).join(' ')
+      } catch (error) {
+        report.textContent = 'SWEEP ERR ' + String(error?.stack ?? error)
+        document.title = 'SWEEP ERR ' + String(error?.message ?? error).slice(0, 200)
+      }
+    }
+    bundle.onerror = () => { report.textContent = 'bundle failed to load' }
+    document.head.append(bundle)
+  }
+
+  /* Wrap each body the way DockKit nests a docked body in a pane box. */
+  for (const content of document.querySelectorAll('[data-dockkit-content]')) {
+    const pane = document.createElement('div')
+    pane.setAttribute('data-dockkit-pane', '')
+    content.replaceWith(pane)
+    pane.append(content)
+  }
+  boot()
+</script>
+</body>
+</html>
