@@ -73,6 +73,11 @@ Two things were the theme's own, though:
 
 ## Decision
 
+> Amended by [ADR 0037](0037-transcript-row-skip.md): the transcript's 140 ms
+> width settle decides when its own rows are re-measured, not the panel's
+> width. The host still owns the width, its thresholds and its jumps; the theme
+> adds no panel transition, hysteresis or second layout decision.
+
 1. **The host owns the width and its thresholds.** The theme never animates,
    clamps or debounces the panel width. A host jump is drawn as one host frame;
    the theme's job is to move the same boxes in that frame (ADR 0010, ADR 0011).

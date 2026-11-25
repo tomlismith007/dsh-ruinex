@@ -27,6 +27,7 @@ import type { ThemeFeature } from '../../activation.ts'
 import { mountAliasedStyle } from './aliased-style.ts'
 import { mountConversationFade } from './conversation-fade.ts'
 import { mountConversationStream } from './conversation-stream.ts'
+import { mountRowSkip } from './row-skip.ts'
 import { observerAvailable } from '../../compat/dom-observer.ts'
 import conversationCss from './conversation.css'
 import transcriptCss from './transcript.css'
@@ -38,10 +39,10 @@ export const conversationFeature: ThemeFeature = {
 
     mountAliasedStyle(document, 'data-dsc-conversation-style', conversationCss, cleanup)
 
-    /* This sheet is the repo's own, not a port: it keeps the transcript's
-       off-screen rows out of the layout pass a column drag pays for. It names no
-       host class, only the host's own stable attributes, so it is mounted as
-       written. */
+    /* The sheet is the marker rule only: `row-skip.ts` decides when a row has
+       been laid out at the current width and may carry it. This is the repo's
+       port of the reference row-skip policy (ADR 0037); it names no host class,
+       only the host's own stable attributes. */
     cleanup.add(mountStyle(document, 'data-dsc-conversation-cost', transcriptCss))
 
     const report = (error: unknown) => {
@@ -53,6 +54,7 @@ export const conversationFeature: ThemeFeature = {
     // detached or non-DOM harness) gets the stylesheet alone instead.
     if (!observerAvailable(document)) return
 
+    cleanup.add(mountRowSkip(document, report))
     cleanup.add(mountConversationStream(document, report))
     cleanup.add(mountConversationFade(document, report))
   },

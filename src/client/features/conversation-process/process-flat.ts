@@ -7,9 +7,11 @@
  * own disclosure button, and the header it leaves behind carries the figures the
  * host's title does not — how many thoughts, notes, calls and records the group
  * holds. A run the host does not group keeps its body open and still gets those
- * figures in the header. While the turn is still running, or when the round ended
- * without an answer, the group stays open and the host's live words stay: the
- * work is the only sign of what happened.
+ * figures in the header. Only while the turn is still running does the group stay
+ * open with the host's live words; a settled round folds even when it ended
+ * without an answer, because the counted header still names the work — and an
+ * unanswered group left open made every right-panel drag re-lay-out its whole
+ * body (ADR 0037).
  *
  * Nothing here owns host state. The fold is a click on the host's button, kept
  * out of the reader's caret and scroll position; the reader's own click on the
@@ -253,7 +255,7 @@ export function mountProcessFlat(
     const choice = choices.get(group)
     const desired = choice !== undefined
       ? choice.open
-      : phase === 'running' || !answerFor(group)
+      : phase === 'running'
     if (open !== desired) {
       const tried = attempts.get(group)
       // One press per state and phase: if the host does not move, pressing

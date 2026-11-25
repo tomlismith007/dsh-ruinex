@@ -1,23 +1,25 @@
 /*
- * A column drag re-lays-out the whole transcript.
+ * The transcript's rows are skipped only after the host has laid them out at
+ * the current column width.
  *
- * The host's chat view is one block of rows — a message part, a process step, a
- * tool result — and changing the centre column's width re-wraps every one of
- * them, on screen and off. A reader's history is long, so a drag pays for rows
- * nobody is looking at on every frame it reports, which is a large part of why
- * the panel edge trails the pointer while it is being dragged.
+ * `row-skip.ts` writes the marker once a row's real height is known and records
+ * that height inline as `contain-intrinsic-size: auto <h>`; this sheet is what
+ * turns the marker into a skipped row. Marking every row from the start would
+ * stand it at the fallback height before its first layout, and the scrollbar
+ * would move as the reader reached it.
  *
- * A row outside the scrollport is given no layout of its own until it scrolls
- * back in. `contain-intrinsic-size: auto <length>` is what keeps that honest:
- * the browser remembers the height a row last reported, so a row that has been
- * drawn once holds its exact height while it is skipped and the scrollbar does
- * not shift as the reader scrolls back through it. The length is only the first
- * guess, for a row that has never been drawn.
+ * While the column's width is moving, the marks stay on: the transcript holds
+ * the heights it had at the last settled width instead of rewrapping every row
+ * on every frame. After the width stands still for 140 ms, `row-skip.ts` takes
+ * every mark off, lets the rows lay out once at the new width, and puts them
+ * back with the new heights.
  *
- * The row is the host's own `data-chat-flow-key` box: a stable attribute, and
- * the finest granularity the chat view offers — one row per rendered node.
+ * A row the host measures, hides or is still writing is never marked; a folded
+ * group's rows keep their real layout so the host's own fold can measure it.
  */
-body[data-dsh-deepclaude] [data-conversation-region="chat"] [data-chat-flow-key] {
+body[data-dsh-deepclaude] [data-conversation-region="chat"] [data-chat-flow-kind][data-dsc-row-skip] {
   content-visibility: auto;
-  contain-intrinsic-size: auto 96px;
+  /* A safety net for a mark whose inline height was lost; the adapter always
+     writes the real height, which outranks this declaration. */
+  contain-intrinsic-size: auto 240px;
 }

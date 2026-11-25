@@ -236,7 +236,7 @@ test('an ungrouped run keeps its body open, and its header counts the work', asy
   assert.deepEqual(harness.failures, [])
 })
 
-test('a round without an answer stays open, so the work is not the only thing hidden', async () => {
+test('a settled round folds even without an answer, and its header keeps the count', async () => {
   const dom = createDocument(page({ answer: false, expanded: false }))
   const restore = useDomGlobals(dom)
   const harness = createHarness()
@@ -249,10 +249,36 @@ test('a round without an answer stays open, so the work is not the only thing hi
   const dispose = mount(document, harness)
   await flush()
 
-  assert.equal(button.getAttribute('aria-expanded'), 'true')
-  // Open or closed, a settled header carries the same counted sentence; only the
-  // running phase keeps the host's live wording.
+  // The counted header is the work's sign; leaving the body open would make
+  // every panel drag re-lay-out the whole group (ADR 0037).
+  assert.equal(button.getAttribute('aria-expanded'), 'false')
   assert.equal(group.hasAttribute(SUMMARY_ATTRIBUTE), true)
+  assert.equal(
+    group.querySelector(`[${SUMMARY_WORDS_ATTRIBUTE}]`)?.textContent,
+    '执行 1 次思考，输出 1 段文字，调用 1 次工具',
+  )
+
+  dispose()
+  harness.dispose()
+  restore()
+  assert.deepEqual(harness.failures, [])
+})
+
+test('a running round without an answer still stays open for its live words', async () => {
+  const dom = createDocument(page({ running: true, answer: false, expanded: false }))
+  const restore = useDomGlobals(dom)
+  const harness = createHarness()
+  const document = dom.window.document
+  simulateHost(document)
+  const button = header(document)
+  const group = document.querySelector('[data-step-process]')
+  assert.ok(group)
+
+  const dispose = mount(document, harness)
+  await flush()
+
+  assert.equal(button.getAttribute('aria-expanded'), 'true')
+  assert.equal(group.hasAttribute(SUMMARY_ATTRIBUTE), false)
 
   dispose()
   harness.dispose()

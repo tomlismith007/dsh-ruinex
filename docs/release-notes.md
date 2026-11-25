@@ -2,6 +2,37 @@
 
 Date: 2026-11-03. Host baseline: DSH Desktop `0.2.1-rc.5`. Status: v1 implemented; the header real-host pass is complete; the right-panel and transcript ports are code- and harness-verified. Windows Supported, macOS Best-effort/unverified, DSH Web out of scope.
 
+## Transcript row skipping (2026-11-24)
+
+- **Why it stuttered** — with an open work-step group, a right-panel drag cost
+  ~100 ms per frame: the host rewrites the column width on every move, and its
+  own DockKit measurement then forced a style pass over the group's ~4,300
+  elements. Collapsing that one group brought the same drag to ~2 ms per frame;
+  the stock host is equally slow with a group expanded by hand.
+- **A settled group no longer stays open without an answer** — the measured
+  open group was a settled round that had no answer row. It now folds like any
+  settled round; the counted header still names its thoughts, notes, calls and
+  records, and only the host's shimmer keeps a group open. This is the state
+  that made idle, interrupted and error-ended sessions stutter.
+- **Rows are skipped only after a real layout** — a row waits two frames, then
+  carries `data-dsc-row-skip` plus its measured height as
+  `contain-intrinsic-size: auto`. The transcript sheet turns that mark into
+  `content-visibility: auto`; a row mounted again in the same mount applies its
+  kept height before its first layout.
+- **A moving column keeps its marks** — the scroller's width is watched; while
+  it moves, rows keep the heights of the last settled width. After the width
+  stands still for 140 ms every mark comes off, the rows lay out once at the new
+  width, and the marks go back. The host still owns the panel's width and its
+  thresholds (ADR 0036).
+- **What stays laid out** — user rows, the round's answer row, rows under
+  `hidden`, groups the host marked hidden and rows still streaming. A `hidden`
+  or `data-streaming` flip unmarks the affected rows and measures them again
+  when the host settles them.
+- **Evidence** — the port follows `dsh-claude-style`'s row-skip policy; the
+  decision and the measured drag runs are in ADR 0037, and
+  `tests/conversation-row-skip.test.ts` pins the mark, relay, hidden, streaming,
+  cache and teardown behaviour.
+
 ## Right panel resize (2026-11-17)
 
 - **Why it flashed** — the host's column math (`computeColumns`) sizes the
