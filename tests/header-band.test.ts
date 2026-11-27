@@ -355,6 +355,11 @@ test('the Windows header lifts its host pieces into the caption row without repa
   assert.match(capsuleCss, /> :not\(\[role="tablist"\]\)::before/)
   assert.match(capsuleCss, /content: none !important/)
   assert.match(capsuleCss, /box-shadow: none !important/)
+  // The host applies `corner-shape: superellipse(1.5)` via `*, ::before, ::after`,
+  // which squircles pill ends unless the track, tab pills and `...` button opt out.
+  assert.match(capsuleCss, /\[data-dsc-header-band-tabs\]::before\s*\{[^}]*corner-shape:\s*round !important/)
+  assert.match(capsuleCss, /> \[role="tablist"\] > \[role="tab"\]\s*\{[^}]*corner-shape:\s*round/)
+  assert.match(capsuleCss, /> :not\(\[role="tablist"\]\) button\[aria-haspopup="menu"\]\s*\{[^}]*corner-shape:\s*round/)
 
   finish(document, dispose)
   assert.equal(header.hasAttribute('data-dsc-header-band'), false)

@@ -36,7 +36,10 @@
  */
 
 /* The one track. Its width and offset come from the caption budget; the row is
-   the only box that spans the whole capsule, so it owns the surface. */
+   the only box that spans the whole capsule, so it owns the surface.
+   The host's corner-shape.css applies `superellipse(1.5)` via `*, ::before,
+   ::after`, which squares off pill caps and circles unless each full-round
+   surface pairs `corner-shape: round` with its radius. */
 html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs]::before {
   content: "";
   position: absolute;
@@ -44,6 +47,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [da
   left: var(--dsc-band-capsule-offset, 0px);
   width: var(--dsc-band-capsule-width, 0px);
   border-radius: 999px !important;
+  corner-shape: round !important;
   background: var(--dsc-segment-track);
   box-shadow: inset 0 0 0 1px var(--dsc-segment-edge);
   pointer-events: none;
@@ -83,6 +87,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [da
   padding: 0 10px;
   border: 0;
   border-radius: 999px;
+  corner-shape: round;
   background: transparent;
   color: var(--dsc-segment-ink);
   font-size: 12px;
@@ -182,6 +187,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [da
   padding: 0;
   border: 0;
   border-radius: 999px;
+  corner-shape: round;
   background: transparent;
   cursor: pointer;
 }

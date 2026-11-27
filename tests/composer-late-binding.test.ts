@@ -114,7 +114,8 @@ function createLateHost() {
       if (name === 'sessions') return sessions
       return undefined
     },
-    inject(_names: readonly string[], run: (scope: RuntimeHostContext) => (() => void) | void) {
+    inject(names: readonly string[], run: (scope: RuntimeHostContext) => (() => void) | void) {
+      if (!names.includes('modelDirectories')) return
       const execute = () => {
         cleanup = run(context as unknown as RuntimeHostContext)
       }

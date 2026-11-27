@@ -157,6 +157,7 @@
   padding: 0;
   border: 1px solid var(--dsc-text-placeholder);
   border-radius: 999px;
+  corner-shape: round;
   background: var(--dsc-surface);
   cursor: pointer;
   transition: border-color 160ms ease, background-color 160ms ease;
@@ -169,6 +170,7 @@
   width: 12px;
   height: 12px;
   border-radius: 50%;
+  corner-shape: round;
   background: var(--dsc-text-secondary);
   transition: transform 160ms ease, background-color 160ms ease;
 }

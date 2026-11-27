@@ -1,20 +1,23 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
-import { act } from 'react'
+import { act, createElement } from 'react'
 import { activateTheme } from '../src/client/activation.ts'
 import type { ThemeHostContext, ThemeLogger } from '../src/client/activation.ts'
 import { createComposerModelSurface } from '../src/client/compat/host/composer.ts'
 import { composerModelFeature } from '../src/client/features/composer-model/mount.ts'
 import type {
+  ComposerModelOptionsPort,
   ComposerModelPort,
   ModelEntry,
   ModelGroup,
+  ModelMenuOptionsSnapshot,
   ModelSelection,
   ModelSnapshot,
 } from '../src/client/contracts/composer-model.ts'
 import type { AgentTeamSnapshot, ComposerAgentTeamPort } from '../src/client/contracts/composer-agent-team.ts'
 import type { SettingsPort, SettingsSnapshot } from '../src/client/contracts/settings.ts'
+import { loadModelCopy, stopModelCopy } from '../src/client/features/composer-model/model-copy.ts'
 import { loadRateCatalog, stopRateCatalog } from '../src/client/features/composer-model/rate-data.ts'
 import {
   DEFAULT_APPEARANCE,
@@ -173,6 +176,7 @@ async function mountPicker(options: {
   readonly port: ComposerModelPort
   readonly settings?: SettingsPort
   readonly agentTeam?: ComposerAgentTeamPort
+  readonly modelOptions?: ComposerModelOptionsPort
 }) {
   let dispose: (() => void) | undefined
   await act(async () => {
@@ -184,6 +188,7 @@ async function mountPicker(options: {
         composerModelSurface: createComposerModelSurface(options.document),
         ...(options.settings === undefined ? {} : { settings: options.settings }),
         ...(options.agentTeam === undefined ? {} : { composerAgentTeam: options.agentTeam }),
+        ...(options.modelOptions === undefined ? {} : { composerModelOptions: options.modelOptions }),
       },
       logger: options.harness.logger,
     })
@@ -643,4 +648,282 @@ test('a matching peak-rate profile renders a live badge on both menu levels', as
   assert.match(rate.getAttribute('aria-label') ?? '', /Peak rate|Off-peak rate|Promotion/)
   harness.dispose()
   stopRateCatalog()
+})
+
+test('brand-claimed rows receive data-brand and drop subtitles on unclaimed models once rules load', async () => {
+  const document = createDocument()
+  const harness = createHarness()
+  Object.assign(globalThis, {
+    fetch: async (input: string | URL | Request) => {
+      const url = String(input)
+      if (url.includes('model-descriptions.json')) {
+        return new Response(JSON.stringify({
+          version: 1,
+          fallback: 'en',
+          brands: {
+            providers: {},
+            models: [{ match: 'deepseek', brand: 'deepseek' }],
+            lockups: {},
+          },
+          families: [],
+          tiers: [{ match: 'flash', text: { en: 'Tier flash line' } }],
+        }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      return new Response(JSON.stringify({ profiles: [] }), { status: 200, headers: { 'content-type': 'application/json' } })
+    },
+  })
+  stopModelCopy()
+  await act(async () => {
+    loadModelCopy()
+    await new Promise(resolve => setTimeout(resolve, 10))
+  })
+  const custom: ModelGroup = {
+    id: 'custom-gateway',
+    name: 'Gateway',
+    models: [
+      { id: 'deepseek-flash', name: 'DeepSeek V4.1 Flash', description: 'Claimed description' },
+      { id: 'custom-flash', name: 'Custom Flash', description: 'Unclaimed host line' },
+    ],
+  }
+  const state = createPort([custom], { provider: 'custom-gateway', model: 'deepseek-flash' })
+  await mountPicker({
+    document,
+    harness,
+    port: state.port,
+    settings: createSettings({ quickProviders: ['custom-gateway'] }).port,
+  })
+  const trigger = document.querySelector<HTMLButtonElement>('.dsc-model-trigger')
+  assert.ok(trigger)
+  await act(async () => trigger.click())
+  const claimedRow = document.querySelector<HTMLButtonElement>('[data-model="deepseek-flash"]')
+  const unclaimedRow = document.querySelector<HTMLButtonElement>('[data-model="custom-flash"]')
+  assert.ok(claimedRow)
+  assert.ok(unclaimedRow)
+  assert.equal(claimedRow.getAttribute('data-brand'), 'deepseek')
+  assert.equal(claimedRow.querySelector('.dsc-model-anonymous'), null)
+  assert.equal(claimedRow.querySelector('.dsc-model-desc')?.textContent, 'Tier flash line')
+  assert.equal(unclaimedRow.getAttribute('data-brand'), null)
+  assert.equal(unclaimedRow.querySelector('.dsc-model-desc'), null)
+  assert.ok(unclaimedRow.querySelector('.dsc-model-anonymous svg'))
+  assert.equal(unclaimedRow.querySelector('.dsc-model-name')?.getAttribute('aria-label'), 'Custom Flash')
+  assert.equal(unclaimedRow.textContent, 'Custom Flash')
+  harness.dispose()
+  stopModelCopy()
+})
+
+test('mounted picker publishes data-dsc-model on document.body and clears it on teardown', async () => {
+  const document = createDocument()
+  const harness = createHarness()
+  const state = createPort([official], { provider: 'deepseek-official', model: 'deepseek-flash' })
+  await mountPicker({ document, harness, port: state.port })
+  assert.equal(document.body.getAttribute('data-dsc-model'), 'deepseek-official/deepseek-flash')
+
+  const trigger = document.querySelector<HTMLButtonElement>('.dsc-model-trigger')
+  assert.ok(trigger)
+  await act(async () => trigger.click())
+  const proRow = document.querySelector<HTMLButtonElement>('[data-model="deepseek-pro"]')
+  assert.ok(proRow)
+  await act(async () => proRow.click())
+  assert.equal(document.body.getAttribute('data-dsc-model'), 'deepseek-official/deepseek-pro')
+
+  harness.dispose()
+  assert.equal(document.body.getAttribute('data-dsc-model'), null)
+})
+
+test('third-party model options render via PluginOptionRow, isolate errors, and surface toast feedback', async () => {
+  const document = createDocument()
+  const harness = createHarness()
+  const state = createPort([official], { provider: 'deepseek-official', model: 'deepseek-flash' })
+  const receivedProps: Record<string, unknown>[] = []
+  function GoodOption(props: Record<string, unknown>) {
+    receivedProps.push(props)
+    return createElement('div', { className: 'test-plugin-option' },
+      createElement('button', {
+        type: 'button',
+        className: 'test-open-pane',
+        onClick: () => (props.openPane as () => void)(),
+      }, 'Open'),
+      createElement('button', {
+        type: 'button',
+        className: 'test-report-failure',
+        onClick: () => (props.reportFailure as (message: string) => void)('Custom failure'),
+      }, 'Fail'),
+      createElement('button', {
+        type: 'button',
+        className: 'test-dismiss',
+        onClick: () => (props.dismiss as () => void)(),
+      }, 'Dismiss'),
+    )
+  }
+  function BrokenOption() {
+    throw new Error('Option crash')
+  }
+  const snapshot: ModelMenuOptionsSnapshot = {
+    sessionId: 'sess-9',
+    entries: [
+      { id: 'broken-option', component: BrokenOption, props: {} },
+      {
+        id: 'good-option',
+        component: GoodOption,
+        props: { extraFlag: true },
+        t: key => `translated:${key}`,
+      },
+    ],
+  }
+  const modelOptions: ComposerModelOptionsPort = {
+    getSnapshot: () => snapshot,
+    subscribe: () => () => {},
+  }
+  const warn = console.warn
+  console.warn = () => {}
+  try {
+    await mountPicker({ document, harness, port: state.port, modelOptions })
+    const trigger = document.querySelector<HTMLButtonElement>('.dsc-model-trigger')
+    assert.ok(trigger)
+    await act(async () => trigger.click())
+
+    assert.ok(document.querySelector('[data-option-id="good-option"] .test-plugin-option'))
+    assert.equal(receivedProps[0]?.sessionId, 'sess-9')
+    assert.equal(receivedProps[0]?.extraFlag, true)
+    assert.equal((receivedProps[0]?.t as (k: string) => string)('hello'), 'translated:hello')
+
+    await act(async () => {
+      document.querySelector<HTMLButtonElement>('.test-open-pane')?.click()
+    })
+    assert.match(document.querySelector('.dsc-model-toast')?.textContent ?? '', /settings pane|设置面板/)
+
+    await act(async () => {
+      document.querySelector<HTMLButtonElement>('.test-report-failure')?.click()
+    })
+    assert.equal(document.querySelector('.dsc-model-toast')?.textContent, 'Custom failure')
+
+    await act(async () => {
+      document.querySelector<HTMLButtonElement>('.test-dismiss')?.click()
+    })
+    assert.equal(document.querySelector('.dsc-model-popover'), null)
+  } finally {
+    console.warn = warn
+    harness.dispose()
+  }
+})
+
+test('FloatingTooltip appears on RateBadge hover and closes on leave', async () => {
+  const document = createDocument()
+  const harness = createHarness()
+  const profile = {
+    id: 'deepseek-v4',
+    provider: 'DeepSeek',
+    model: 'deepseek-v4',
+    peakBadge: '2×',
+    offPeakBadge: '1×',
+    schedule: {
+      timeZone: 'UTC',
+      peakDays: [0, 1, 2, 3, 4, 5, 6],
+      peakWindows: [{ start: '00:00', end: '00:00' }],
+    },
+  }
+  Object.assign(globalThis, {
+    fetch: async () => new Response(JSON.stringify({ profiles: [profile] }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    }),
+  })
+  stopRateCatalog()
+  await act(async () => {
+    loadRateCatalog()
+    await new Promise(resolve => setTimeout(resolve, 10))
+  })
+  const state = createPort([official], { provider: 'deepseek-official', model: 'deepseek-flash' })
+  await mountPicker({ document, harness, port: state.port })
+  const trigger = document.querySelector<HTMLButtonElement>('.dsc-model-trigger')
+  assert.ok(trigger)
+  await act(async () => trigger.click())
+  const rate = document.querySelector<HTMLElement>('.dsc-model-rate')
+  assert.ok(rate)
+  await act(async () => {
+    rate.dispatchEvent(new document.defaultView!.MouseEvent('mouseover', { bubbles: true }))
+    await new Promise(resolve => setTimeout(resolve, 110))
+  })
+  const tooltip = document.body.querySelector<HTMLElement>('.dsc-model-tooltip[role="tooltip"][data-portal="true"]')
+  assert.ok(tooltip)
+  assert.match(tooltip.textContent ?? '', /Peak rate|Off-peak rate|Promotion/)
+
+  await act(async () => {
+    rate.dispatchEvent(new document.defaultView!.MouseEvent('mouseout', { bubbles: true }))
+  })
+  assert.equal(document.body.querySelector('.dsc-model-tooltip'), null)
+  harness.dispose()
+  stopRateCatalog()
+})
+
+test('SwappingLabel preserves single trigger textContent across switches and SearchField clear keeps focus', async () => {
+  const document = createDocument()
+  const harness = createHarness()
+  const state = createPort([official, zai], { provider: 'deepseek-official', model: 'deepseek-flash' })
+  await mountPicker({ document, harness, port: state.port })
+  const trigger = document.querySelector<HTMLButtonElement>('.dsc-model-trigger')
+  assert.ok(trigger)
+  assert.equal(trigger.querySelector('.dsc-model-trigger-label')?.textContent, 'DeepSeek V4.1 Flash')
+
+  await act(async () => trigger.click())
+  const proRow = document.querySelector<HTMLButtonElement>('[data-model="deepseek-pro"]')
+  assert.ok(proRow)
+  await act(async () => proRow.click())
+  assert.equal(trigger.querySelector('.dsc-model-trigger-label')?.textContent, 'DeepSeek V4 Pro')
+
+  await act(async () => trigger.click())
+  const more = document.querySelector<HTMLButtonElement>('.dsc-model-more')
+  assert.ok(more)
+  await act(async () => {
+    more.click()
+    await new Promise(resolve => setTimeout(resolve, 0))
+  })
+  const search = document.querySelector<HTMLInputElement>('.dsc-model-search-input')
+  assert.ok(search)
+  const { Simulate } = await import('react-dom/test-utils')
+  await act(async () => Simulate.change(search, { target: { value: 'glm' } } as never))
+  assert.equal(search.value, 'glm')
+  const clear = document.querySelector<HTMLButtonElement>('.dsc-model-search-clear')
+  assert.ok(clear)
+  await act(async () => clear.click())
+  assert.equal(search.value, '')
+  assert.equal(document.activeElement, search)
+  harness.dispose()
+})
+
+test('opening Level 2 preserves Level-1 descriptions and the single-rule outside provider row', async () => {
+  const document = createDocument()
+  const harness = createHarness()
+  const state = createPort([official, zai], { provider: 'zai', model: 'glm-5.3' })
+  await mountPicker({ document, harness, port: state.port })
+  const trigger = document.querySelector<HTMLButtonElement>('.dsc-model-trigger')
+  assert.ok(trigger)
+  await act(async () => trigger.click())
+
+  const primary = document.querySelector<HTMLElement>('.dsc-model-popover-primary')
+  assert.ok(primary)
+  assert.equal(primary.querySelectorAll('.dsc-model-rule').length, 1)
+  assert.equal(primary.querySelector('.dsc-model-rule-name')?.textContent, 'Z.ai')
+  assert.equal(primary.querySelectorAll('.dsc-model-desc').length, 2)
+  const zaiRow = primary.querySelector<HTMLButtonElement>('[data-provider="zai"][data-model="glm-5.3"]')
+  assert.ok(zaiRow)
+
+  const more = document.querySelector<HTMLButtonElement>('.dsc-model-more')
+  assert.ok(more)
+  await act(async () => {
+    more.click()
+    await new Promise(resolve => setTimeout(resolve, 0))
+  })
+
+  assert.ok(document.querySelector('.dsc-model-popover-catalog'))
+  assert.equal(primary.querySelectorAll('.dsc-model-desc').length, 2)
+  assert.ok(primary.querySelector('[data-provider="zai"][data-model="glm-5.3"]'))
+  assert.equal(primary.querySelectorAll('.dsc-model-rule').length, 1)
+
+  await act(async () => {
+    primary.querySelector<HTMLButtonElement>('[data-provider="zai"][data-model="glm-5.3"]')?.click()
+  })
+  assert.equal(document.querySelector('.dsc-model-popover'), null)
+  assert.equal(state.selections.length, 0)
+  harness.dispose()
 })

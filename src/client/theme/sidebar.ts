@@ -137,6 +137,7 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_newSessionContent"] > 
   height: 14px;
   padding: 3px;
   border-radius: 50%;
+  corner-shape: round;
   background: var(--dsc-control);
   color: var(--dsc-text);
   flex: none;
@@ -329,6 +330,7 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] button[data
   overflow: hidden;
   border: 1px solid var(--dsc-border);
   border-radius: 50%;
+  corner-shape: round;
   background: var(--dsc-control);
   color: var(--dsc-muted);
 }

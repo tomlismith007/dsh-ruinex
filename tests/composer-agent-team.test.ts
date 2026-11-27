@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
-import { createComposerAgentTeamPort } from '../src/client/compat/host/composer-agent-team.ts'
+import { createComposerAgentTeamPort, createDeferredComposerAgentTeamPort } from '../src/client/compat/host/composer-agent-team.ts'
 import type { RuntimeHostContext } from '../src/client/compat/host/context.ts'
 
 function createStore<T>(initial: T) {
@@ -145,6 +145,56 @@ test('the agent-team write face resolves through lazy remote injection', async (
   assert.equal(port.getSnapshot().available, false)
   install?.()
   assert.equal(port.getSnapshot().available, true)
+  assert.deepEqual(await port.setEnabled(false), { ok: true })
+  assert.deepEqual(host.calls, [{ sessionId: 's1', enabled: false }])
+  off()
+})
+
+test('the deferred agent-team port attaches once the host publishes sessions', async () => {
+  const host = createHarness()
+  const sessions = (host.context as unknown as { sessions: unknown }).sessions
+  const remote = (host.context as unknown as { remote: unknown }).remote
+  const scope = {
+    sessions,
+    remote,
+    get(name: string) {
+      if (name === 'sessions') return sessions
+      if (name === 'remote') return remote
+      return undefined
+    },
+    inject(_dependencies: readonly string[], run: (next: RuntimeHostContext) => (() => void) | void) {
+      run(scope as unknown as RuntimeHostContext)
+    },
+  } as unknown as RuntimeHostContext
+  let deliver: (() => void) | undefined
+  const context = {
+    get() {
+      return undefined
+    },
+    inject(dependencies: readonly string[], run: (next: RuntimeHostContext) => (() => void) | void) {
+      if (dependencies.includes('sessions')) {
+        deliver = () => {
+          run(scope)
+        }
+        return
+      }
+      run(scope)
+    },
+  } as unknown as RuntimeHostContext
+
+  const port = createDeferredComposerAgentTeamPort(context, host.document)
+  const seen: string[] = []
+  const off = port.subscribe(() => seen.push(JSON.stringify(port.getSnapshot())))
+  assert.equal(port.getSnapshot().available, false)
+
+  deliver?.()
+  assert.deepEqual(port.getSnapshot(), {
+    available: true,
+    enabled: false,
+    disabled: true,
+    requiresConfirmation: false,
+  })
+  assert.ok(seen.length >= 1)
   assert.deepEqual(await port.setEnabled(false), { ok: true })
   assert.deepEqual(host.calls, [{ sessionId: 's1', enabled: false }])
   off()

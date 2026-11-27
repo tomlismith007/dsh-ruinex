@@ -74,6 +74,14 @@ body[data-dsh-deepclaude] {
   --dsc-context-low: #5aa860;
   --dsc-context-mid: #c19a22;
   --dsc-context-high: #cc5449;
+  /* Peak-rate meter tones and composer model-seat polish. */
+  --dsc-meter-peak: #a4621d;
+  --dsc-meter-valley: #3d7550;
+  --dsc-model-divider: rgb(22 22 22 / 5%);
+  --dsc-model-hover: rgb(22 22 22 / 7%);
+  --dsc-clear-glow-opacity: 0.42;
+  --dsc-model-ink-opacity: 0.72;
+  --dsc-model-ink-hover-opacity: 1;
   --dsc-shadow: rgb(31 30 27 / 8%);
   --dsc-shadow-soft: rgb(31 30 27 / 4%);
   --dsc-shadow-popover: 0 12px 32px rgb(31 30 27 / 16%), 0 2px 6px rgb(31 30 27 / 5%);
@@ -268,6 +276,11 @@ body[data-dsh-deepclaude][data-ds-dark-theme] {
   --dsc-context-low: #7ecb8b;
   --dsc-context-mid: #e3c25f;
   --dsc-context-high: #f28b7f;
+  --dsc-meter-peak: #e2a45f;
+  --dsc-meter-valley: #8cbf96;
+  --dsc-model-divider: rgb(255 255 255 / 6%);
+  --dsc-model-hover: rgb(255 255 255 / 8%);
+  --dsc-clear-glow-opacity: 0.85;
   --dsc-shadow: rgb(0 0 0 / 35%);
   --dsc-shadow-soft: rgb(0 0 0 / 20%);
   --dsc-shadow-popover: 0 14px 36px rgb(0 0 0 / 45%), 0 2px 8px rgb(0 0 0 / 24%);

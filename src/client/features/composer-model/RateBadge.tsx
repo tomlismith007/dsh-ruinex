@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { FloatingTooltip } from './FloatingTooltip.tsx'
 import { formatCountdown } from './rate-schedule.ts'
 import { rateGeneration, rateState, subscribeRates } from './rate-data.ts'
 import { rateNow, subscribeRateClock } from './rate-clock.ts'
@@ -35,17 +36,18 @@ function LiveRateBadge({ provider, modelId, language }: RateBadgeProps) {
     : `${zh ? '，' : ', then '}${rateName(state.nextPeriod, zh)} ${state.nextBadge ?? ''}${countdown === '' ? '' : zh ? `，${countdown}后` : ` in ${countdown}`}`
   const detail = `${zh ? '当前' : 'Now'} ${current}${next}`
   return (
-    <span
-      className="dsc-model-rate"
-      data-period={state.period}
-      role="img"
-      aria-label={detail}
-      title={detail}
-    >
-      <span className="dsc-model-rate-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICONS[state.period] }} />
-      <span className="dsc-model-rate-value">{state.badge}</span>
-      {countdown === '' ? null : <span className="dsc-model-rate-countdown">{`· ${countdown}`}</span>}
-    </span>
+    <FloatingTooltip label={detail} side="bottom">
+      <span
+        className="dsc-model-rate"
+        data-period={state.period}
+        role="img"
+        aria-label={detail}
+      >
+        <span className="dsc-model-rate-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICONS[state.period] }} />
+        <span className="dsc-model-rate-value">{state.badge}</span>
+        {countdown === '' ? null : <span className="dsc-model-rate-countdown">{`· ${countdown}`}</span>}
+      </span>
+    </FloatingTooltip>
   )
 }
 

@@ -334,6 +334,7 @@ body[data-dsh-deepclaude] [data-composer-card] button[class*="_primary"]:has(rec
   box-sizing: border-box;
   border: 1.5px solid currentColor;
   border-radius: 50%;
+  corner-shape: round;
 }
 
 body[data-dsh-deepclaude] [data-composer-card] button[class*="_primary"]:has(rect)::after {

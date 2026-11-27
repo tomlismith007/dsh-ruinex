@@ -230,6 +230,10 @@ export interface RuntimeHostContext {
       load?(): Promise<unknown>
     }
   }
+  readonly locale?: {
+    bind?(namespace: string): (key: string, params?: Record<string, string | number>) => string
+    subscribe?(listener: () => void): () => void
+  }
   readonly slots?: {
     entriesOfSlot(key: string): readonly {
       readonly options: {
@@ -238,6 +242,9 @@ export interface RuntimeHostContext {
         readonly label?: string | (() => string)
         readonly priority?: number
       }
+      readonly component?: unknown
+      readonly locale?: string
+      inject?(sessionId?: string): Record<string, unknown>
     }[]
     entries?(key: string): readonly {
       readonly options: {

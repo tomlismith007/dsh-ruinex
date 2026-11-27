@@ -39,8 +39,10 @@ export const composerModelFeature: ThemeFeature = {
       root.render(createElement(ModelPicker, {
         port,
         document: env.document,
+        markBody: true,
         ...(env.host.composerEffort === undefined ? {} : { effort: env.host.composerEffort }),
         ...(env.host.composerAgentTeam === undefined ? {} : { agentTeam: env.host.composerAgentTeam }),
+        ...(env.host.composerModelOptions === undefined ? {} : { modelOptions: env.host.composerModelOptions }),
         ...(env.host.settings === undefined ? {} : { settings: env.host.settings }),
       }))
       try {

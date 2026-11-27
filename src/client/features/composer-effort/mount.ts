@@ -252,6 +252,7 @@ body[data-dsh-deepclaude] [data-dsc-model-host] .dsc-effort-trigger {
   height: 4px;
   flex: none;
   border-radius: 50%;
+  corner-shape: round;
   background: color-mix(in srgb, var(--dsc-text) 28%, transparent);
   transition: background-color 160ms ease;
 }

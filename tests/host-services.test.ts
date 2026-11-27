@@ -430,8 +430,58 @@ test('the context ring cache follows the active session, not the previous one', 
   off()
 })
 
-test('host services expose the sidebar actions slot', () => {
-  const document = new JSDOM('<!doctype html><html><body><aside data-slot="sidebar"></aside></body></html>').window.document
+test('a late sessions catalog still feeds the composer context port', () => {
+  const document = new JSDOM(
+    '<!doctype html><html><body><main data-conversation-session="s1"></main></body></html>',
+  ).window.document
+  const snapshot = {
+    ids: ['s1'],
+    byId: { s1: {} },
+    current: 's1',
+    projectionsBySession: {
+      s1: { values: { contextPressure: { contextWindow: 100, pressureTokens: 42 } } },
+    },
+  }
+  const sessions = {
+    list: {
+      getSnapshot: () => snapshot,
+      subscribe: () => () => {},
+    },
+  }
+  const scope = {
+    sessions,
+    get(name: string) {
+      return name === 'sessions' ? sessions : undefined
+    },
+    inject(_dependencies: readonly string[], run: (next: RuntimeHostContext) => (() => void) | void) {
+      run(scope as unknown as RuntimeHostContext)
+    },
+  } as unknown as RuntimeHostContext
+  let deliver: (() => void) | undefined
+  const context = {
+    get() {
+      return undefined
+    },
+    inject(dependencies: readonly string[], run: (next: RuntimeHostContext) => (() => void) | void) {
+      if (dependencies.includes('sessions')) {
+        deliver = () => {
+          run(scope)
+        }
+        return
+      }
+      run(scope)
+    },
+  } as unknown as RuntimeHostContext
+
+  const services = createHostServices(context, document)
+  assert.ok(services.composerContext)
+  assert.equal(services.composerContext.getSnapshot(), null)
+
+  deliver?.()
+  assert.deepEqual(services.composerContext.getSnapshot(), { used: 42, window: 100 })
+})
+
+test('host services expose the sidebar actions slot', () => {  const document = new JSDOM('<!doctype html><html><body><aside data-slot="sidebar"></aside></body></html>').window.document
   const calls: [string, Record<string, unknown>][] = []
   const context: RuntimeHostContext = {
     slots: {
@@ -756,5 +806,108 @@ test('composer effort port reads and writes the current selection reasoning effo
     },
   }
   assert.equal(services.composerEffort.getSnapshot().selected, 'max')
+})
+
+test('composerModelOptions adapts third-party model slot entries, skips agent-team, and reacts to slot/session updates', () => {
+  let currentSession: string | null = 's-one'
+  const slotListeners = new Set<() => void>()
+  const sessionListeners = new Set<() => void>()
+  const localeListeners = new Set<() => void>()
+  let includeSecond = false
+  const injectedCalls: string[] = []
+  const CustomRow = () => null
+  const TeamRow = () => null
+  const SecondRow = () => null
+  const document = new JSDOM('<!doctype html><html><body></body></html>').window.document
+  const context: RuntimeHostContext = {
+    uiSession: {
+      currentSessionId: currentSession,
+      subscribe(listener) {
+        sessionListeners.add(listener)
+        return () => sessionListeners.delete(listener)
+      },
+    },
+    locale: {
+      bind(namespace) {
+        return key => `${namespace}:${key}`
+      },
+      subscribe(listener) {
+        localeListeners.add(listener)
+        return () => localeListeners.delete(listener)
+      },
+    },
+    slots: {
+      entriesOfSlot(slotKey) {
+        if (slotKey !== 'conversation.input.model.options') return []
+        const entries: {
+          readonly options: { readonly id?: string }
+          readonly component?: unknown
+          readonly locale?: string
+          inject?(sessionId?: string): Record<string, unknown>
+        }[] = [
+          {
+            options: { id: 'agent-team' },
+            component: TeamRow,
+          },
+          {
+            options: { id: 'custom-option' },
+            component: CustomRow,
+            locale: 'plugin.custom',
+            inject(sessionId?: string) {
+              injectedCalls.push(sessionId ?? '')
+              return { badge: `for-${sessionId}` }
+            },
+          },
+        ]
+        if (includeSecond) {
+          entries.push({
+            options: { id: 'second-option' },
+            component: SecondRow,
+            inject() {
+              throw new Error('broken inject')
+            },
+          })
+        }
+        return entries
+      },
+      subscribe(slotKey, listener) {
+        if (slotKey !== 'conversation.input.model.options') return () => {}
+        slotListeners.add(listener)
+        return () => slotListeners.delete(listener)
+      },
+    },
+  }
+
+  const services = createHostServices(context, document)
+  assert.ok(services.composerModelOptions)
+  const first = services.composerModelOptions.getSnapshot()
+  assert.equal(services.composerModelOptions.getSnapshot(), first)
+  assert.equal(first.sessionId, 's-one')
+  assert.equal(first.entries.length, 1)
+  assert.equal(first.entries[0]?.id, 'custom-option')
+  assert.equal(first.entries[0]?.component, CustomRow)
+  assert.deepEqual(first.entries[0]?.props, { badge: 'for-s-one' })
+  assert.equal(first.entries[0]?.t?.('label'), 'plugin.custom:label')
+  assert.deepEqual(injectedCalls, ['s-one'])
+
+  let events = 0
+  const unsubscribe = services.composerModelOptions.subscribe(() => {
+    events += 1
+  })
+  includeSecond = true
+  for (const listener of slotListeners) listener()
+  assert.equal(events, 1)
+  const second = services.composerModelOptions.getSnapshot()
+  assert.deepEqual(second.entries.map(item => item.id), ['custom-option', 'second-option'])
+  assert.deepEqual(second.entries[1]?.props, {})
+
+  currentSession = 's-two'
+  ;(context.uiSession as { currentSessionId: string | null }).currentSessionId = currentSession
+  for (const listener of sessionListeners) listener()
+  assert.equal(events, 2)
+  const third = services.composerModelOptions.getSnapshot()
+  assert.equal(third.sessionId, 's-two')
+  assert.deepEqual(third.entries[0]?.props, { badge: 'for-s-two' })
+  unsubscribe()
 })
 

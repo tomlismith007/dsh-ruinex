@@ -179,3 +179,75 @@ export function createComposerAgentTeamPort(
     },
   }
 }
+
+/**
+ * The port the composer model menu consumes.
+ *
+ * The host registers `sessions` after the client loads this plugin, so a port
+ * read at activation time would be absent for the rest of the session: the
+ * model menu replaces the native one and the Team switch silently disappears.
+ * Wait for the service like the model directory does, and keep answering EMPTY
+ * until the binding face exists. The menu can then paint the switch without
+ * ever falling back to the hidden native menu.
+ */
+export function createDeferredComposerAgentTeamPort(
+  context: RuntimeHostContext,
+  document: Document,
+): ComposerAgentTeamPort {
+  const listeners = new Set<() => void>()
+  let inner: ComposerAgentTeamPort | null = null
+  let offInner: (() => void) | undefined
+
+  const notify = () => {
+    for (const listener of [...listeners]) listener()
+  }
+  const detach = () => {
+    offInner?.()
+    offInner = undefined
+    inner = null
+  }
+  const adopt = (next: ComposerAgentTeamPort | null) => {
+    detach()
+    if (next === null) {
+      notify()
+      return
+    }
+    inner = next
+    offInner = next.subscribe(notify)
+    notify()
+  }
+  const tryImmediate = () => {
+    try {
+      adopt(createComposerAgentTeamPort(context, document))
+    } catch {
+      adopt(null)
+    }
+  }
+
+  if (typeof context.inject === 'function') {
+    try {
+      context.inject(['sessions'], scope => {
+        adopt(createComposerAgentTeamPort(scope, document))
+        return () => adopt(null)
+      })
+    } catch {
+      tryImmediate()
+    }
+  } else {
+    tryImmediate()
+  }
+
+  return {
+    getSnapshot: () => inner?.getSnapshot() ?? EMPTY,
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    async setEnabled(enabled): Promise<AgentTeamWriteResult> {
+      if (inner === null) {
+        return { ok: false, message: 'agent teamwork is unavailable' }
+      }
+      return inner.setEnabled(enabled)
+    },
+  }
+}

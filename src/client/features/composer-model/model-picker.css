@@ -2,6 +2,7 @@ body[data-dsh-deepclaude] .dsc-model-seat {
   display: inline-flex;
   min-width: 0;
   max-width: 100%;
+  height: var(--dsc-chip-height);
   align-items: center;
   gap: 2px;
   color: var(--dsc-text);
@@ -17,40 +18,45 @@ body[data-dsh-deepclaude] [data-dsh-deepclaude-external-control="model-picker"] 
 
 body[data-dsh-deepclaude] .dsc-model-seat-part {
   display: inline-flex;
+  flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
+  height: var(--dsc-chip-height);
   align-items: center;
+  border-radius: var(--dsc-chip-radius);
+  transition: background-color 120ms ease;
 }
 
+body[data-dsh-deepclaude] .dsc-model-seat-part:hover {
+  background: var(--dsc-model-hover, var(--dsc-hover));
+}
+
+body[data-dsh-deepclaude] [data-slot="conversation.input.model"] .dsc-model-trigger,
 body[data-dsh-deepclaude] .dsc-model-trigger {
   box-sizing: border-box;
   display: inline-flex;
   min-width: 0;
-  max-width: min(320px, 54cqw);
+  max-width: min(280px, 54cqw);
   height: var(--dsc-chip-height);
   align-items: center;
-  gap: 5px;
-  padding: 0 6px;
-  overflow: hidden;
+  padding: 0 4px;
+  overflow: clip;
   border: 0;
   border-radius: var(--dsc-chip-radius);
   background: transparent;
   color: var(--dsc-text);
+  opacity: var(--dsc-model-ink-opacity, 0.72);
   font: 500 13px/20px var(--dsc-font-ui);
+  letter-spacing: normal;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease;
+  transition: background-color 120ms ease, opacity 120ms ease, color 120ms ease;
 }
 
-body[data-dsh-deepclaude] .dsc-model-trigger-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
+body[data-dsh-deepclaude] .dsc-model-seat-part:hover > .dsc-model-trigger,
 body[data-dsh-deepclaude] .dsc-model-trigger:hover,
 body[data-dsh-deepclaude] .dsc-model-trigger[aria-expanded="true"] {
-  background: var(--dsc-hover);
+  opacity: var(--dsc-model-ink-hover-opacity, 1);
 }
 
 body[data-dsh-deepclaude] .dsc-model-trigger:focus-visible {
@@ -63,6 +69,22 @@ body[data-dsh-deepclaude] .dsc-model-trigger:disabled {
   opacity: 0.55;
 }
 
+body[data-dsh-deepclaude] .dsc-model-trigger-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
+  white-space: nowrap;
+}
+
+body[data-dsh-deepclaude] .dsc-model-trigger-loading {
+  color: var(--dsc-text-placeholder);
+}
+
+body[data-dsh-deepclaude] .dsc-model-trigger > .dsc-model-tag {
+  margin-left: 6px;
+}
+
 body[data-dsh-deepclaude] .dsc-model-tag {
   flex: none;
   padding: 0 5px;
@@ -72,6 +94,66 @@ body[data-dsh-deepclaude] .dsc-model-tag {
   font: 500 10px/16px var(--dsc-font-ui);
 }
 
+/* ---------- Trigger label swap motion (shared/swapping-text.css) ---------- */
+body[data-dsh-deepclaude] .dsc-swap-label {
+  position: relative;
+  display: inline-block;
+  padding: 8px 0;
+  margin: -8px 0;
+  overflow: hidden;
+  transition: width 240ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+body[data-dsh-deepclaude] .dsc-swap-sizer {
+  display: grid;
+  width: max-content;
+  visibility: hidden;
+  white-space: nowrap;
+}
+
+body[data-dsh-deepclaude] .dsc-swap-sizer-word {
+  grid-area: 1 / 1;
+}
+
+body[data-dsh-deepclaude] .dsc-swap-sizer-word[data-text]::after {
+  content: attr(data-text);
+}
+
+body[data-dsh-deepclaude] .dsc-swap-copy {
+  position: absolute;
+  inset: 8px 0;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  transform: translateY(0);
+  filter: blur(0);
+  opacity: 1;
+  transition:
+    transform 150ms ease-in-out,
+    filter 150ms ease-in-out,
+    opacity 150ms ease-in-out;
+  will-change: transform, filter, opacity;
+}
+
+body[data-dsh-deepclaude] .dsc-swap-copy[data-text]::after {
+  content: attr(data-text);
+}
+
+body[data-dsh-deepclaude] .dsc-swap-copy.is-exit {
+  transform: translateY(-8px);
+  filter: blur(2px);
+  opacity: 0;
+}
+
+body[data-dsh-deepclaude] .dsc-swap-copy.is-enter-start {
+  transition: none;
+  transform: translateY(8px);
+  filter: blur(2px);
+  opacity: 0;
+}
+
+/* ---------- Floating popover cards ---------- */
 body[data-dsh-deepclaude] .dsc-model-layer {
   position: fixed;
   z-index: 2147483646;
@@ -84,6 +166,9 @@ body[data-dsh-deepclaude] .dsc-model-layer {
 body[data-dsh-deepclaude] .dsc-model-popover {
   position: fixed;
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   min-width: 248px;
   width: max-content;
   max-width: min(360px, calc(100vw - 16px));
@@ -93,23 +178,17 @@ body[data-dsh-deepclaude] .dsc-model-popover {
   border: 1px solid var(--dsc-border);
   border-radius: var(--dsc-popover-radius);
   background: var(--dsc-surface);
+  color: var(--dsc-text);
+  font-family: var(--dsc-font-ui);
   box-shadow: var(--dsc-shadow-popover);
   pointer-events: auto;
   transform-origin: bottom right;
   animation: dsc-model-card-in 250ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-body[data-dsh-deepclaude] .dsc-model-popover-primary {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-body[data-dsh-deepclaude] .dsc-model-popover-catalog {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  width: min(360px, calc(100vw - 16px));
+body[data-dsh-deepclaude] .dsc-model-popover[data-closing="true"] {
+  animation: none;
+  pointer-events: none;
 }
 
 body[data-dsh-deepclaude] .dsc-model-body {
@@ -137,12 +216,14 @@ body[data-dsh-deepclaude] .dsc-model-footer {
   flex: none;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
 }
 
 body[data-dsh-deepclaude] .dsc-model-divider {
+  flex: none;
   height: 0;
   margin: 2px 4px;
-  border-top: 1px solid var(--dsc-border);
+  border-top: 0.5px solid var(--dsc-divider);
 }
 
 body[data-dsh-deepclaude] .dsc-model-group {
@@ -169,7 +250,7 @@ body[data-dsh-deepclaude] .dsc-model-rule {
 body[data-dsh-deepclaude] .dsc-model-rule::after {
   height: 0;
   flex: 1;
-  border-top: 1px solid var(--dsc-border);
+  border-top: 0.5px solid var(--dsc-model-divider, var(--dsc-divider));
   content: "";
 }
 
@@ -197,12 +278,18 @@ body[data-dsh-deepclaude] .dsc-model-group-toggle {
 
 body[data-dsh-deepclaude] .dsc-model-group-toggle svg {
   opacity: 0;
-  transition: opacity 120ms ease;
+  pointer-events: none;
+  transition: transform 120ms ease, opacity 120ms ease;
 }
 
 body[data-dsh-deepclaude] .dsc-model-group:hover .dsc-model-group-toggle svg,
-body[data-dsh-deepclaude] .dsc-model-group-toggle:focus-visible svg {
+body[data-dsh-deepclaude] .dsc-model-group:focus-within .dsc-model-group-toggle svg {
   opacity: 1;
+  pointer-events: auto;
+}
+
+body[data-dsh-deepclaude] .dsc-model-group-toggle[aria-expanded="false"] svg {
+  transform: rotate(-90deg);
 }
 
 body[data-dsh-deepclaude] .dsc-model-group-list {
@@ -212,6 +299,7 @@ body[data-dsh-deepclaude] .dsc-model-group-list {
   gap: 1px;
 }
 
+/* ---------- Model rows ---------- */
 body[data-dsh-deepclaude] .dsc-model-row {
   box-sizing: border-box;
   display: flex;
@@ -229,6 +317,7 @@ body[data-dsh-deepclaude] .dsc-model-row {
   font-size: 13px;
   text-align: start;
   cursor: pointer;
+  transition: background-color 120ms ease;
 }
 
 body[data-dsh-deepclaude] .dsc-model-row-described {
@@ -237,7 +326,7 @@ body[data-dsh-deepclaude] .dsc-model-row-described {
 
 body[data-dsh-deepclaude] .dsc-model-row:hover,
 body[data-dsh-deepclaude] .dsc-model-row-active {
-  background: var(--dsc-hover);
+  background: var(--dsc-model-hover, var(--dsc-hover));
 }
 
 body[data-dsh-deepclaude] .dsc-model-row[role="option"] {
@@ -270,21 +359,15 @@ body[data-dsh-deepclaude] .dsc-model-line {
 
 body[data-dsh-deepclaude] .dsc-model-name {
   min-width: 0;
-  overflow: hidden;
   font-size: 13px;
   font-weight: 500;
   line-height: 16px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 body[data-dsh-deepclaude] .dsc-model-desc {
-  overflow: hidden;
   color: var(--dsc-text-placeholder);
   font-size: 11px;
   line-height: 14px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 body[data-dsh-deepclaude] .dsc-model-combine {
@@ -305,6 +388,10 @@ body[data-dsh-deepclaude] .dsc-model-combine svg {
   width: auto;
   height: 100%;
   overflow: visible;
+}
+
+body[data-dsh-deepclaude] .dsc-model-anonymous {
+  color: var(--dsc-text-secondary);
 }
 
 body[data-dsh-deepclaude] .dsc-model-combine .dsh-combine-mark-color:not(.dsh-combine-mark-mono) {
@@ -329,37 +416,74 @@ body[data-dsh-deepclaude] .dsc-model-check {
   color: var(--dsc-accent);
 }
 
+/* ---------- Peak rate badge (features/peakrate/peakrate.css) ---------- */
+body[data-dsh-deepclaude] .dsc-model-tooltip-anchor {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
 body[data-dsh-deepclaude] .dsc-model-rate {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 2px;
-  padding: 0 5px;
-  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  gap: 3px;
+  padding: 1px 6px 1px 5px;
+  border: 0;
   border-radius: 999px;
+  corner-shape: round;
+  background: var(--dsc-model-hover, var(--dsc-hover));
   color: var(--dsc-text-secondary);
-  font-size: 10px;
-  line-height: 16px;
+  font-size: 11px;
+  line-height: 15px;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-body[data-dsh-deepclaude] .dsc-model-rate[data-period="offPeak"] {
-  color: var(--dsc-context-low);
-}
-
 body[data-dsh-deepclaude] .dsc-model-rate[data-period="peak"] {
-  color: var(--dsc-effort-tier-orange);
+  color: var(--dsc-meter-peak);
 }
 
+body[data-dsh-deepclaude] .dsc-model-rate[data-period="offPeak"],
 body[data-dsh-deepclaude] .dsc-model-rate[data-period="campaign"] {
-  color: var(--dsc-accent);
+  color: var(--dsc-meter-valley);
 }
 
 body[data-dsh-deepclaude] .dsc-model-rate-icon,
 body[data-dsh-deepclaude] .dsc-model-rate-countdown {
   display: inline-flex;
+  align-items: center;
 }
 
+body[data-dsh-deepclaude] .dsc-model-rate-value {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+body[data-dsh-deepclaude] .dsc-model-rate-countdown {
+  color: var(--dsc-text-placeholder);
+  font-weight: 400;
+}
+
+/* ---------- Host-style tooltip over floating cards ---------- */
+body[data-dsh-deepclaude] .dsc-model-tooltip {
+  position: fixed;
+  z-index: 2147483647;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: 5px 8px;
+  border: 1px solid var(--dsc-border);
+  border-radius: 8px;
+  background: var(--dsc-surface);
+  color: var(--dsc-text);
+  box-shadow: var(--dsc-shadow-popover);
+  font-family: var(--dsc-font-ui);
+  font-size: 12px;
+  line-height: 16px;
+  pointer-events: none;
+  animation: dsc-model-tooltip-in 80ms ease-out;
+}
+
+/* ---------- More models row ---------- */
 body[data-dsh-deepclaude] .dsc-model-more {
   display: flex;
   box-sizing: border-box;
@@ -376,63 +500,143 @@ body[data-dsh-deepclaude] .dsc-model-more {
   font: 400 13px/20px var(--dsc-font-ui);
   text-align: start;
   cursor: pointer;
+  transition: background-color 120ms ease;
 }
 
 body[data-dsh-deepclaude] .dsc-model-more:hover,
 body[data-dsh-deepclaude] .dsc-model-more[aria-expanded="true"] {
-  background: var(--dsc-hover);
+  background: var(--dsc-model-hover, var(--dsc-hover));
 }
 
+body[data-dsh-deepclaude] .dsc-model-more svg {
+  flex: none;
+  color: var(--dsc-text-placeholder);
+}
+
+/* ---------- Level-2 search field with dissolve-and-glow clear ---------- */
 body[data-dsh-deepclaude] .dsc-model-search {
-  position: relative;
-  display: flex;
   flex: none;
   min-width: 0;
-  padding: 0 0 2px;
+  padding: 6px 0 2px;
+  box-sizing: border-box;
 }
 
-body[data-dsh-deepclaude] .dsc-model-search input {
-  box-sizing: border-box;
-  width: 100%;
+body[data-dsh-deepclaude] .dsc-model-search-field {
+  position: relative;
   height: 28px;
-  padding: 0 28px 0 8px;
   border: 1px solid var(--dsc-border);
   border-radius: 8px;
-  outline: none;
-  background: var(--dsc-canvas);
+  background: var(--dsc-surface);
   color: var(--dsc-text);
-  font: 400 13px/20px var(--dsc-font-ui);
+  font-family: var(--dsc-font-ui);
+  font-size: 13px;
+  line-height: 20px;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
-body[data-dsh-deepclaude] .dsc-model-search input:focus {
+body[data-dsh-deepclaude] .dsc-model-search-field:focus-within {
   border-color: var(--dsc-accent);
 }
 
-body[data-dsh-deepclaude] .dsc-model-search input::placeholder {
-  color: var(--dsc-text-placeholder);
+body[data-dsh-deepclaude] .dsc-model-search-input {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0 26px 0 8px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  box-sizing: border-box;
+}
+
+body[data-dsh-deepclaude] .dsc-model-search-mirror,
+body[data-dsh-deepclaude] .dsc-model-search-placeholder {
+  position: absolute;
+  inset: 0;
+  padding: 0 26px 0 8px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  white-space: pre;
+  pointer-events: none;
+  z-index: 2;
+  box-sizing: border-box;
+}
+
+body[data-dsh-deepclaude] .dsc-model-search-mirror {
+  opacity: 0;
+}
+
+body[data-dsh-deepclaude] .dsc-model-search-field[data-clearing] .dsc-model-search-mirror {
   opacity: 1;
+}
+
+body[data-dsh-deepclaude] .dsc-model-search-placeholder {
+  color: var(--dsc-text-placeholder);
+}
+
+body[data-dsh-deepclaude] .dsc-model-search-field[data-filled] .dsc-model-search-placeholder {
+  opacity: 0;
+}
+
+body[data-dsh-deepclaude] .dsc-model-search-glow {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 3;
+  mix-blend-mode: multiply;
+}
+
+body[data-dsh-deepclaude][data-ds-dark-theme] .dsc-model-search-glow {
+  mix-blend-mode: screen;
+}
+
+body[data-dsh-deepclaude] .dsc-model-search-travel {
+  display: block;
+  white-space: pre;
 }
 
 body[data-dsh-deepclaude] .dsc-model-search-clear {
   position: absolute;
-  top: 4px;
-  right: 6px;
+  top: 50%;
+  right: 4px;
   display: inline-flex;
-  width: 20px;
-  height: 20px;
   align-items: center;
   justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-top: -10px;
   padding: 0;
   border: 0;
   border-radius: 5px;
   background: transparent;
   color: var(--dsc-text-placeholder);
   cursor: pointer;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease, visibility 0s linear 120ms, background-color 120ms ease, color 120ms ease;
+  z-index: 4;
+}
+
+body[data-dsh-deepclaude] .dsc-model-search-field[data-filled] .dsc-model-search-clear {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity 120ms ease, visibility 0s, background-color 120ms ease, color 120ms ease;
 }
 
 body[data-dsh-deepclaude] .dsc-model-search-clear:hover {
-  background: var(--dsc-hover);
-  color: var(--dsc-text);
+  background: var(--dsc-model-hover, var(--dsc-hover));
+  color: var(--dsc-text-secondary);
+}
+
+body[data-dsh-deepclaude] .dsc-model-search-clear svg {
+  display: block;
 }
 
 body[data-dsh-deepclaude] .dsc-model-status,
@@ -448,6 +652,7 @@ body[data-dsh-deepclaude] .dsc-model-team-error {
   color: var(--dsc-danger);
 }
 
+/* ---------- Agent Teams row & third-party option rows ---------- */
 body[data-dsh-deepclaude] .dsc-model-team {
   display: flex;
   box-sizing: border-box;
@@ -461,10 +666,12 @@ body[data-dsh-deepclaude] .dsc-model-team {
   font-size: 13px;
   line-height: 20px;
   cursor: pointer;
+  transition: background-color 120ms ease;
 }
 
-body[data-dsh-deepclaude] .dsc-model-team:hover {
-  background: var(--dsc-hover);
+body[data-dsh-deepclaude] .dsc-model-team:hover:not([data-disabled]),
+body[data-dsh-deepclaude] .dsc-model-team:has(.dsc-model-team-switch:focus-visible) {
+  background: var(--dsc-model-hover, var(--dsc-hover));
 }
 
 body[data-dsh-deepclaude] .dsc-model-team[data-disabled] {
@@ -495,7 +702,7 @@ body[data-dsh-deepclaude] .dsc-model-team-info {
 }
 
 body[data-dsh-deepclaude] .dsc-model-team-info:hover {
-  color: var(--dsc-text);
+  color: var(--dsc-text-secondary);
 }
 
 body[data-dsh-deepclaude] .dsc-model-team-switch {
@@ -508,6 +715,7 @@ body[data-dsh-deepclaude] .dsc-model-team-switch {
   padding: 2px;
   border: 0;
   border-radius: 999px;
+  corner-shape: round;
   background: var(--dsc-border-strong);
   cursor: pointer;
   transition: background-color 120ms ease;
@@ -527,8 +735,9 @@ body[data-dsh-deepclaude] .dsc-model-team-switch span {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 18%);
+  corner-shape: round;
+  background: var(--dsc-effort-knob);
+  box-shadow: 0 1px 2px var(--dsc-shadow);
   transition: translate 120ms ease;
 }
 
@@ -541,6 +750,36 @@ body[data-dsh-deepclaude] .dsc-model-team-error {
   font-size: 11px;
 }
 
+body[data-dsh-deepclaude] .dsc-model-plugin-option {
+  flex: none;
+  min-width: 0;
+}
+
+body[data-dsh-deepclaude] .dsc-model-plugin-option:empty {
+  display: none;
+}
+
+body[data-dsh-deepclaude] .dsc-model-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 2147483647;
+  max-width: min(440px, calc(100vw - 32px));
+  padding: 8px 12px;
+  border: 1px solid var(--dsc-border);
+  border-radius: 8px;
+  background: var(--dsc-surface);
+  color: var(--dsc-text);
+  box-shadow: var(--dsc-shadow-popover);
+  font-family: var(--dsc-font-ui);
+  font-size: 12px;
+  line-height: 18px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  animation: dsc-model-tooltip-in 120ms ease-out;
+}
+
+/* ---------- Agent Teams confirmation dialog ---------- */
 body[data-dsh-deepclaude] .dsc-model-dialog-backdrop {
   position: fixed;
   z-index: 2147483647;
@@ -548,7 +787,7 @@ body[data-dsh-deepclaude] .dsc-model-dialog-backdrop {
   inset: 0;
   place-items: center;
   padding: 24px;
-  background: rgb(0 0 0 / 28%);
+  background: var(--dsc-shadow);
   font-family: var(--dsc-font-ui);
 }
 
@@ -601,7 +840,7 @@ body[data-dsh-deepclaude] .dsc-model-dialog-actions button {
 body[data-dsh-deepclaude] .dsc-model-dialog-actions .dsc-model-dialog-primary {
   border-color: transparent;
   background: var(--dsc-accent);
-  color: #fff;
+  color: var(--dsc-segment-pill);
 }
 
 body[data-dsh-deepclaude] .dsc-sr-only {
@@ -618,7 +857,18 @@ body[data-dsh-deepclaude] .dsc-sr-only {
 @keyframes dsc-model-card-in {
   from {
     opacity: 0;
-    transform: translateY(4px) scale(0.98);
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes dsc-model-tooltip-in {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
   }
   to {
     opacity: 1;
@@ -634,14 +884,27 @@ body[data-dsh-deepclaude] .dsc-sr-only {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  body[data-dsh-deepclaude] .dsc-model-popover {
+  body[data-dsh-deepclaude] .dsc-model-popover,
+  body[data-dsh-deepclaude] .dsc-model-tooltip,
+  body[data-dsh-deepclaude] .dsc-model-toast {
     animation: none;
   }
 
+  body[data-dsh-deepclaude] .dsc-model-seat-part,
   body[data-dsh-deepclaude] .dsc-model-trigger,
+  body[data-dsh-deepclaude] .dsc-swap-label,
+  body[data-dsh-deepclaude] .dsc-swap-copy,
+  body[data-dsh-deepclaude] .dsc-model-row,
+  body[data-dsh-deepclaude] .dsc-model-more,
+  body[data-dsh-deepclaude] .dsc-model-search-clear,
+  body[data-dsh-deepclaude] .dsc-model-team,
   body[data-dsh-deepclaude] .dsc-model-team-switch,
   body[data-dsh-deepclaude] .dsc-model-team-switch span,
   body[data-dsh-deepclaude] .dsc-model-group-toggle svg {
     transition: none;
+  }
+
+  body[data-dsh-deepclaude] .dsc-model-search-glow {
+    opacity: 0 !important;
   }
 }

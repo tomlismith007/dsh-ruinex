@@ -22,13 +22,14 @@ import {
   createConversationHeaderSurface,
 } from './host/conversation.ts'
 import {
-  createComposerContextPort,
   createComposerContextSurface,
+  createComposerModelOptionsPort,
+  createDeferredComposerContextPort,
   createDeferredComposerPorts,
   createComposerPermissionPort,
   createComposerPermissionSurface,
 } from './host/composer.ts'
-import { createComposerAgentTeamPort } from './host/composer-agent-team.ts'
+import { createDeferredComposerAgentTeamPort } from './host/composer-agent-team.ts'
 import {
   createBrowserEntryPort,
   createFileActionsPort,
@@ -126,9 +127,10 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
   services.composerEffortSurface = composer.effortSurface
   const modelSeat = createModelSeatPort(context)
   if (modelSeat !== undefined) services.modelSeat = modelSeat
+  const modelOptions = createComposerModelOptionsPort(context, document)
+  if (modelOptions !== undefined) services.composerModelOptions = modelOptions
   try {
-    const composerAgentTeam = createComposerAgentTeamPort(context, document)
-    if (composerAgentTeam !== null) services.composerAgentTeam = composerAgentTeam
+    services.composerAgentTeam = createDeferredComposerAgentTeamPort(context, document)
   } catch {
     // The Team option is optional; never take the composer down with it.
   }
@@ -137,11 +139,8 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
     services.composerPermission = composerPermission
     services.composerPermissionSurface = createComposerPermissionSurface(document)
   }
-  const composerContext = createComposerContextPort(context, document)
-  if (composerContext !== null) {
-    services.composerContext = composerContext
-    services.composerContextSurface = createComposerContextSurface(document)
-  }
+  services.composerContext = createDeferredComposerContextPort(context, document)
+  services.composerContextSurface = createComposerContextSurface(document)
   const sidebarActions = createSidebarActionsPort(context)
   if (sidebarActions !== undefined) services.sidebarActions = sidebarActions
   const rightPanel = createRightPanelPort(context)

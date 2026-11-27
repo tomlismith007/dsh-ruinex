@@ -1,10 +1,13 @@
 import type { RuntimeHostContext } from './context.ts'
 import { service } from './context.ts'
 import type {
+  ComposerModelOptionsPort,
   ComposerModelPort,
   ComposerModelSurfacePort,
   ModelGroup,
   HostModelDirectory,
+  ModelMenuOptionEntry,
+  ModelMenuOptionsSnapshot,
   ModelSelectResult,
   ModelSelection,
   ModelSnapshot,
@@ -686,6 +689,184 @@ export function createComposerContextSurface(document: Document): ComposerContex
   return {
     mount(element) {
       return persistMount(() => document.querySelector<HTMLElement>('[data-slot="conversation.input.context"]'), element, { hideNative: true })
+    },
+  }
+}
+
+/**
+ * The context port the composer ring consumes.
+ *
+ * Like the model directory, the host's `sessions` catalog is registered after
+ * this client loads. Creating the port at activation would return `null` and
+ * the ring feature would never install, so hold one port for the plugin's
+ * lifetime and attach the real reading once the catalog exists.
+ */
+export function createDeferredComposerContextPort(
+  context: RuntimeHostContext,
+  document: Document,
+): ComposerContextPort {
+  const listeners = new Set<() => void>()
+  let inner: ComposerContextPort | null = null
+  let offInner: (() => void) | undefined
+
+  const notify = () => {
+    for (const listener of [...listeners]) listener()
+  }
+  const detach = () => {
+    offInner?.()
+    offInner = undefined
+    inner = null
+  }
+  const adopt = (next: ComposerContextPort | null) => {
+    detach()
+    if (next === null) {
+      notify()
+      return
+    }
+    inner = next
+    offInner = next.subscribe(notify)
+    notify()
+  }
+  const tryImmediate = () => {
+    try {
+      adopt(createComposerContextPort(context, document))
+    } catch {
+      adopt(null)
+    }
+  }
+
+  if (typeof context.inject === 'function') {
+    try {
+      context.inject(['sessions'], scope => {
+        adopt(createComposerContextPort(scope, document))
+        return () => adopt(null)
+      })
+    } catch {
+      tryImmediate()
+    }
+  } else {
+    tryImmediate()
+  }
+
+  return {
+    getSnapshot: () => inner?.getSnapshot() ?? null,
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+  }
+}
+
+const MODEL_OPTIONS_SLOT_KEY = 'conversation.input.model.options'
+const DRAWN_BY_PICKER = new Set(['agent-team'])
+
+export function createComposerModelOptionsPort(
+  context: RuntimeHostContext,
+  document: Document,
+): ComposerModelOptionsPort | undefined {
+  const slots = service(context, 'slots')
+  if (slots === undefined || typeof slots.entriesOfSlot !== 'function') return undefined
+  const sessions = service(context, 'sessions')?.list
+  const uiSession = service(context, 'uiSession')
+  const locale = service(context, 'locale')
+  let slotVersion = 0
+  let localeVersion = 0
+  let cache: {
+    readonly sessionId: string | null
+    readonly slotVersion: number
+    readonly localeVersion: number
+    readonly snapshot: ModelMenuOptionsSnapshot
+  } | null = null
+
+  const read = (): ModelMenuOptionsSnapshot => {
+    const sessionId = activeSessionId(context, document)
+    if (
+      cache !== null
+      && cache.sessionId === sessionId
+      && cache.slotVersion === slotVersion
+      && cache.localeVersion === localeVersion
+    ) {
+      return cache.snapshot
+    }
+    const entries: ModelMenuOptionEntry[] = []
+    if (sessionId !== null) {
+      try {
+        for (const entry of slots.entriesOfSlot(MODEL_OPTIONS_SLOT_KEY)) {
+          const id = entry.options.id
+          if (id === undefined || DRAWN_BY_PICKER.has(id) || entry.component === undefined) continue
+          let props: Record<string, unknown> = {}
+          try {
+            props = entry.inject?.(sessionId) ?? {}
+          } catch {
+            props = {}
+          }
+          const t = entry.locale !== undefined && typeof locale?.bind === 'function'
+            ? locale.bind(entry.locale)
+            : undefined
+          entries.push({
+            id,
+            component: entry.component,
+            props,
+            ...(t === undefined ? {} : { t }),
+          })
+        }
+      } catch {
+        // Ignore a malformed or unavailable slot registry.
+      }
+    }
+    const snapshot: ModelMenuOptionsSnapshot = { sessionId, entries }
+    cache = { sessionId, slotVersion, localeVersion, snapshot }
+    return snapshot
+  }
+
+  return {
+    getSnapshot: read,
+    subscribe(listener) {
+      let offSlot: (() => void) | undefined
+      let offEvent: (() => void) | undefined
+      let offUiSession: (() => void) | undefined
+      let offSessions: (() => void) | undefined
+      let offLocale: (() => void) | undefined
+      const onSlot = () => {
+        slotVersion += 1
+        listener()
+      }
+      try {
+        offSlot = slots.subscribe?.(MODEL_OPTIONS_SLOT_KEY, onSlot)
+      } catch {
+        // Older slot registries expose only the context event.
+      }
+      try {
+        const result = context.on?.('slots/changed', onSlot)
+        offEvent = typeof result === 'function' ? result as () => void : undefined
+      } catch {
+        // Optional on older hosts.
+      }
+      try {
+        offUiSession = uiSession?.subscribe?.(listener)
+      } catch {
+        // Optional session bridge.
+      }
+      try {
+        offSessions = sessions?.subscribe(listener)
+      } catch {
+        // Optional session store.
+      }
+      try {
+        offLocale = locale?.subscribe?.(() => {
+          localeVersion += 1
+          listener()
+        })
+      } catch {
+        // Optional locale subscription.
+      }
+      return () => {
+        offSlot?.()
+        offEvent?.()
+        offUiSession?.()
+        offSessions?.()
+        offLocale?.()
+      }
     },
   }
 }

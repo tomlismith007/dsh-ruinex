@@ -205,11 +205,11 @@ body[data-dsh-deepclaude] .ST7X_W_body::after {
   );
 }
 
-body[data-dsh-deepclaude] .ST7X_W_body:has([data-conversation-scroll][data-dsc-fade-top])::before {
+body[data-dsh-deepclaude] .ST7X_W_body:has([data-conversation-scroll][data-dsc-fade-top]:not([data-lc-surface], [data-bili-surface])):not(:has([data-conversation-composer-overlay])):has([data-chat-flow], [data-chat-flow-kind])::before {
   opacity: 1;
 }
 
-body[data-dsh-deepclaude] .ST7X_W_body:has([data-conversation-scroll][data-dsc-fade-bottom])::after {
+body[data-dsh-deepclaude] .ST7X_W_body:has([data-conversation-scroll][data-dsc-fade-bottom]:not([data-lc-surface], [data-bili-surface])):not(:has([data-conversation-composer-overlay])):has([data-chat-flow], [data-chat-flow-kind])::after {
   opacity: 1;
 }
 

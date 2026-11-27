@@ -14,6 +14,7 @@ export const MODEL_COPY = {
     collapse: '折叠供应商',
     expand: '展开供应商',
     chooseFailed: '选择模型失败，请重试：',
+    pluginPaneUnsupported: '当前模型选择器无法直接打开此项设置面板，请先停用模型选择器功能后操作。',
   },
   en: {
     select: 'Select model',
@@ -30,5 +31,6 @@ export const MODEL_COPY = {
     collapse: 'Collapse provider',
     expand: 'Expand provider',
     chooseFailed: 'Could not select the model. Try again: ',
+    pluginPaneUnsupported: 'This option opens a native model-menu settings pane. Turn off the model picker feature first to open it.',
   },
 } as const

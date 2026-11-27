@@ -152,6 +152,7 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] button[data
   overflow: hidden;
   border: 1px solid var(--dsc-account-control-border);
   border-radius: 50%;
+  corner-shape: round;
   background: var(--dsc-account-control-fill);
   box-shadow: var(--dsc-account-avatar-shadow);
   color: var(--dsc-account-card-secondary);
@@ -394,6 +395,7 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] .dshRemoteS
   padding: 0;
   border: 1px solid var(--dsc-account-danger-border);
   border-radius: 50%;
+  corner-shape: round;
   background: var(--dsc-account-card-fill);
   color: var(--dsc-account-danger);
   font-size: 0;

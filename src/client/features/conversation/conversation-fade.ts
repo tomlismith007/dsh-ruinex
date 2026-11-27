@@ -30,6 +30,22 @@ export interface EdgeFadeState {
 }
 
 /**
+ * Whether `scroller` currently hosts the chat transcript rather than a
+ * third-party `conversation.view` plugin (`dsh-context`, `billion-context`,
+ * etc.) or a host overlay view (`trajectory`, `stats`).
+ */
+function isTranscriptScroller(scroller: HTMLElement): boolean {
+  if (scroller.hasAttribute('data-lc-surface') || scroller.hasAttribute('data-bili-surface')) {
+    return false;
+  }
+  if (typeof scroller.querySelector !== 'function') return false;
+  if (scroller.querySelector('[data-conversation-composer-overlay]') !== null) {
+    return false;
+  }
+  return scroller.querySelector('[data-chat-flow], [data-chat-flow-kind]') !== null;
+}
+
+/**
  * Determine whether content extends past each edge of the scroll viewport.
  * The mount publishes those flags and the sticky Composer's top inset for
  * the page's gradient overlays; the Composer is a child of the scroll viewport.
@@ -56,23 +72,30 @@ export function edgeFadeState(scrollTop: number, scrollHeight: number, clientHei
  */
 export function mountConversationFade(document: Document, report: (error: unknown) => void): Disposer {
   const host = hostSelectors(document);
+  const view = document.defaultView ?? (typeof window === 'undefined' ? null : window);
   let scroller: HTMLElement | null = null;
   let page: HTMLElement | null = null;
 
   const paint = () => {
     if (scroller === null || !scroller.isConnected) return;
-    const state = edgeFadeState(scroller.scrollTop, scroller.scrollHeight, scroller.clientHeight);
-    toggle(scroller, FADE_TOP_ATTRIBUTE, state.top);
-    toggle(scroller, FADE_BOTTOM_ATTRIBUTE, state.bottom);
     /* The Composer is a child of the scroller, so nothing may be masked here
        without masking it too: the stylesheet paints the stencil as two overlays
        on the page body, and the body's own `::after` reads this property. */
-    const next = document.querySelector<HTMLElement>(host.conversationBody);
+    const next = scroller.closest<HTMLElement>(host.conversationBody)
+      ?? document.querySelector<HTMLElement>(host.conversationBody);
     if (next !== page) {
       if (page !== null) page.style.removeProperty(FADE_BOTTOM_INSET_PROPERTY);
       page = next;
     }
-    if (page !== null) publishInset(page, composerInset(scroller, document));
+    if (!isTranscriptScroller(scroller)) {
+      clear(scroller);
+      if (page !== null) publishInset(page, 0);
+      return;
+    }
+    const state = edgeFadeState(scroller.scrollTop, scroller.scrollHeight, scroller.clientHeight);
+    toggle(scroller, FADE_TOP_ATTRIBUTE, state.top);
+    toggle(scroller, FADE_BOTTOM_ATTRIBUTE, state.bottom);
+    if (page !== null) publishInset(page, composerInset(scroller));
   };
 
   const sync = () => {
@@ -84,6 +107,10 @@ export function mountConversationFade(document: Document, report: (error: unknow
       }
       scroller = next;
       if (scroller !== null) scroller.addEventListener('scroll', schedule, { passive: true });
+      else if (page !== null) {
+        page.style.removeProperty(FADE_BOTTOM_INSET_PROPERTY);
+        page = null;
+      }
     }
     paint();
   };
@@ -104,24 +131,37 @@ export function mountConversationFade(document: Document, report: (error: unknow
 
   let observer: MutationObserver | undefined;
   try {
-    observer = new MutationObserver(records => {
+    const Observer = view?.MutationObserver
+      ?? (typeof MutationObserver === 'function' ? MutationObserver : undefined);
+    if (Observer === undefined) throw new ReferenceError('MutationObserver is not available');
+    observer = new Observer(records => {
       if (relevant(records)) schedule();
     });
     /* The transcript grows through inserted nodes and streamed text; a column
-       drag writes inline grid tracks; the scroller itself is rebuilt per
-       Session. Both attributes this module writes are outside the filter, so
-       its own updates cannot re-enter the observer. The inset is inline style
-       on the page body, so one extra pass settles it. */
+       drag writes inline grid tracks; plugin tabs toggle surface attributes on
+       the scroller; the scroller itself is rebuilt per Session. Both fade
+       attributes this module writes stay outside the filter, so its own updates
+       cannot re-enter the observer. The inset is inline style on the page body,
+       so one extra pass settles it. */
     observer.observe(document.body, {
       childList: true, subtree: true, characterData: true,
-      attributes: true, attributeFilter: ['class', 'style'],
+      attributes: true,
+      attributeFilter: [
+        'class',
+        'style',
+        'hidden',
+        'data-lc-surface',
+        'data-bili-surface',
+        'data-conversation-composer-overlay',
+        'data-chat-flow',
+      ],
     });
-    window.addEventListener('resize', schedule);
+    view?.addEventListener('resize', schedule);
     sync();
   } catch (error) {
     frames.cancel();
     observer?.disconnect();
-    window.removeEventListener('resize', schedule);
+    view?.removeEventListener('resize', schedule);
     report(error);
     return () => {};
   }
@@ -129,7 +169,7 @@ export function mountConversationFade(document: Document, report: (error: unknow
   return () => {
     frames.cancel();
     observer?.disconnect();
-    window.removeEventListener('resize', schedule);
+    view?.removeEventListener('resize', schedule);
     if (scroller !== null) {
       scroller.removeEventListener('scroll', schedule);
       clear(scroller);
@@ -148,17 +188,47 @@ function toggle(element: HTMLElement, attribute: string, on: boolean): void {
 }
 
 /**
+ * Whether the composer seat is actually laid out and visible inside the
+ * scroller. When a plugin hides `[data-composer-seat]` with `display: none`,
+ * `getBoundingClientRect()` collapses to `top: 0, height: 0`; reading `top: 0`
+ * without this guard would stretch the bottom fade over the whole viewport.
+ */
+function isVisibleSeat(seat: HTMLElement): boolean {
+  if (!seat.isConnected) return false;
+  if (seat.hasAttribute('hidden') || seat.closest('[hidden]') !== null) return false;
+  const view = seat.ownerDocument.defaultView;
+  if (view !== null && typeof view.getComputedStyle === 'function') {
+    const style = view.getComputedStyle(seat);
+    if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') {
+      return false;
+    }
+  }
+  const check = (seat as HTMLElement & {
+    checkVisibility?: (options?: { checkVisibilityCSS?: boolean }) => boolean;
+  }).checkVisibility;
+  if (typeof check === 'function') {
+    try {
+      if (!check.call(seat, { checkVisibilityCSS: true })) return false;
+    } catch {
+      // Fall back to bounding-box checks when checkVisibility is unavailable.
+    }
+  }
+  const rect = seat.getBoundingClientRect();
+  return Number.isFinite(rect.top) && Number.isFinite(rect.height) && rect.height > 0;
+}
+
+/**
  * How much of the scroller's viewport the Composer's seat covers.
  *
  * The seat is a sticky, in-flow child of the scroller that pins itself to the
  * viewport's bottom while the transcript is scrolled, so it is the line where
  * content actually leaves the page — not the scroller's own bottom edge, which
  * runs to the window edge underneath it. A seat that has not been reached yet
- * (a short transcript, the blank Session) reports no inset.
+ * (a short transcript, the blank Session) or is hidden reports no inset.
  */
-function composerInset(scroller: HTMLElement, document: Document): number {
-  const seat = document.querySelector<HTMLElement>(ANCHOR.composerSeat);
-  if (seat === null) return 0;
+function composerInset(scroller: HTMLElement): number {
+  const seat = scroller.querySelector<HTMLElement>(ANCHOR.composerSeat);
+  if (seat === null || !isVisibleSeat(seat)) return 0;
   const covered = scroller.getBoundingClientRect().bottom - seat.getBoundingClientRect().top;
   if (!Number.isFinite(covered) || covered <= 0) return 0;
   return Math.min(Math.round(covered * 2) / 2, scroller.clientHeight);

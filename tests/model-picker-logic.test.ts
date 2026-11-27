@@ -1,11 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import type { ModelGroup } from '../src/client/contracts/composer-model.ts'
 import { MODEL_ACCOUNT_GROUP, MODEL_OFFICIAL_GROUP } from '../src/client/contracts/composer-model.ts'
 import { levelOneSections, remainingGroups } from '../src/client/features/composer-model/model-projection.ts'
 import { modelComparator } from '../src/client/features/composer-model/model-order.ts'
-import { indexModelCopy, modelDescription, resolveModelCopy } from '../src/client/features/composer-model/model-copy.ts'
-import { BRAND_LOCKUPS } from '../src/client/features/composer-model/brand-assets.ts'
+import {
+  indexModelCopy,
+  modelDescription,
+  resolveModelBrand,
+  resolveModelCopy,
+} from '../src/client/features/composer-model/model-copy.ts'
+import { ANONYMOUS_MODEL_MARK, BRAND_LOCKUPS } from '../src/client/features/composer-model/brand-assets.ts'
 import { releaseTag } from '../src/client/features/composer-model/model-data.ts'
 import { currentRate, formatCountdown } from '../src/client/features/composer-model/rate-schedule.ts'
 import { matchProfile } from '../src/client/features/composer-model/rate-match.ts'
@@ -161,4 +167,27 @@ test('holidays win over peak weekdays and dated campaigns win over both', () => 
     formatCountdown(2 * 24 * 60 + 7 * 60),
     formatCountdown(Number.POSITIVE_INFINITY),
   ], ['<1m', '45m', '1h 20m', '2d 7h', ''])
+})
+
+test('all 43 brand lockups and synced model-descriptions rules classify new and distilled models accurately', () => {
+  assert.equal(Object.keys(BRAND_LOCKUPS).length, 43)
+  const raw = JSON.parse(readFileSync('src/client/features/composer-model/data/model-descriptions.json', 'utf8')) as unknown
+  const copy = indexModelCopy(raw)
+  assert.ok(copy)
+  assert.equal(copy.brandRules.length, 41)
+  assert.equal(copy.families.length, 105)
+  for (const rule of copy.brandRules) {
+    assert.ok(BRAND_LOCKUPS[rule.brand], `Missing lockup for rule brand "${rule.brand}"`)
+  }
+  assert.equal(resolveModelBrand(copy, 'nemotron-ultra-253b', 'Llama 3.1 Nemotron Ultra'), 'nvidia')
+  assert.equal(resolveModelBrand(copy, 'solar-pro-2', 'Solar Pro 2'), 'upstage')
+  assert.equal(resolveModelBrand(copy, 'ling-1t', 'Ling-1T'), 'ling')
+  assert.equal(resolveModelBrand(copy, 'inkling-v1', 'Inkling'), 'thinkingmachines')
+  assert.equal(resolveModelBrand(copy, 'lfm2-8b', 'LFM2 8B'), 'liquid')
+  assert.equal(resolveModelBrand(copy, 'spark-x1', 'Spark X1'), 'spark')
+  assert.equal(resolveModelBrand(copy, 'muse-spark', 'Muse Spark'), 'meta')
+  assert.equal(resolveModelBrand(copy, 'codex-spark', 'Codex Spark'), 'openai')
+  assert.equal(resolveModelBrand(copy, 'claude-sonnet-4-5', 'Claude Sonnet 4.5'), 'claude')
+  assert.equal(resolveModelBrand(copy, 'qwen3-claude-distill', 'Qwen3 Claude Distill'), 'qwen')
+  assert.match(ANONYMOUS_MODEL_MARK, /^<svg[^>]+viewBox="0 0 1\.45 1"/)
 })

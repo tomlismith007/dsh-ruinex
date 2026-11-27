@@ -84,6 +84,25 @@ export interface ModelSeatPort {
   subscribe(listener: () => void): Disposer
 }
 
+/** One third-party entry registered into `conversation.input.model.options`. */
+export interface ModelMenuOptionEntry {
+  readonly id: string
+  readonly component: unknown
+  readonly props: Readonly<Record<string, unknown>>
+  readonly t?: (key: string, params?: Record<string, string | number>) => string
+}
+
+export interface ModelMenuOptionsSnapshot {
+  readonly sessionId: string | null
+  readonly entries: readonly ModelMenuOptionEntry[]
+}
+
+/** Third-party model-menu option rows excluding `agent-team`. */
+export interface ComposerModelOptionsPort {
+  getSnapshot(): ModelMenuOptionsSnapshot
+  subscribe(listener: () => void): Disposer
+}
+
 export const MODEL_ACCOUNT_GROUP = 'deepseek-account'
 export const MODEL_OFFICIAL_GROUP = 'deepseek-official'
 
