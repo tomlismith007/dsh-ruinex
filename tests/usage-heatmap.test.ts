@@ -800,7 +800,7 @@ test('the theme mounts the card stylesheet and leaves the hero alone without a h
     style.textContent ?? '',
     /\[data-dsc-usage-seat\] \{[^}]*width: min\(var\(--dsc-composer-width\), calc\(100% \+ 16px\)\);[^}]*align-self: center;/,
   )
-  assert.match(style.textContent ?? '', /\.dsc-usage \{[^}]*width: 100%;/)
+  assert.match(style.textContent ?? '', /\.dsc-usage \{[^}]*width: 100%;[^}]*box-shadow: var\(--dsc-usage-shadow\);/)
   assert.match(
     style.textContent ?? '',
     /\.dsc-usage-board \{[^}]*grid-template-columns: minmax\(0, 1\.36fr\) minmax\(0, 1fr\);/,

@@ -44,7 +44,7 @@
   border: 1px solid var(--dsc-border);
   border-radius: var(--dsc-panel-radius);
   background: var(--dsc-surface);
-  box-shadow: 0 1px 2px var(--dsc-shadow-soft);
+  box-shadow: var(--dsc-usage-shadow);
   color: var(--dsc-text);
   font-family: var(--dsc-font-ui);
   container-type: inline-size;

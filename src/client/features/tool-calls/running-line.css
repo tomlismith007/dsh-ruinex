@@ -18,17 +18,31 @@ html[data-dsc-running-active] [class*="_runningContent"] > [class*="_runningText
   display: none;
 }
 
-/* The line's own label: the activity phrase, shimmering in the host's blue. */
+/* Keep the running strip bounded inside the flow column so long tool clauses
+   truncate cleanly instead of shoving the clock or overtime badge off-row. */
+[data-dsc-running-line] [class*="_runningContent"] {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* The line's own label: the activity phrase with a quiet ink shimmer matching
+   dsh-claude-style's chat-wait hierarchy. */
 [data-dsc-running-phrase]::before {
   content: attr(data-dsc-running-phrase);
   order: 1;
-  flex: none;
-  font-size: calc(var(--dsh-content-font-size, 14px) - 2px);
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--dsc-tx-font-ui, var(--dsc-font-ui));
+  font-size: calc(var(--dsh-content-font-size, 14px) - 0.5px);
   line-height: calc(22px + var(--dsh-content-font-delta, 0px));
   background-image: linear-gradient(90deg,
-    var(--dsw-alias-label-deep-diving) 0% 40%,
-    var(--dsw-alias-label-deep-diving-shimmer, var(--dsw-alias-label-deep-diving)) 50%,
-    var(--dsw-alias-label-deep-diving) 60% 100%);
+    var(--dsc-tx-text-secondary) 0% 38%,
+    var(--dsc-tx-text-strong) 50%,
+    var(--dsc-tx-text-secondary) 62% 100%);
   background-size: 250% 100%;
   background-position: 100% 0;
   background-clip: text;
@@ -40,8 +54,10 @@ html[data-dsc-running-active] [class*="_runningContent"] > [class*="_runningText
   content: attr(data-dsc-running-clock);
   order: 2;
   flex: none;
-  color: var(--dsw-alias-label-deep-diving);
-  font-size: calc(var(--dsh-content-font-size, 14px) - 3px);
+  margin-inline-start: 8px;
+  color: var(--dsc-tx-text-muted);
+  font-family: var(--dsc-tx-font-ui, var(--dsc-font-ui));
+  font-size: var(--dsc-tx-font-size-muted);
   line-height: calc(22px + var(--dsh-content-font-delta, 0px));
   font-variant-numeric: tabular-nums;
 }
@@ -62,13 +78,14 @@ html[data-dsc-running-active] [class*="_runningContent"] > [class*="_runningText
   flex: none;
   order: 3;
   margin-inline-start: 8px;
-  padding: 1px 8px;
-  border-radius: 999px;
-  corner-shape: round;
-  background: var(--dsw-alias-fill-tsp-secondary, rgba(127, 127, 127, 0.12));
-  color: var(--dsw-alias-label-caption, currentColor);
-  font-size: calc(var(--dsh-content-font-size, 14px) - 5px);
-  line-height: calc(18px + var(--dsh-content-font-delta, 0px));
+  padding: 0 6px;
+  border-radius: 5px;
+  background: var(--dsc-tx-warn-bg);
+  color: var(--dsc-tx-warn);
+  font-family: var(--dsc-tx-font-ui, var(--dsc-font-ui));
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
   white-space: nowrap;
 }
 

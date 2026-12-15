@@ -1,3 +1,5 @@
+export const COMPOSER_STYLE_ATTRIBUTE = 'data-dsc-composer-style'
+
 /**
  * Claude-style geometry for the host-owned conversation composer.
  *
@@ -7,12 +9,24 @@
  * sits below it as one compact line. No host node is moved or replaced.
  */
 export const COMPOSER_CSS = `
+body[data-dsh-deepclaude] [data-slot="conversation.composer.bar"] {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+body[data-dsh-deepclaude] [data-slot="conversation.input.model"] button,
+body[data-dsh-deepclaude] [data-slot="conversation.input.permission"] button {
+  color: var(--dsc-text-secondary);
+  font-family: var(--dsc-font-ui);
+}
 /* The transcript column keeps the host's own width: its clamp, and the user's
    drag through the two width handles. The Composer box below follows that
    column instead of pinning a width of its own, so the reply column and the
    input still share one edge after the host resizes. */
 
-body[data-dsh-deepclaude] [data-slot="main.conversation"] div:has(> [data-composer-card]) {
+body[data-dsh-deepclaude] [data-dsc-composer-root] {
   padding-bottom: var(--dsc-composer-bottom-gap);
   container: dsc-composer / inline-size;
 }
@@ -394,16 +408,16 @@ body[data-dsh-deepclaude] [data-dsc-layout-ready] [data-composer-dock] {
   opacity: 1;
 }
 
-body[data-dsh-deepclaude] [data-composer-dock] > * {
+body[data-dsh-deepclaude] [data-composer-dock] > :is(
+  [data-dsc-dock-item],
+  [data-dsc-dock-context],
+  [data-slot="conversation.input.context"],
+  [data-dsc-context-host]
+) {
   pointer-events: auto;
 }
 
-body[data-dsh-deepclaude] [data-composer-dock] > :not(:is(
-  [data-slot="conversation.input.context"],
-  [data-dsc-context-host],
-  :has(.dsc-context-ring),
-  [class*="_root"]:has(button[class*="_trigger"])
-)) {
+body[data-dsh-deepclaude] [data-composer-dock] > [data-dsc-dock-item] {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -413,10 +427,9 @@ body[data-dsh-deepclaude] [data-composer-dock] > :not(:is(
 
 /* The context meter is the row's final seat, after the model/effort pair. */
 body[data-dsh-deepclaude] [data-composer-dock] > :is(
+  [data-dsc-dock-context],
   [data-slot="conversation.input.context"],
-  [data-dsc-context-host],
-  :has(.dsc-context-ring),
-  [class*="_root"]:has(button[class*="_trigger"])
+  [data-dsc-context-host]
 ) {
   position: absolute;
   right: var(--dsc-context-inset);
@@ -541,12 +554,7 @@ body[data-dsh-deepclaude] [data-phase="hero"] [class*="_composerHero"] > :first-
 }
 
 @media (max-width: 980px) {
-  body[data-dsh-deepclaude] [data-composer-dock] > :not(:is(
-    [data-slot="conversation.input.context"],
-    [data-dsc-context-host],
-    :has(.dsc-context-ring),
-    [class*="_root"]:has(button[class*="_trigger"])
-  )) {
+  body[data-dsh-deepclaude] [data-composer-dock] > [data-dsc-dock-item] {
     display: none;
   }
 
@@ -556,12 +564,7 @@ body[data-dsh-deepclaude] [data-phase="hero"] [class*="_composerHero"] > :first-
 }
 
 @container dsc-composer (max-width: 700px) {
-  body[data-dsh-deepclaude] [data-composer-dock] > :not(:is(
-    [data-slot="conversation.input.context"],
-    [data-dsc-context-host],
-    :has(.dsc-context-ring),
-    [class*="_root"]:has(button[class*="_trigger"])
-  )) {
+  body[data-dsh-deepclaude] [data-composer-dock] > [data-dsc-dock-item] {
     display: none;
   }
 
@@ -586,10 +589,9 @@ body[data-dsh-deepclaude] [data-phase="hero"] [class*="_composerHero"] > :first-
 
 @container dsc-composer (max-width: 300px) {
   body[data-dsh-deepclaude] [data-composer-dock] > :is(
+    [data-dsc-dock-context],
     [data-slot="conversation.input.context"],
-    [data-dsc-context-host],
-    :has(.dsc-context-ring),
-    [class*="_root"]:has(button[class*="_trigger"])
+    [data-dsc-context-host]
   ) {
     display: none;
   }

@@ -399,3 +399,9 @@ test('a reading about another turn leaves this row to the DOM', async () => {
 
   assert.deepEqual(harness.failures, [])
 })
+
+test('running line sheet truncates long clauses, dims clock, and uses warn tint badge', () => {
+  assert.match(runningLineCss, /text-overflow:\s*ellipsis/u)
+  assert.match(runningLineCss, /\[data-dsc-running-clock\]::after\s*\{[^}]*color:\s*var\(--dsc-tx-text-muted\)/u)
+  assert.match(runningLineCss, /\[data-dsc-running-waiting\]::after\s*\{[^}]*color:\s*var\(--dsc-tx-warn\)/u)
+})
