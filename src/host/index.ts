@@ -7,6 +7,7 @@
 import { mountUsage } from './usage/service.ts'
 import { mountPeakrate } from './peakrate/service.ts'
 import { mountModelCopy } from './model-copy/service.ts'
+import { mountFonts } from './fonts/service.ts'
 
 export { Config } from './config.ts'
 
@@ -20,4 +21,5 @@ export function apply(ctx: HostContext): void {
   mountUsage(ctx)
   mountPeakrate(ctx)
   mountModelCopy(ctx)
+  mountFonts(ctx)
 }

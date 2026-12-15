@@ -87,9 +87,9 @@ SOFTWARE.
 
 DSH Desktop and its `@deepseek-ai/*` packages are provided by the host runtime. This repository does not bundle the host application. Any host code or assets reused in tests or fixtures retain their original licenses.
 
-## Fonts
+## Bundled Open Webfonts (SIL OFL 1.1)
 
-This repository bundles no font files. The theme uses the host font stack; it does not accept a user-supplied UI font name, and it does not copy Anthropic fonts or the Geist Variable font.
+This repository ships four subsetted variable WOFF2 font files under `src/host/fonts/data/` (`InterVariable.woff2`, `NotoSerifVariable.woff2`, `JetBrainsMonoVariable.woff2`, `JetBrainsMonoItalicVariable.woff2`) alongside their `OFL.txt` license, served exclusively through the host route so the client bundle stays below 1.5 MB. Proprietary Anthropic fonts, Geist Variable, and Clawd art remain excluded, and the settings page continues to omit any user-supplied font selector.
 
 ## Dependency boundary
 
