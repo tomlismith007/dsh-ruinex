@@ -3,9 +3,6 @@ import type { ThemePort } from '../../contracts/theme.ts'
 
 export interface AccountCardLabels {
   readonly settings: string
-  readonly feedback: string
-  readonly signIn: string
-  readonly signOut: string
   readonly themeToDark: string
   readonly themeToLight: string
 }
@@ -14,16 +11,14 @@ export interface AccountCardActionsProps {
   readonly wide?: boolean
   readonly labels: AccountCardLabels
   readonly onSettings: () => void
-  readonly onFeedback: () => void
-  readonly onAccount: () => void
   readonly theme?: ThemePort
 }
 
 function GearIcon() {
   return (
     <svg
-      width="16"
-      height="16"
+      width="15"
+      height="15"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -39,65 +34,12 @@ function GearIcon() {
   )
 }
 
-function FeedbackIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path d="m21.5 3.5-7.7 17-3.2-6.1-6.1-3.2 17-7.7Z" />
-      <path d="m10.6 14.4 4.1-4.1" />
-    </svg>
-  )
-}
-
-function LoginIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <circle cx="12" cy="8" r="3.25" />
-      <path d="M5.5 20a6.5 6.5 0 0 1 13 0" />
-    </svg>
-  )
-}
-
-function LogoutIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5" />
-      <path d="m14 8 4 4-4 4" />
-      <path d="M8 12h10" />
-    </svg>
-  )
-}
-
 function SunIcon() {
   return (
     <svg
       data-dsc-theme-icon="sun"
+      width="15"
+      height="15"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -116,6 +58,8 @@ function MoonIcon() {
   return (
     <svg
       data-dsc-theme-icon="moon"
+      width="15"
+      height="15"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -134,8 +78,6 @@ export function AccountCardActions({
   wide = false,
   labels,
   onSettings,
-  onFeedback,
-  onAccount,
   theme,
 }: AccountCardActionsProps) {
   const settings = (
@@ -151,44 +93,11 @@ export function AccountCardActions({
     </button>
   )
   if (!wide) return settings
-  const themeButton = theme === undefined ? null : <ThemeAction theme={theme} labels={labels} />
 
   return (
     <div className="dsc-account-chrome" data-dsc-account-chrome>
+      {theme === undefined ? null : <ThemeAction theme={theme} labels={labels} />}
       {settings}
-      <div className="dsc-account-actions">
-        <button
-          type="button"
-          className="dsc-account-action"
-          data-dsc-account-action="feedback"
-          aria-label={labels.feedback}
-          title={labels.feedback}
-          onClick={onFeedback}
-        >
-          <FeedbackIcon />
-        </button>
-        <button
-          type="button"
-          className="dsc-account-action dsc-account-login"
-          data-dsc-account-action="login"
-          aria-label={labels.signIn}
-          title={labels.signIn}
-          onClick={onAccount}
-        >
-          <LoginIcon />
-        </button>
-        <button
-          type="button"
-          className="dsc-account-action dsc-account-logout"
-          data-dsc-account-action="logout"
-          aria-label={labels.signOut}
-          title={labels.signOut}
-          onClick={onAccount}
-        >
-          <LogoutIcon />
-        </button>
-        {themeButton}
-      </div>
     </div>
   )
 }

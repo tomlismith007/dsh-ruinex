@@ -165,11 +165,24 @@ test('the account card registers one footer entry, maps contact, and opens setti
   const style = document.querySelector('style[data-dsc-sidebar-gear-style]')
   assert.ok(style)
   const css = style.textContent ?? ''
-  assert.match(css, /grid-template-rows:\s*32px 1px 24px/)
-  assert.match(css, /corner-shape:\s*squircle/)
+  assert.match(css, /_footArea"\][\s\S]*?display:\s*flex[\s\S]*?flex-direction:\s*column/)
+  assert.match(css, /border:\s*1px solid var\(--dsc-border\)/)
+  assert.match(css, /border-radius:\s*var\(--dsc-panel-radius, 12px\)/)
+  assert.match(css, /background:\s*var\(--dsc-surface\)/)
+  assert.match(css, /_footerActions"\][\s\S]*?border-top:\s*1px solid var\(--dsc-border\)/)
+  assert.match(css, /_footArea"\] \.dsc-account-settings[\s\S]*?position:\s*absolute[\s\S]*?top:\s*8px[\s\S]*?right:\s*6px/)
+  assert.doesNotMatch(css, /backdrop-filter/)
+  assert.doesNotMatch(css, /radial-gradient/)
+  assert.doesNotMatch(css, /corner-shape:\s*squircle/)
+  assert.doesNotMatch(css, /color-scheme:\s*light/)
   assert.match(css, /\.dshRemoteSidebarEntry\.isWide/)
-  assert.match(css, /\[data-dsc-account-update\]/)
-  assert.match(css, /:not\(\[data-dsc-account-contact\]\)[\s\S]*?grid-row:\s*1 \/ 3/)
+  assert.match(css, /\[data-dsc-account-update\][\s\S]*?position:\s*absolute[\s\S]*?right:\s*6px[\s\S]*?bottom:\s*5px/)
+  assert.match(css, /_footArea"\]:has\(\[data-dsc-account-update\]\) > \[class\*="_footerActions"\][\s\S]*?padding-right:\s*38px/)
+  assert.match(css, /button\[data-signed-out\][\s\S]*?justify-items:\s*stretch[\s\S]*?overflow:\s*hidden/)
+  assert.match(css, /\[class\*="_label"\][\s\S]*?max-width:\s*100%/)
+  assert.match(css, /\[data-dsc-account-contact\]::after[\s\S]*?max-width:\s*100%/)
+  assert.match(css, /:not\(\[data-dsc-account-contact\]\)[\s\S]*?grid-row:\s*1 \/ span 2/)
+  assert.match(css, /_collapsed"\] \[class\*="_footArea"\] > \[class\*="_footerActions"\][\s\S]*?border-top:\s*0/)
   assert.match(css, /data-windows-titlebar[\s\S]*?display:\s*none/)
   const registration = fake.registrations[0]
   assert.ok(registration)
@@ -194,9 +207,9 @@ test('the account card registers one footer entry, maps contact, and opens setti
   assert.equal(gear.getAttribute('aria-label'), '设置')
   assert.equal(gear.getAttribute('aria-haspopup'), 'dialog')
   assert.ok(gear.querySelector('svg'))
-  assert.equal(mount.querySelectorAll('.dsc-account-action').length, 3)
-  assert.equal(mount.querySelector('.dsc-account-login')?.getAttribute('aria-label'), '登录')
-  assert.equal(mount.querySelector('.dsc-account-logout')?.getAttribute('aria-label'), '退出登录')
+  assert.equal(mount.querySelector('[data-dsc-account-action="feedback"]'), null)
+  assert.equal(mount.querySelector('[data-dsc-account-action="login"]'), null)
+  assert.equal(mount.querySelector('[data-dsc-account-action="logout"]'), null)
 
   await act(async () => gear.click())
   assert.equal(fake.opened(), 1)
@@ -281,33 +294,13 @@ test('the desktop updater is marked as a footer action instead of staying in the
   assert.equal(update.hasAttribute('data-dsc-account-update'), false)
 })
 
-test('feedback and sign-out forward the host menu rows by position', async () => {
+test('syncContact centers contact-only accounts when the host label is empty and omits duplicates', async () => {
   const document = createDocument()
+  const label = document.querySelector<HTMLElement>('.account_label')
   const trigger = document.querySelector<HTMLButtonElement>('button[data-signed-out]')
+  assert.ok(label)
   assert.ok(trigger)
-  const selected: number[] = []
-  let menu: HTMLElement | null = null
-  trigger.addEventListener('click', () => {
-    if (menu !== null) return
-    trigger.setAttribute('aria-expanded', 'true')
-    menu = document.createElement('div')
-    menu.setAttribute('role', 'menu')
-    menu.style.position = 'fixed'
-    for (const [index, label] of ['设置', '意见反馈', '退出登录'].entries()) {
-      const item = document.createElement('button')
-      item.type = 'button'
-      item.setAttribute('role', 'menuitem')
-      item.textContent = label
-      item.addEventListener('click', () => {
-        selected.push(index)
-        menu?.remove()
-        menu = null
-        trigger.setAttribute('aria-expanded', 'false')
-      })
-      menu.append(item)
-    }
-    document.body.append(menu)
-  })
+  label.textContent = '157******49'
 
   const harness = createHarness()
   const fake = createSlots()
@@ -316,38 +309,23 @@ test('feedback and sign-out forward the host menu rows by position', async () =>
     dispose = activateTheme(harness.ctx, {
       document,
       features: [sidebarSettingsGearFeature],
-      host: servicesFor(document, fake.slots),
+      host: servicesFor(document, fake.slots, accountUi('157******49')),
       logger: harness.logger,
     })
   })
+  assert.equal(trigger.hasAttribute('data-dsc-account-contact'), false)
+  assert.equal(trigger.hasAttribute('data-dsc-account-contact-only'), false)
 
-  const registration = fake.registrations[0]
-  assert.ok(registration)
-  const mount = document.createElement('div')
-  document.body.append(mount)
-  const root = createRoot(mount)
-  await act(async () => root.render(createElement(registration.component, { wide: true })))
-
-  const feedback = mount.querySelector<HTMLButtonElement>('[data-dsc-account-action="feedback"]')
-  const logout = mount.querySelector<HTMLButtonElement>('[data-dsc-account-action="logout"]')
-  assert.ok(feedback)
-  assert.ok(logout)
-
+  label.textContent = ''
   await act(async () => {
-    feedback.click()
     await new Promise(resolve => setTimeout(resolve, 0))
   })
-  assert.deepEqual(selected, [1])
+  assert.equal(trigger.getAttribute('data-dsc-account-contact'), '157******49')
+  assert.equal(trigger.getAttribute('data-dsc-account-contact-only'), 'true')
 
-  await act(async () => {
-    logout.click()
-    await new Promise(resolve => setTimeout(resolve, 0))
-  })
-  assert.deepEqual(selected, [1, 2])
-
-  act(() => root.unmount())
-  mount.remove()
   act(() => dispose?.())
+  assert.equal(trigger.hasAttribute('data-dsc-account-contact'), false)
+  assert.equal(trigger.hasAttribute('data-dsc-account-contact-only'), false)
 })
 
 test('the footer theme action switches the host palette and follows its state', async () => {
@@ -372,11 +350,14 @@ test('the footer theme action switches the host palette and follows its state', 
   const root = createRoot(mount)
   await act(async () => root.render(createElement(registration.component, { wide: true })))
 
-  const actions = mount.querySelector<HTMLElement>('.dsc-account-actions')
+  const chrome = mount.querySelector<HTMLElement>('.dsc-account-chrome')
   const theme = mount.querySelector<HTMLButtonElement>('[data-dsc-account-action="theme"]')
-  assert.ok(actions)
+  const gear = mount.querySelector<HTMLButtonElement>('.dsc-account-settings')
+  assert.ok(chrome)
   assert.ok(theme)
-  assert.equal(actions.lastElementChild, theme)
+  assert.ok(gear)
+  assert.equal(chrome.firstElementChild, theme)
+  assert.equal(chrome.lastElementChild, gear)
   assert.equal(theme.getAttribute('aria-label'), '切换到深色主题')
   assert.equal(theme.querySelector('[data-dsc-theme-icon]')?.getAttribute('data-dsc-theme-icon'), 'sun')
 

@@ -2,12 +2,34 @@ import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { mountStyle } from '../../core/cleanup.ts'
 import type { ThemeFeature } from '../../activation.ts'
+import { createSurfaceObserver } from '../../compat/surface-observer.ts'
 import { HeaderUtility } from './HeaderUtility.tsx'
 
-const STYLE = `
+const CONV_CONTAINER_ATTR = 'data-dsc-conv-container'
+const CONV_LEADING_ATTR = 'data-dsc-conv-leading'
+const CONV_TITLE_ROW_ATTR = 'data-dsc-conv-title-row'
+const CONV_TITLE_ATTR = 'data-dsc-conv-title'
+const CONV_UTILITIES_ATTR = 'data-dsc-conv-utilities'
+const CONV_CORNER_ATTR = 'data-dsc-conv-corner'
+const CONV_TABS_ATTR = 'data-dsc-conv-tabs'
+
+const ANCHOR_ATTRIBUTES = [
+  CONV_CONTAINER_ATTR,
+  CONV_LEADING_ATTR,
+  CONV_TITLE_ROW_ATTR,
+  CONV_TITLE_ATTR,
+  CONV_UTILITIES_ATTR,
+  CONV_CORNER_ATTR,
+  CONV_TABS_ATTR,
+] as const
+
+const LAYOUT_STYLE = `
 /* rc.5 lays the session header out as two rows: title and utilities, then the
    view tabs. The reference uses one row, so the title wrappers dissolve and the
-   native controls become siblings without moving any host node. */
+   native controls become siblings without moving any host node.
+   Host anchors stamped onto data-slot="conversation.session.header" (including
+   data-slot="conversation.session.header.utilities" and corner) keep every rule
+   in Blink's O(1) attribute hash bucket instead of universal :has() selectors. */
 body[data-dsh-deepclaude] [data-slot="conversation.header"] > header {
   display: flex;
   width: 100%;
@@ -19,56 +41,42 @@ body[data-dsh-deepclaude] [data-slot="conversation.header"] > header {
   border-bottom: 1px solid var(--dsc-border);
 }
 
-body[data-dsh-deepclaude] div:has(> [data-slot="conversation.header"]) {
+body[data-dsh-deepclaude] [data-dsc-conv-container] {
   container: dsc-conversation / inline-size;
 }
 
-body[data-dsh-deepclaude] [data-slot="conversation.header"] > header > :has(> [data-slot="conversation.header.leading"]) {
+body[data-dsh-deepclaude] [data-dsc-conv-leading] {
   display: contents;
 }
 
-body[data-dsh-deepclaude] [data-slot="conversation.session.header"] > div:first-child {
+body[data-dsh-deepclaude] [data-dsc-conv-title-row] {
   display: contents;
 }
 
-body[data-dsh-deepclaude] [data-slot="conversation.session.header"] > div > :first-child {
+body[data-dsh-deepclaude] [data-dsc-conv-title] {
   flex: 0 1 auto;
   min-width: 0;
 }
 
-body[data-dsh-deepclaude] [data-slot="conversation.session.header"] > div > :has(> [data-slot="conversation.session.header.utilities"]) {
+body[data-dsh-deepclaude] [data-dsc-conv-utilities] {
   order: 3;
   margin-left: auto;
 }
 
-body[data-dsh-deepclaude] [data-slot="conversation.session.header"] > div > :has(> [data-slot="conversation.session.header.corner"]) {
+body[data-dsh-deepclaude] [data-dsc-conv-corner] {
   order: 4;
   margin-left: 0;
   margin-right: 0;
 }
 
 /* The host hides the utilities and the tabs on a blank session, so the corner
-   is the only cell in the title row. The host keeps it on the trailing edge
-   with .headerBlank .headerCorner { margin-left: auto }; the zero margin above
-   is for the active layout where the utilities carry the auto margin. Restore
-   the pin while nothing precedes the corner. */
-body[data-dsh-deepclaude] [data-slot="conversation.session.header"] > div > :first-child:has(> [data-slot="conversation.session.header.corner"]) {
+   is the only cell in the title row. Restore the trailing pin while nothing
+   precedes the corner. */
+body[data-dsh-deepclaude] [data-dsc-conv-corner="solo"] {
   margin-left: auto;
 }
 
-/* The host re-renders its own panel toggle inside the corner anchor, and the
-   anchor is display: contents, so its children are the corner's flex items.
-   Pin the visual order instead of the append order: the host control keeps the
-   trailing edge in both states. */
-body[data-dsh-deepclaude] [data-slot="conversation.session.header.corner"] > [data-dsc-header-host] {
-  order: -2;
-}
-
-body[data-dsh-deepclaude] [data-slot="conversation.session.header.corner"] > [data-dsc-browser-entry] {
-  order: -1;
-}
-
-body[data-dsh-deepclaude] [data-slot="conversation.session.header"] > div:has(> [role="tablist"]) {
+body[data-dsh-deepclaude] [data-dsc-conv-tabs] {
   display: flex;
   order: 2;
   flex: 0 0 auto;
@@ -82,11 +90,11 @@ body[data-dsh-deepclaude] [data-slot="conversation.session.header"] > div:has(> 
   scrollbar-width: none;
 }
 
-body[data-dsh-deepclaude] [data-slot="conversation.session.header"] > div:has(> [role="tablist"]) > [role="tablist"] {
+body[data-dsh-deepclaude] [data-dsc-conv-tabs] > [role="tablist"] {
   gap: 16px;
 }
 
-body[data-dsh-deepclaude] [data-slot="conversation.session.header"] > div:has(> [role="tablist"])::-webkit-scrollbar {
+body[data-dsh-deepclaude] [data-dsc-conv-tabs]::-webkit-scrollbar {
   display: none;
 }
 
@@ -95,10 +103,20 @@ body[data-dsh-deepclaude] [data-slot="conversation.session.header"] > div:has(> 
    Conversation / Trajectory pair; below this width the host collapses to one
    tab rather than overflowing the header. */
 @container dsc-conversation (min-width: 900px) {
-  body[data-dsh-deepclaude] [data-slot="conversation.session.header"] > div:has(> [role="tablist"]) {
+  body[data-dsh-deepclaude] [data-dsc-conv-tabs] {
     width: 320px;
     flex-basis: 320px;
   }
+}
+`
+
+const UTILITY_STYLE = `
+/* The host re-renders its own panel toggle inside the corner anchor, and the
+   anchor is display: contents, so its children are the corner's flex items.
+   Pin the visual order instead of the append order: the host control keeps the
+   trailing edge in both states. */
+body[data-dsh-deepclaude] [data-slot="conversation.session.header.corner"] > [data-dsc-header-host] {
+  order: -2;
 }
 
 .dsc-header-utility {
@@ -116,27 +134,41 @@ body[data-dsh-deepclaude] [data-slot="conversation.session.header"] > div:has(> 
   justify-content: center;
   box-sizing: border-box;
   border: 0;
-  border-radius: calc(var(--dsc-radius) - 2px);
+  border-radius: 7px;
   padding: 0;
   background: transparent;
   color: var(--dsc-muted);
   font: inherit;
   cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
-/* The DeepSeek whale stands in for the wordmark: one mask-free inline SVG, so it
-   inherits the button's colour in both palettes. */
+/* Official DeepSeek whale emblem: DeepSeek blue when enabled, muted when paused. */
+.dsc-header-utility-button[data-active="true"] {
+  color: var(--dsc-deepseek-blue, var(--dsc-accent));
+}
+
 .dsc-header-utility-button > svg {
   display: block;
-  width: 20px;
+  width: 19px;
   height: 15px;
   fill: currentColor;
 }
 
 .dsc-header-utility-button:hover,
 .dsc-header-utility-button[aria-expanded="true"] {
-  background: var(--dsc-border);
+  background: var(--dsc-hover);
   color: var(--dsc-text);
+}
+
+.dsc-header-utility-button[data-active="true"]:hover {
+  background: var(--dsc-hover);
+  color: var(--dsc-deepseek-blue, var(--dsc-accent));
+}
+
+.dsc-header-utility-button[data-active="true"][aria-expanded="true"] {
+  background: var(--dsc-selected);
+  color: var(--dsc-deepseek-blue, var(--dsc-accent));
 }
 
 .dsc-header-popover {
@@ -145,47 +177,337 @@ body[data-dsh-deepclaude] [data-slot="conversation.session.header"] > div:has(> 
   right: 0;
   z-index: 2147483647;
   display: grid;
-  gap: 6px;
-  min-width: 180px;
-  padding: 10px 12px;
+  gap: 8px;
+  min-width: 204px;
+  padding: 12px;
   border: 1px solid var(--dsc-border);
-  border-radius: var(--dsc-radius);
+  border-radius: var(--dsc-popover-radius, 12px);
   background: var(--dsc-surface);
   color: var(--dsc-text);
-  box-shadow: 0 12px 32px color-mix(in srgb, var(--dsc-text) 18%, transparent);
+  box-shadow: var(--dsc-shadow-popover);
   font-family: var(--dsc-font-ui);
-  font-size: 12px;
+  font-size: 13px;
+}
+
+.dsc-header-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--dsc-border);
+}
+
+.dsc-header-popover-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--dsc-muted);
+}
+
+.dsc-header-popover-brand[data-active="true"] {
+  color: var(--dsc-deepseek-blue, var(--dsc-accent));
+}
+
+.dsc-header-popover-brand > svg {
+  display: block;
+  width: 17px;
+  height: 13px;
+  flex: none;
+  fill: currentColor;
+}
+
+.dsc-header-popover-title {
+  color: var(--dsc-text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.dsc-header-popover-badge {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--dsc-control);
+  color: var(--dsc-muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.dsc-header-popover-badge[data-active="true"] {
+  background: var(--dsc-accent-soft);
+  color: var(--dsc-accent-ink);
 }
 
 .dsc-header-row {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
+  min-height: 30px;
+  padding: 2px 4px;
+  border-radius: 6px;
+  font-size: 13px;
 }
 
-.dsc-header-row > :last-child {
-  color: var(--dsc-muted);
+.dsc-header-row-action {
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.dsc-header-row-action:hover {
+  background: var(--dsc-hover);
+}
+
+.dsc-header-toggle {
+  position: relative;
+  width: 34px;
+  height: 18px;
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--dsc-text-placeholder);
+  border-radius: 999px;
+  background: var(--dsc-surface);
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.dsc-header-toggle-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--dsc-text-secondary);
+  transition: transform 160ms ease, background-color 160ms ease;
+}
+
+.dsc-header-toggle[aria-checked="true"] {
+  border-color: var(--dsc-deepseek-blue, var(--dsc-accent));
+  background: var(--dsc-deepseek-blue, var(--dsc-accent));
+}
+
+.dsc-header-toggle[aria-checked="true"] .dsc-header-toggle-knob {
+  transform: translateX(16px);
+  background: var(--dsc-surface);
+}
+
+.dsc-header-toggle:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.dsc-header-popover-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--dsc-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsc-text-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.dsc-header-popover-link:hover {
+  border-color: var(--dsc-border-strong);
+  background: var(--dsc-hover);
+  color: var(--dsc-text);
 }
 
 .dsc-header-utility :focus-visible {
   outline: 2px solid var(--dsc-focus);
   outline-offset: 2px;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .dsc-header-utility-button,
+  .dsc-header-row-action,
+  .dsc-header-toggle,
+  .dsc-header-toggle-knob,
+  .dsc-header-popover-link {
+    transition: none;
+  }
+}
 `
+
+function directChildOf(element: Element, parent: Element): Element | null {
+  let current: Element | null = element
+  while (current !== null && current.parentElement !== parent) current = current.parentElement
+  return current
+}
+
+function directChildSlot(parent: Element, slot: string): Element | null {
+  const anchor = parent.querySelector(`[data-slot="${slot}"]`)
+  return anchor === null ? null : directChildOf(anchor, parent)
+}
+
+function mountHeaderAnchors(document: Document, report: (error: unknown) => void): () => void {
+  let stamped = new Map<Element, Readonly<Record<string, string>>>()
+
+  const collect = (): Map<Element, Record<string, string>> => {
+    const next = new Map<Element, Record<string, string>>()
+    const mark = (element: Element | null, attr: string, value = '') => {
+      if (element === null) return
+      const entry = next.get(element) ?? {}
+      entry[attr] = value
+      next.set(element, entry)
+    }
+
+    for (const headerSlot of document.querySelectorAll('[data-slot="conversation.header"]')) {
+      const parent = headerSlot.parentElement
+      if (parent !== null && parent.tagName === 'DIV') {
+        mark(parent, CONV_CONTAINER_ATTR)
+      }
+      const header = headerSlot.querySelector(':scope > header')
+      if (header === null) continue
+      mark(directChildSlot(header, 'conversation.header.leading'), CONV_LEADING_ATTR)
+
+      const sessionHeader = header.querySelector('[data-slot="conversation.session.header"]')
+      if (sessionHeader === null) continue
+
+      const titleRow = sessionHeader.firstElementChild
+      if (titleRow !== null && titleRow.tagName === 'DIV') {
+        mark(titleRow, CONV_TITLE_ROW_ATTR)
+        const utilities = directChildSlot(titleRow, 'conversation.session.header.utilities')
+        const corner = directChildSlot(titleRow, 'conversation.session.header.corner')
+        const first = titleRow.firstElementChild
+        if (first !== null) mark(first, CONV_TITLE_ATTR)
+        mark(utilities, CONV_UTILITIES_ATTR)
+        if (corner !== null) {
+          mark(corner, CONV_CORNER_ATTR, corner === first ? 'solo' : '')
+        }
+      }
+
+      for (const child of sessionHeader.children) {
+        if (child.tagName !== 'DIV') continue
+        for (const grandchild of child.children) {
+          if (grandchild.matches('[role="tablist"]')) {
+            mark(child, CONV_TABS_ATTR)
+            break
+          }
+        }
+      }
+    }
+    return next
+  }
+
+  const sync = () => {
+    const next = collect()
+    for (const [element, prevAttrs] of stamped) {
+      const nextAttrs = next.get(element)
+      for (const attr of Object.keys(prevAttrs)) {
+        if (nextAttrs === undefined || !(attr in nextAttrs)) {
+          element.removeAttribute(attr)
+        }
+      }
+    }
+    for (const [element, attrs] of next) {
+      for (const [attr, value] of Object.entries(attrs)) {
+        if (element.getAttribute(attr) !== value) {
+          element.setAttribute(attr, value)
+        }
+      }
+    }
+    stamped = next
+  }
+
+  const clear = () => {
+    for (const element of stamped.keys()) {
+      for (const attr of ANCHOR_ATTRIBUTES) {
+        if (element.hasAttribute(attr)) element.removeAttribute(attr)
+      }
+    }
+    stamped = new Map()
+  }
+
+  sync()
+
+  const observer = createSurfaceObserver(document, report)
+  let unsubscribe: (() => void) | null = null
+  if (observer !== null) {
+    unsubscribe = observer.subscribe(records => {
+      const touchesHeader = records.some(record => {
+        if (record.type !== 'childList') return false
+        const target = record.target instanceof Element ? record.target : record.target.parentElement
+        if (target !== null && target.closest('[data-slot="conversation.header"]') !== null) return true
+        for (const node of [...record.addedNodes, ...record.removedNodes]) {
+          if (!(node instanceof Element)) continue
+          if (
+            node.matches('[data-slot="conversation.header"], [data-slot="conversation.session.header"], [role="tablist"]')
+            || node.querySelector('[data-slot="conversation.header"], [data-slot="conversation.session.header"], [role="tablist"]') !== null
+          ) {
+            return true
+          }
+        }
+        return false
+      })
+      if (touchesHeader) sync()
+    })
+  }
+
+  return () => {
+    unsubscribe?.()
+    observer?.dispose()
+    clear()
+  }
+}
 
 export const conversationHeaderFeature: ThemeFeature = {
   id: 'conversation-header',
   install(env) {
-    env.cleanup.add(mountStyle(env.document, 'data-dsc-header-style', STYLE))
+    const settings = env.host.settings
+    let removeLayoutStyle: (() => void) | null = null
+    let stopAnchors: (() => void) | null = null
+    const syncLayoutStyle = () => {
+      const enabled = settings?.getSnapshot().enabled ?? true
+      if (enabled && removeLayoutStyle === null) {
+        removeLayoutStyle = mountStyle(env.document, 'data-dsc-header-layout-style', LAYOUT_STYLE)
+        stopAnchors = mountHeaderAnchors(
+          env.document,
+          error => env.logger.error('conversation-header: anchor sync failed', error),
+        )
+      } else if (!enabled && removeLayoutStyle !== null) {
+        stopAnchors?.()
+        stopAnchors = null
+        removeLayoutStyle()
+        removeLayoutStyle = null
+      }
+    }
 
-    const port = env.host.conversationHeader
+    syncLayoutStyle()
+    const offSettings = settings?.subscribe(syncLayoutStyle)
+    const removeUtilityStyle = mountStyle(env.document, 'data-dsc-header-style', UTILITY_STYLE)
+
+    env.cleanup.add(() => {
+      offSettings?.()
+      stopAnchors?.()
+      stopAnchors = null
+      removeLayoutStyle?.()
+      removeLayoutStyle = null
+      removeUtilityStyle()
+    })
+
     const surface = env.host.conversationHeaderSurface
-    if (port === undefined || surface === undefined) return
+    if (surface === undefined) return
 
     const container = env.document.createElement('span')
     container.setAttribute('data-dsc-header-host', 'true')
     const root = createRoot(container)
-    root.render(createElement(HeaderUtility, { port, document: env.document }))
+    root.render(createElement(HeaderUtility, {
+      document: env.document,
+      ...(settings === undefined ? {} : { settings }),
+      ...(env.host.settingsLauncher === undefined ? {} : { settingsLauncher: env.host.settingsLauncher }),
+    }))
 
     let unmount: (() => void) | null = null
     try {

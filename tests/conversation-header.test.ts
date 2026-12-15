@@ -3,13 +3,21 @@ import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { act } from 'react'
 import { activateTheme } from '../src/client/activation.ts'
-import type { ThemeHostContext, ThemeLogger } from '../src/client/activation.ts'
+import type { ThemeFeature, ThemeHostContext, ThemeLogger } from '../src/client/activation.ts'
+import { apply } from '../src/client/index.ts'
 import { createHostServices } from '../src/client/compat/host-services.ts'
 import { conversationHeaderFeature } from '../src/client/features/conversation-header/mount.ts'
-import { browserEntryFeature } from '../src/client/features/browser-entry/mount.ts'
+import type { ConversationHeaderSurfacePort } from '../src/client/contracts/conversation-header.ts'
+import {
+  DEFAULT_APPEARANCE,
+  DEFAULT_FEATURE_FLAGS,
+  DEFAULT_MODEL_SETTINGS,
+} from '../src/client/contracts/settings.ts'
 import type {
-  ConversationHeaderPort, ConversationHeaderSurfacePort, HeaderSnapshot,
-} from '../src/client/contracts/conversation-header.ts'
+  SettingsLauncherPort,
+  SettingsPort,
+  SettingsSnapshot,
+} from '../src/client/contracts/settings.ts'
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -49,14 +57,35 @@ function createHarness() {
   }
 }
 
-function createPort(snapshot: HeaderSnapshot) {
-  const port: ConversationHeaderPort = {
+function createSettingsPort(initial: Partial<SettingsSnapshot> = {}) {
+  let snapshot: SettingsSnapshot = {
+    enabled: true,
+    features: { ...DEFAULT_FEATURE_FLAGS },
+    ...DEFAULT_MODEL_SETTINGS,
+    ...DEFAULT_APPEARANCE,
+    ...initial,
+  }
+  const listeners = new Set<() => void>()
+  const writes: Partial<SettingsSnapshot>[] = []
+  const port: SettingsPort = {
     getSnapshot: () => snapshot,
-    subscribe() {
-      return () => {}
+    getTransaction: () => ({ status: 'clean' }),
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    async write(patch) {
+      writes.push(patch)
+      snapshot = {
+        ...snapshot,
+        ...patch,
+        features: patch.features === undefined ? snapshot.features : { ...snapshot.features, ...patch.features },
+      }
+      for (const listener of [...listeners]) listener()
+      return { status: 'applied' }
     },
   }
-  return port
+  return { port, writes }
 }
 
 function createSurface(document: Document): ConversationHeaderSurfacePort {
@@ -123,48 +152,93 @@ function createHostHeaderDocument(blank: boolean): Document {
     </div>`)
 }
 
-test('header utility shows build status without taking over native actions', async () => {
+test('header utility shows official DeepSeek whale in blue and toggles plugin enablement', async () => {
   const document = createDocument()
   const harness = createHarness()
-  const port = createPort({ build: 'identified', support: 'supported', platform: 'win32' })
+  const { port: settings, writes } = createSettingsPort({ enabled: true })
+  let openedSettings = 0
+  const settingsLauncher: SettingsLauncherPort = {
+    open() {
+      openedSettings += 1
+      return true
+    },
+  }
   let dispose: (() => void) | undefined
 
   await act(async () => {
     dispose = activateTheme(harness.ctx, {
       document,
       features: [conversationHeaderFeature],
-      host: { conversationHeader: port, conversationHeaderSurface: createSurface(document) },
+      host: {
+        settings,
+        settingsLauncher,
+        conversationHeaderSurface: createSurface(document),
+      },
       logger: harness.logger,
     })
   })
 
   const utility = document.querySelector<HTMLButtonElement>('[data-dsc-header-utility] button')
   assert.ok(utility)
-  assert.equal(utility.textContent, '', 'the wordmark is drawn, not written')
-  assert.equal(utility.getAttribute('aria-label'), 'DeepSeek theme status')
+  assert.equal(utility.textContent, '', 'the emblem is drawn, not written')
+  assert.equal(utility.getAttribute('aria-label'), 'DeepClaude plugin status')
+  assert.equal(utility.getAttribute('data-active'), 'true')
   const whale = utility.querySelector('svg')
-  assert.ok(whale, 'the utility button carries the DeepSeek whale')
-  assert.equal(whale.getAttribute('viewBox'), '0 0 32 24')
-  assert.equal(whale.querySelectorAll('path').length, 3, 'body, tail and fin')
+  assert.ok(whale, 'the utility button carries the official DeepSeek whale')
+  assert.equal(whale.getAttribute('viewBox'), '0 2.5 24 18.5')
+  assert.equal(whale.querySelectorAll('path').length, 1, 'official single-path DeepSeek whale')
   assert.ok(document.querySelector('#native-action'))
-  const style = document.querySelector('style[data-dsc-header-style]')
-  assert.ok(style)
-  assert.match(style.textContent ?? '', /min-height: 48px/)
-  assert.match(style.textContent ?? '', /data-slot="conversation.session.header"/)
-  assert.match(style.textContent ?? '', /data-slot="conversation.session.header.utilities"/)
-  assert.match(style.textContent ?? '', /\.dsc-header-utility-button > svg \{[^}]*fill: currentColor/u)
-  assert.equal(style.textContent?.includes('border-radius: 50%'), false, 'the old status dot is gone')
+
+  const utilityStyle = document.querySelector('style[data-dsc-header-style]')
+  assert.ok(utilityStyle)
+  assert.match(utilityStyle.textContent ?? '', /--dsc-deepseek-blue/)
+  assert.match(utilityStyle.textContent ?? '', /\.dsc-header-utility-button > svg \{[^}]*fill: currentColor/u)
+
+  const layoutStyle = document.querySelector('style[data-dsc-header-layout-style]')
+  assert.ok(layoutStyle)
+  assert.match(layoutStyle.textContent ?? '', /min-height: 48px/)
+  assert.match(layoutStyle.textContent ?? '', /data-slot="conversation.session.header"/)
+  assert.match(layoutStyle.textContent ?? '', /data-slot="conversation.session.header.utilities"/)
 
   await act(async () => utility.click())
   assert.equal(utility.getAttribute('aria-expanded'), 'true')
   const popover = document.querySelector('[role="dialog"]')
   assert.ok(popover)
-  assert.match(popover.textContent ?? '', /Build/)
-  assert.match(popover.textContent ?? '', /Support/)
-  assert.match(popover.textContent ?? '', /Platform/)
-  assert.match(popover.textContent ?? '', /identified/)
-  assert.match(popover.textContent ?? '', /supported/)
+  assert.match(popover.textContent ?? '', /DeepClaude/)
+  assert.match(popover.textContent ?? '', /Enabled/)
+  assert.match(popover.textContent ?? '', /Enable plugin/)
+  assert.match(popover.textContent ?? '', /Open plugin settings/)
 
+  const toggle = popover.querySelector<HTMLButtonElement>('button[role="switch"]')
+  assert.ok(toggle)
+  assert.equal(toggle.getAttribute('aria-checked'), 'true')
+
+  // Pausing turns the whale muted and tears down header layout overrides.
+  await act(async () => toggle.click())
+  assert.deepEqual(writes, [{ enabled: false }])
+  assert.equal(utility.getAttribute('data-active'), 'false')
+  assert.equal(toggle.getAttribute('aria-checked'), 'false')
+  assert.match(popover.textContent ?? '', /Paused/)
+  assert.equal(document.querySelector('style[data-dsc-header-layout-style]'), null)
+
+  // Re-enabling restores DeepSeek blue and header layout styling.
+  await act(async () => toggle.click())
+  assert.deepEqual(writes, [{ enabled: false }, { enabled: true }])
+  assert.equal(utility.getAttribute('data-active'), 'true')
+  assert.equal(toggle.getAttribute('aria-checked'), 'true')
+  assert.ok(document.querySelector('style[data-dsc-header-layout-style]'))
+
+  // Settings link opens plugin settings and closes the popover.
+  const openBtn = popover.querySelector<HTMLButtonElement>('.dsc-header-popover-link')
+  assert.ok(openBtn)
+  await act(async () => openBtn.click())
+  assert.equal(openedSettings, 1)
+  assert.equal(document.querySelector('[role="dialog"]'), null)
+  assert.equal(utility.getAttribute('aria-expanded'), 'false')
+
+  // Escape dismisses an open popover.
+  await act(async () => utility.click())
+  assert.ok(document.querySelector('[role="dialog"]'))
   await act(async () => {
     document.dispatchEvent(new document.defaultView!.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
   })
@@ -174,6 +248,7 @@ test('header utility shows build status without taking over native actions', asy
   act(() => dispose?.())
   assert.equal(document.querySelector('[data-dsc-header-utility]'), null)
   assert.equal(document.querySelector('style[data-dsc-header-style]'), null)
+  assert.equal(document.querySelector('style[data-dsc-header-layout-style]'), null)
   assert.ok(document.querySelector('#native-action'))
 })
 
@@ -181,31 +256,89 @@ test('the utility follows the host language', async () => {
   const document = createDocument()
   document.documentElement.lang = 'zh-CN'
   const harness = createHarness()
-  const port = createPort({ build: 'identified', support: 'supported', platform: 'win32' })
+  const { port: settings } = createSettingsPort({ enabled: true })
   let dispose: (() => void) | undefined
 
   await act(async () => {
     dispose = activateTheme(harness.ctx, {
       document,
       features: [conversationHeaderFeature],
-      host: { conversationHeader: port, conversationHeaderSurface: createSurface(document) },
+      host: { settings, conversationHeaderSurface: createSurface(document) },
       logger: harness.logger,
     })
   })
 
   const utility = document.querySelector<HTMLButtonElement>('[data-dsc-header-utility] button')
   assert.ok(utility)
-  assert.equal(utility.getAttribute('aria-label'), 'DeepSeek 主题状态')
+  assert.equal(utility.getAttribute('aria-label'), 'DeepClaude 插件状态')
 
   await act(async () => utility.click())
   const popover = document.querySelector('[role="dialog"]')
   assert.ok(popover)
-  assert.match(popover.textContent ?? '', /构建/u)
-  assert.match(popover.textContent ?? '', /支持/u)
-  assert.match(popover.textContent ?? '', /平台/u)
-  assert.equal(popover.textContent?.includes('Build'), false, 'no English label leaks')
+  assert.match(popover.textContent ?? '', /已启用/u)
+  assert.match(popover.textContent ?? '', /启用插件/u)
+  assert.equal(popover.textContent?.includes('Enable plugin'), false, 'no English label leaks')
+
+  // Clicking inside the popover keeps it open; clicking outside dismisses it.
+  await act(async () => {
+    popover.dispatchEvent(new document.defaultView!.MouseEvent('mousedown', { bubbles: true }))
+  })
+  assert.ok(document.querySelector('[role="dialog"]'), 'clicking inside keeps popover open')
+
+  await act(async () => {
+    document.body.dispatchEvent(new document.defaultView!.MouseEvent('mousedown', { bubbles: true }))
+  })
+  assert.equal(document.querySelector('[role="dialog"]'), null, 'clicking outside closes popover')
 
   act(() => dispose?.())
+})
+
+test('apply keeps the whale button mounted in paused state when plugin is disabled', async () => {
+  const document = createDocument()
+  const harness = createHarness()
+  const { port: settings } = createSettingsPort({ enabled: true })
+  let probeMounted = false
+  const probeFeature: ThemeFeature = {
+    id: 'probe-visual',
+    install(env) {
+      probeMounted = true
+      env.cleanup.add(() => {
+        probeMounted = false
+      })
+    },
+  }
+
+  await act(async () => {
+    apply(harness.ctx, {
+      document,
+      features: [conversationHeaderFeature, probeFeature],
+      host: { settings, conversationHeaderSurface: createSurface(document) },
+      logger: harness.logger,
+    })
+  })
+
+  assert.equal(probeMounted, true)
+  const utility = document.querySelector<HTMLButtonElement>('[data-dsc-header-utility] button')
+  assert.ok(utility)
+  assert.equal(utility.getAttribute('data-active'), 'true')
+
+  // Pausing the plugin removes other visual features but keeps the muted whale button so the user can re-enable it.
+  await act(async () => {
+    await settings.write({ enabled: false })
+  })
+  assert.equal(probeMounted, false)
+  const pausedUtility = document.querySelector<HTMLButtonElement>('[data-dsc-header-utility] button')
+  assert.ok(pausedUtility)
+  assert.equal(pausedUtility.getAttribute('data-active'), 'false')
+  assert.equal(document.querySelector('style[data-dsc-header-layout-style]'), null)
+
+  // Disabling the conversation-header toggle itself removes the button completely.
+  await act(async () => {
+    await settings.write({ features: { 'conversation-header': false } })
+  })
+  assert.equal(document.querySelector('[data-dsc-header-utility]'), null)
+
+  act(() => harness.dispose())
 })
 
 test('missing header host leaves the native header untouched', () => {
@@ -230,7 +363,6 @@ test('the utility mounts when the header appears after activation', async () => 
   // host services resolve while the conversation header does not exist yet.
   const document = createDocument('')
   const services = createHostServices({}, document)
-  assert.ok(services.conversationHeader, 'the port is created without a header in the DOM')
   assert.ok(services.conversationHeaderSurface)
 
   const harness = createHarness()
@@ -260,17 +392,14 @@ test('the utility mounts when the header appears after activation', async () => 
 test('a blank session pins the header corner to the trailing edge', async () => {
   const document = createHostHeaderDocument(true)
   const harness = createHarness()
-  const port = createPort({ build: 'identified', support: 'supported', platform: 'win32' })
   let dispose: (() => void) | undefined
 
   await act(async () => {
     dispose = activateTheme(harness.ctx, {
       document,
-      features: [conversationHeaderFeature, browserEntryFeature],
+      features: [conversationHeaderFeature],
       host: {
-        conversationHeader: port,
         conversationHeaderSurface: createCornerSurface(document),
-        browserEntry: { available: true, open() {} },
       },
       logger: harness.logger,
     })
@@ -282,8 +411,6 @@ test('a blank session pins the header corner to the trailing edge', async () => 
   assert.ok(anchor)
   const whale = anchor.querySelector<HTMLElement>('[data-dsc-header-host]')
   assert.ok(whale, 'the whale rides in the corner seat')
-  const browser = anchor.querySelector<HTMLElement>('[data-dsc-browser-entry]')
-  assert.ok(browser, 'the browser entry rides in the corner seat')
 
   const view = document.defaultView!
   assert.equal(
@@ -292,7 +419,6 @@ test('a blank session pins the header corner to the trailing edge', async () => 
     'the host hides the utilities on a blank session, so the theme restores the trailing pin',
   )
   assert.equal(view.getComputedStyle(whale).order, '-2')
-  assert.equal(view.getComputedStyle(browser).order, '-1')
   assert.equal(view.getComputedStyle(anchor.querySelector('#native-expand')!).order, '0')
 
   // A host remount appends its own control after the theme nodes; the visual
@@ -301,26 +427,23 @@ test('a blank session pins the header corner to the trailing edge', async () => 
   remounted.id = 'native-expand-2'
   anchor.append(remounted)
   assert.equal(view.getComputedStyle(whale).order, '-2')
-  assert.equal(view.getComputedStyle(browser).order, '-1')
   assert.equal(view.getComputedStyle(remounted).order, '0')
 
   act(() => dispose?.())
   assert.equal(document.querySelector('[data-dsc-header-host]'), null)
-  assert.equal(document.querySelector('[data-dsc-browser-entry]'), null)
   assert.equal(document.body.hasAttribute('data-dsh-deepclaude'), false)
 })
 
 test('an active session keeps the utilities auto margin and the corner layout', async () => {
   const document = createHostHeaderDocument(false)
   const harness = createHarness()
-  const port = createPort({ build: 'identified', support: 'supported', platform: 'win32' })
   let dispose: (() => void) | undefined
 
   await act(async () => {
     dispose = activateTheme(harness.ctx, {
       document,
       features: [conversationHeaderFeature],
-      host: { conversationHeader: port, conversationHeaderSurface: createCornerSurface(document) },
+      host: { conversationHeaderSurface: createCornerSurface(document) },
       logger: harness.logger,
     })
   })
@@ -338,4 +461,7 @@ test('an active session keeps the utilities auto margin and the corner layout', 
   assert.equal(view.getComputedStyle(whale).order, '-2')
 
   act(() => dispose?.())
+  assert.equal(document.querySelector('[data-dsc-conv-container]'), null)
+  assert.equal(document.querySelector('[data-dsc-conv-corner]'), null)
+  assert.equal(document.querySelector('[data-dsc-conv-utilities]'), null)
 })

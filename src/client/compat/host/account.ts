@@ -3,6 +3,7 @@ import type { RuntimeHostContext } from './context.ts'
 import { service } from './context.ts'
 
 const CONTACT_ATTRIBUTE = 'data-dsc-account-contact'
+const CONTACT_ONLY_ATTRIBUTE = 'data-dsc-account-contact-only'
 const UPDATE_ATTRIBUTE = 'data-dsc-account-update'
 const TRIGGER_SELECTOR = 'button[aria-haspopup="menu"][data-signed-out]'
 const MENU_WAIT_MS = 700
@@ -132,10 +133,22 @@ export function createAccountCardPort(context: RuntimeHostContext, document: Doc
         if (update !== null && !update.hasAttribute(UPDATE_ATTRIBUTE)) {
           update.setAttribute(UPDATE_ATTRIBUTE, 'true')
         }
+        const labelText = trigger.querySelector<HTMLElement>('[class*="_label"]')?.textContent?.trim() ?? ''
         const contact = profileContact(context)
-        if (contact === '') trigger.removeAttribute(CONTACT_ATTRIBUTE)
-        else if (trigger.getAttribute(CONTACT_ATTRIBUTE) !== contact) {
-          trigger.setAttribute(CONTACT_ATTRIBUTE, contact)
+        if (contact === '' || contact === labelText) {
+          trigger.removeAttribute(CONTACT_ATTRIBUTE)
+          trigger.removeAttribute(CONTACT_ONLY_ATTRIBUTE)
+        } else {
+          if (trigger.getAttribute(CONTACT_ATTRIBUTE) !== contact) {
+            trigger.setAttribute(CONTACT_ATTRIBUTE, contact)
+          }
+          if (labelText === '') {
+            if (!trigger.hasAttribute(CONTACT_ONLY_ATTRIBUTE)) {
+              trigger.setAttribute(CONTACT_ONLY_ATTRIBUTE, 'true')
+            }
+          } else {
+            trigger.removeAttribute(CONTACT_ONLY_ATTRIBUTE)
+          }
         }
       }
 
@@ -148,9 +161,10 @@ export function createAccountCardPort(context: RuntimeHostContext, document: Doc
           timers.add(timer)
         }
         const Observer = view.MutationObserver
-        if (typeof Observer === 'function' && document.body !== null) {
+        const scope = foot(document) ?? sidebar(document) ?? document.body
+        if (typeof Observer === 'function' && scope !== null) {
           observer = new Observer(apply)
-          observer.observe(document.body, {
+          observer.observe(scope, {
             childList: true,
             subtree: true,
             characterData: true,
@@ -170,7 +184,9 @@ export function createAccountCardPort(context: RuntimeHostContext, document: Doc
         timers.clear()
         observer?.disconnect()
         observer = null
-        accountTrigger(document)?.removeAttribute(CONTACT_ATTRIBUTE)
+        const trigger = accountTrigger(document)
+        trigger?.removeAttribute(CONTACT_ATTRIBUTE)
+        trigger?.removeAttribute(CONTACT_ONLY_ATTRIBUTE)
         for (const node of document.querySelectorAll<HTMLElement>(`[${UPDATE_ATTRIBUTE}]`)) {
           node.removeAttribute(UPDATE_ATTRIBUTE)
         }

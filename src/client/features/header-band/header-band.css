@@ -1,51 +1,128 @@
 /*
- * The Windows caption row is part of the window chrome, not a gap above the
- * page. The host keeps a 40px top padding and a rounded centre column. Paint the
- * two columns through that band, then let the feature's geometry lift the
- * conversation title, actions, utilities and tabs into it.
+ * Windows top-wrapped card header (supersedes the old full-window fixed band).
+ *
+ * The outer frame drops its 40px top padding so both the centre card and right
+ * card rise to y = --dsc-shell-top (4px). The conversation header therefore
+ * stays in normal document flow at the top of the centre card, mathematically
+ * centred on the native Window Controls Overlay's horizontal axis (y = 20px).
+ *
+ * Only the view-tabs row uses absolute positioning inside the header (when the
+ * inline corridor fits) so the host's ResizeObserver still reads the full card
+ * corridor instead of the tabs' own folded width (ADR 0034 / ADR 0035). Below
+ * the corridor floor the header drops cleanly into a two-row in-card layout
+ * (`data-dsc-header-band="wrapped"`), preserving top-left menu and top-right
+ * WCO clearances at every width.
  */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div {
-  --dsh-windows-content-radius: 0px;
-  background: var(--dsc-canvas) !important;
-}
-
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div::before {
-  background: transparent !important;
-}
 
 /* The preload samples this hidden fill to paint the native caption buttons. A
-   transparent sample lets the columns paint under them instead of one flat
-   strip above both surfaces. */
+   transparent sample lets the rightmost card paint under — □ × instead of one
+   flat strip above both surfaces. */
 html[data-windows-titlebar] body[data-dsh-deepclaude] > span[style*="--dsw-specific-sidebar-fill"] {
   background-color: transparent !important;
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div > div:is(
-  :has(> [data-slot="sidebar"]),
-  [class*="_sidebarCol"]
-) {
-  box-shadow: 0 calc(-1 * var(--dsh-windows-titlebar-height, 40px)) 0 0
-    var(--dsw-specific-sidebar-fill, var(--dsc-sidebar));
+/* Lock the Windows caption menu ("应用 / 编辑") at its resting 48px origin so
+   collapsing the sidebar never shifts it right to 84px; the collapsed New
+   Session icon sits to the right of the menu instead. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] {
+  --dsh-windows-menu-start: 48px;
+  --dsc-collapsed-new-session-gap: 4px;
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div > div:is(
-  :has(> [data-slot="main.conversation"]),
-  [class*="_centerCol"]
-) {
-  box-shadow: 0 calc(-1 * var(--dsh-windows-titlebar-height, 40px)) 0 0 var(--dsc-canvas);
+/* Quicken the AppFrame grid-track transition to 220ms so layout-heavy
+   conversation pages reflow across fewer frames and settle crisply without a
+   sluggish easing tail. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div {
+  --ds-transition-duration-slow: 220ms;
 }
 
-/* With the flow pieces fixed, the header is only the line below the caption
-   row. The host's 76/48px minimum would otherwise leave an empty strip above
-   the transcript. A placed band draws no rule under the capsule: a full-width
-   straight line 3px below a pill is what makes it read as a toolbar. The host
-   rows keep their dividers whenever the band falls back. */
-body[data-dsh-deepclaude] [data-slot="conversation.header"] > header[data-dsc-header-band] {
+/* Place the host's collapsed New Session button to the right of
+   [data-windows-menu] (measured dynamically into --dsc-windows-menu-right). */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div[data-sidebar-collapsed="true"] [data-slot="sidebar.session.action"] button[class*="_newSession"] {
+  left: calc(var(--dsc-windows-menu-right, 140px) + var(--dsc-collapsed-new-session-gap, 4px)) !important;
+}
+
+/* In fullscreen Windows hides [data-windows-menu]; keep New Session flush
+   beside the sidebar toggle (12px + 28px + 8px = 48px). */
+html[data-windows-titlebar][data-fullscreen] body[data-dsh-deepclaude] [data-slot="root"] > div[data-sidebar-collapsed="true"] [data-slot="sidebar.session.action"] button[class*="_newSession"] {
+  left: 48px !important;
+}
+
+/* Hold the collapsed New Session icon hidden while the left sidebar finishes
+   collapsing, then reveal it with a subtle 4px slide + fade once settled. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div[data-sidebar-collapsed="true"][data-dsc-new-session-reveal="hidden"] [data-slot="sidebar.session.action"] button[class*="_newSession"] {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transform: translateX(-4px) !important;
+  transition: none !important;
+}
+
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div[data-sidebar-collapsed="true"][data-dsc-new-session-reveal="visible"] [data-slot="sidebar.session.action"] button[class*="_newSession"] {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+  transition: opacity 110ms ease-out, transform 110ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div[data-sidebar-collapsed="true"][data-dsc-new-session-reveal="visible"] [data-slot="sidebar.session.action"] button[class*="_newSession"] {
+    transition: none !important;
+  }
+}
+
+/* Base in-card header row: locks row-1 content centre to y = WCO / 2 (20px).
+   The header itself is ALWAYS no-drag so ancestor drag regions can never
+   swallow button clicks or trigger maximize/restore on double-click; only the
+   strictly empty ::after strip (sized by mount.ts between controls) drags. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="conversation.header"] > header[data-dsc-header-band] {
+  position: relative !important;
   box-sizing: border-box;
-  height: 0 !important;
-  min-height: 0 !important;
-  padding-block: 0 !important;
-  border-bottom: 0 !important;
+  min-height: var(--dsc-header-height, 32px) !important;
+  height: auto !important;
+  padding: 0 var(--dsc-band-pad-right, 4px) var(--dsc-header-bottom-pad, 0px) var(--dsc-band-effective-pad-left, var(--dsc-band-pad-left, 14px)) !important;
+  gap: 8px !important;
+  background: var(--dsc-workbench, var(--dsc-surface));
+  border-bottom: 1px solid var(--dsc-border) !important;
+  -webkit-app-region: no-drag !important;
+  user-select: none;
+}
+
+/* Zero-frame collapsed clearance floor: ensures the conversation title never
+   overlaps [data-windows-menu] or the repositioned collapsed New Session icon
+   on the frame the sidebar collapses, even before the geometry pass runs. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div:is([data-sidebar-collapsed], [data-sidebar-drawer]) [data-slot="conversation.header"] > header[data-dsc-header-band] {
+  --dsc-band-effective-pad-left: max(
+    var(--dsc-band-pad-left, 14px),
+    calc(var(--dsh-windows-menu-start, 48px) + var(--dsc-windows-menu-width, 96px) + var(--dsc-collapsed-new-session-gap, 4px) + 28px - var(--dsc-shell-gutter, 6px) + 8px)
+  );
+}
+
+html[data-windows-titlebar][data-fullscreen] body[data-dsh-deepclaude] [data-slot="root"] > div:is([data-sidebar-collapsed], [data-sidebar-drawer]) [data-slot="conversation.header"] > header[data-dsc-header-band] {
+  --dsc-band-effective-pad-left: max(
+    var(--dsc-band-pad-left, 14px),
+    calc(48px + 28px - var(--dsc-shell-gutter, 6px) + 8px)
+  );
+}
+
+/* Dedicated non-overlapping window drag handle strictly inside empty header
+   space (never covers title, tabs, utilities, or corner controls). */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="conversation.header"] > header[data-dsc-header-band]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: var(--dsc-band-drag-left, 0px);
+  width: var(--dsc-band-drag-width, 0px);
+  height: var(--dsc-header-row-height, 32px);
+  z-index: 1;
+  -webkit-app-region: drag;
+}
+
+/* Blank sessions drop the header divider and fill so the hero canvas flows seamlessly to the card top. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="conversation.header"] > header[data-dsc-header-band="blank"] {
+  background: transparent;
+  border-bottom-color: transparent !important;
 }
 
 html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="conversation.header"]:has(> header[data-dsc-header-band]),
@@ -53,56 +130,73 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="conversation.h
   border-bottom-color: transparent !important;
 }
 
-/* The title, utilities and corner keep taking the pointer and stay out of the
-   drag surface. */
-body[data-dsh-deepclaude] [data-dsc-header-band-title],
-body[data-dsh-deepclaude] [data-dsc-header-band-utilities],
-body[data-dsh-deepclaude] [data-dsc-header-band-corner] {
-  position: fixed !important;
-  z-index: 30 !important;
-  margin: 0 !important;
-  pointer-events: auto;
+/* Keep every interactive control inside the header out of the Windows drag
+   region so Electron never swallows clicks. Avoid `*` universal descendant
+   selectors here so Blink does not push these rules into the global universal
+   bucket evaluated against every transcript node on every resize frame. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="conversation.header"] > header[data-dsc-header-band] :is(
+  button,
+  a,
+  input,
+  [role="button"],
+  [role="tab"],
+  [data-dsc-header-band-utilities],
+  [data-dsc-header-band-corner],
+  [data-dsc-header-band-tabs],
+  [data-dsc-header-band-more]
+) {
   -webkit-app-region: no-drag !important;
-  user-select: none;
 }
 
-/* The tab row's measured box is a transparent corridor: it must keep the
-   caption row draggable and let the pointer reach whatever sits under it. Only
-   the capsule's own halves are clickable and drag-free. */
-body[data-dsh-deepclaude] [data-dsc-header-band-tabs] {
-  position: fixed !important;
-  z-index: 30 !important;
-  margin: 0 !important;
-  pointer-events: none !important;
-  user-select: none;
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band="inline"] [data-dsc-header-band-title] {
+  -webkit-app-region: no-drag !important;
 }
 
-body[data-dsh-deepclaude] [data-dsc-header-band-title] {
-  top: var(--dsc-band-top) !important;
-  left: var(--dsc-band-left) !important;
+/* Compact 24px seat in the 32px header: 4px inset on top, right and bottom,
+   paired with a 7px radius (11px inner card radius - 4px inset) so the hover
+   surface stays strictly concentric with the card's rounded top-right corner. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="conversation.header"] > header[data-dsc-header-band] .dsc-header-utility-button {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+}
+
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="conversation.header"] > header[data-dsc-header-band] .dsc-header-utility-button > svg {
+  width: 16px;
+  height: 12.5px;
+}
+
+/* Utilities and corner always sit above the transparent tabs corridor (z-index: 3)
+   in every mode (inline, wrapped, blank) so they remain reliably clickable. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-utilities],
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-corner] {
+  position: relative;
+  z-index: 4;
+  flex: none;
+  pointer-events: auto;
+}
+
+/* Inline mode: title stays in flex flow, capped left of the centred capsule. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band="inline"] [data-dsc-header-band-title] {
+  position: relative;
+  z-index: 4;
   max-width: var(--dsc-band-max) !important;
-  transform: translateY(-50%) !important;
+  min-width: 0;
+  overflow: hidden;
   -webkit-mask-image: none !important;
   mask-image: none !important;
 }
 
-body[data-dsh-deepclaude] [data-dsc-header-band-utilities],
-body[data-dsh-deepclaude] [data-dsc-header-band-corner] {
-  top: var(--dsc-band-top) !important;
-  right: var(--dsc-band-right) !important;
-  transform: translateY(-50%) !important;
-}
-
-/* The measured box is exactly the corridor wide and starts on the capsule's
-   box, so the host's own budget reads the corridor and never the visible count.
-   The capsule itself is the box's offset content: both the box and the offset
-   are whole pixels, so a drag cannot alternate the capsule between half-pixel
-   positions. */
-body[data-dsh-deepclaude] [data-dsc-header-band-tabs] {
-  top: var(--dsc-band-top) !important;
+/* Measured tabs corridor: absolute inside the centre card header, transparent
+   to pointer & drag except on the painted capsule halves themselves. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band="inline"] [data-dsc-header-band-tabs] {
+  position: absolute !important;
+  top: calc(var(--dsc-header-row-height, 32px) / 2) !important;
   left: var(--dsc-band-left) !important;
+  z-index: 3 !important;
   width: var(--dsc-band-corridor-width) !important;
   max-width: none !important;
+  margin: 0 !important;
   display: flex !important;
   flex-wrap: nowrap !important;
   align-items: stretch !important;
@@ -112,12 +206,83 @@ body[data-dsh-deepclaude] [data-dsc-header-band-tabs] {
   box-sizing: border-box;
   overflow: visible !important;
   transform: translateY(-50%) !important;
+  pointer-events: none !important;
+  user-select: none;
 }
 
-body[data-dsh-deepclaude] [data-dsc-header-band-tabs] > * {
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band-tabs] > :is([role="tablist"], [data-dsc-header-band-more]) {
   pointer-events: auto !important;
+  -webkit-app-region: no-drag !important;
 }
 
-body[data-dsh-deepclaude] [data-dsc-header-band-tabs] * {
+/* Narrow wrapped mode: Row 1 keeps title + utilities + corner aligned on the
+   exact y = 20px axis with menu/WCO clearance; Row 2 gives the capsule the
+   full width of the centre card. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="conversation.header"] > header[data-dsc-header-band="wrapped"] {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  row-gap: 0 !important;
+  padding: 0 !important;
+}
+
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band="wrapped"] [data-dsc-header-band-title] {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: var(--dsc-header-height, 32px);
+  display: flex;
+  align-items: center;
+  padding: 0 4px var(--dsc-header-bottom-pad, 0px) var(--dsc-band-effective-pad-left, var(--dsc-band-pad-left, 14px));
+  box-sizing: border-box;
+  overflow: hidden;
+  order: 1;
+}
+
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band="wrapped"] [data-dsc-header-band-utilities] {
+  flex: none !important;
+  height: var(--dsc-header-height, 32px);
+  display: inline-flex;
+  align-items: center;
+  padding-bottom: var(--dsc-header-bottom-pad, 0px);
+  box-sizing: border-box;
+  order: 2;
+}
+
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band="wrapped"] [data-dsc-header-band-corner] {
+  flex: none !important;
+  height: var(--dsc-header-height, 32px);
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--dsc-band-pad-right, 4px) var(--dsc-header-bottom-pad, 0px) 0;
+  box-sizing: border-box;
+  order: 3;
+}
+
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band="wrapped"] [data-dsc-header-band-tabs] {
+  position: relative !important;
+  top: auto !important;
+  left: auto !important;
+  transform: none !important;
+  flex: 1 0 100% !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 34px !important;
+  margin: 0 !important;
+  padding: 4px 12px !important;
+  box-sizing: border-box;
+  border-top: 1px solid var(--dsc-border);
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 0 !important;
+  order: 4 !important;
+  pointer-events: auto !important;
   -webkit-app-region: no-drag !important;
+}
+
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band="wrapped"] [data-dsc-header-band-tabs]::before {
+  inset-block: 4px !important;
+  left: 12px !important;
 }

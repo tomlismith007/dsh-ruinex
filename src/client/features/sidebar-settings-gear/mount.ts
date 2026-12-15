@@ -7,155 +7,133 @@ import { AccountCardActions } from './AccountCardActions.tsx'
 const LABELS = {
   zh: {
     settings: '设置',
-    feedback: '意见反馈',
-    signIn: '登录',
-    signOut: '退出登录',
     themeToDark: '切换到深色主题',
     themeToLight: '切换到浅色主题',
   },
   en: {
     settings: 'Settings',
-    feedback: 'Feedback',
-    signIn: 'Sign in',
-    signOut: 'Sign out',
     themeToDark: 'Switch to dark theme',
     themeToLight: 'Switch to light theme',
   },
 } as const
 
 /**
- * The account row and its two host-owned menu actions become one compact card.
- * The host still owns the trigger, avatar and account menu; the theme adds the
- * glass surface, mirrors an optional contact line, and forwards feedback and
- * sign-in/out through the menu's pinned rows instead of reimplementing them.
+ * Clean, opaque, dual-theme two-row account card at the sidebar foot.
+ *
+ * Top row holds the host account identity (avatar + name/contact) on the left
+ * and the Settings gear on the right. A 1px hairline separates it from the
+ * bottom utility row holding Remote, Theme and the desktop updater button.
  */
 const STYLE = `
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] {
   position: relative;
-  isolation: isolate;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 32px 1px 24px;
-  row-gap: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
   box-sizing: border-box;
   width: 100%;
-  margin-top: 6px;
-  padding: 7px 8px;
-  border: 1px solid var(--dsc-account-card-border);
-  border-radius: 18px;
-  corner-shape: squircle;
-  background: var(--dsc-account-card-fill);
-  box-shadow:
-    var(--dsc-account-card-shadow),
-    inset 0 1px 0 var(--dsc-account-card-highlight);
-  backdrop-filter: blur(20px) saturate(1.24);
-  color-scheme: light;
-}
-
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"]::before {
-  content: "";
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  border-radius: inherit;
-  corner-shape: inherit;
-  background:
-    radial-gradient(circle at 22% 26%, var(--dsc-account-glow-accent), transparent 28%),
-    radial-gradient(circle at 78% 62%, var(--dsc-account-glow-cool), transparent 29%),
-    radial-gradient(circle at 45% 94%, var(--dsc-account-glow-warm), transparent 26%);
-  background-repeat: no-repeat;
-  background-size: 180% 180%;
-  pointer-events: none;
-  animation: dsc-account-aurora 18s ease-in-out infinite alternate;
-}
-
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"]::after {
-  content: "";
-  position: absolute;
-  z-index: 2;
-  top: 43px;
-  right: 8px;
-  left: 8px;
-  height: 1px;
-  background: var(--dsc-account-card-rule);
-  pointer-events: none;
-}
-
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] > * {
-  position: relative;
-  z-index: 1;
+  margin: 4px 0 0;
+  padding: 5px 6px;
+  border: 1px solid var(--dsc-border);
+  border-radius: var(--dsc-panel-radius, 12px);
+  background: var(--dsc-surface);
+  box-shadow: 0 1px 2px var(--dsc-shadow-soft);
 }
 
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] > [class*="_settingsArea"] {
-  grid-area: 1 / 1;
+  order: 1;
   position: static;
+  box-sizing: border-box;
   min-width: 0;
-  width: auto;
-  padding-right: 52px;
+  width: 100%;
+  padding: 0 32px 5px 0;
 }
 
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] > [class*="_footerActions"] {
-  position: relative;
-  grid-area: 1 / 1 / 4 / 2;
-  display: block;
-  width: 100%;
-  height: 100%;
+  order: 2;
+  position: static;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px;
+  box-sizing: border-box;
+  width: auto;
   min-width: 0;
-  pointer-events: none;
-  z-index: 2;
+  min-height: 33px;
+  height: auto;
+  margin: 0 -6px;
+  padding: 5px 6px 0;
+  border-top: 1px solid var(--dsc-border);
+}
+
+body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"]:has([data-dsc-account-update]) > [class*="_footerActions"] {
+  padding-right: 38px;
 }
 
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] [class*="_triggerRow"] {
   position: static;
+  display: flex;
+  align-items: center;
   width: 100%;
+  min-width: 0;
   margin: 0;
-  gap: 6px;
+  gap: 4px;
+}
+
+body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] [class*="_triggerRow"] > [data-inset="true"] {
+  flex: 1 1 0;
+  min-width: 0;
+  margin-inline: 0;
 }
 
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] button[data-signed-out] {
   display: grid;
-  grid-template-columns: 26px minmax(0, 1fr);
-  grid-template-rows: 13px 10px;
-  column-gap: 6px;
-  row-gap: 0;
+  grid-template-columns: 24px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  row-gap: 1px;
   align-content: center;
   align-items: center;
+  justify-items: stretch;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
   box-sizing: border-box;
   width: 100%;
-  height: 32px;
-  padding: 0 2px;
+  height: 34px;
+  padding: 0 6px 0 5px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 7px;
   background: transparent;
-  color: var(--dsc-account-card-ink);
+  color: var(--dsc-text);
   font-family: var(--dsc-font-ui);
   text-align: start;
+  transition: background-color 120ms ease;
 }
 
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] button[data-signed-out]:hover {
-  background: var(--dsc-account-control-fill);
+  background: var(--dsc-hover);
 }
 
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] button[data-signed-out]:focus-visible {
-  outline: 2px solid var(--dsc-account-focus);
+  outline: 2px solid var(--dsc-focus);
   outline-offset: 2px;
 }
 
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] button[data-signed-out] [class*="_avatar"] {
   grid-column: 1;
-  grid-row: 1 / 3;
+  grid-row: 1 / span 2;
   display: inline-flex;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  border: 1px solid var(--dsc-account-control-border);
+  border: 1px solid var(--dsc-border);
   border-radius: 50%;
-  corner-shape: round;
-  background: var(--dsc-account-control-fill);
-  box-shadow: var(--dsc-account-avatar-shadow);
-  color: var(--dsc-account-card-secondary);
+  background: var(--dsc-control);
+  color: var(--dsc-muted);
 }
 
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] button[data-signed-out] [class*="_avatar"] img {
@@ -171,29 +149,40 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] button[data
 
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] button[data-signed-out] > svg {
   grid-column: 1;
-  grid-row: 1 / 3;
-  width: 14px;
-  height: 14px;
+  grid-row: 1 / span 2;
+  width: 15px;
+  height: 15px;
   justify-self: center;
-  color: var(--dsc-account-card-secondary);
+  color: var(--dsc-muted);
 }
 
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] button[data-signed-out] [class*="_label"] {
   grid-column: 2;
   grid-row: 1;
   min-width: 0;
+  max-width: 100%;
   overflow: hidden;
-  color: var(--dsc-account-card-ink);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 13px;
-  letter-spacing: -0.01em;
+  color: var(--dsc-text);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 17px;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
+body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] button[data-signed-out][data-dsc-account-contact]:not([data-dsc-account-contact-only]) [class*="_label"] {
+  font-size: 12px;
+  line-height: 15px;
+}
+
+body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] button[data-signed-out][data-dsc-account-contact-only] [class*="_label"] {
+  display: none;
+}
+
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] button[data-signed-out]:not([data-dsc-account-contact]) [class*="_label"] {
-  grid-row: 1 / 3;
+  grid-row: 1 / span 2;
   align-self: center;
 }
 
@@ -202,154 +191,116 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] button[data
   grid-column: 2;
   grid-row: 2;
   min-width: 0;
+  max-width: 100%;
   overflow: hidden;
-  color: var(--dsc-account-card-secondary);
-  font-size: 10px;
+  color: var(--dsc-muted);
+  font-size: 11px;
   font-weight: 400;
-  line-height: 10px;
-  letter-spacing: 0.002em;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.dsc-account-chrome {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
+body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] button[data-signed-out][data-dsc-account-contact-only]::after {
+  grid-row: 1 / span 2;
+  align-self: center;
+  color: var(--dsc-text);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 17px;
 }
 
-.dsc-account-settings {
-  position: absolute;
-  top: 4px;
-  right: 0;
+.dsc-account-chrome {
   display: inline-flex;
-  width: 24px;
-  height: 24px;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] .dsc-account-chrome {
+  display: contents;
+}
+
+body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] .dsc-account-settings {
+  position: absolute;
+  top: 8px;
+  right: 6px;
+  z-index: 2;
+}
+
+.dsc-account-settings,
+.dsc-account-action {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  flex: none;
   align-items: center;
   justify-content: center;
   padding: 0;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: 7px;
-  corner-shape: squircle;
   background: transparent;
-  color: var(--dsc-account-card-secondary);
+  color: var(--dsc-muted);
   cursor: pointer;
-  pointer-events: auto;
-  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
-.dsc-account-settings:hover {
-  border-color: var(--dsc-account-control-border);
-  background: var(--dsc-account-control-fill);
-  color: var(--dsc-account-card-ink);
+.dsc-account-settings:hover,
+.dsc-account-action:hover {
+  background: var(--dsc-hover);
+  color: var(--dsc-text);
 }
 
 .dsc-account-settings:focus-visible,
 .dsc-account-action:focus-visible {
-  outline: 2px solid var(--dsc-account-focus);
+  outline: 2px solid var(--dsc-focus);
   outline-offset: 2px;
 }
 
-.dsc-account-settings svg {
-  display: block;
-  width: 14px;
-  height: 14px;
-}
-
-.dsc-account-actions {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  gap: 4px;
-  pointer-events: auto;
-}
-
-.dsc-account-action {
-  display: inline-flex;
-  width: 24px;
-  height: 24px;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: 1px solid var(--dsc-account-control-border);
-  border-radius: 7px;
-  corner-shape: squircle;
-  background: var(--dsc-account-control-fill);
-  box-shadow: inset 0 1px 0 var(--dsc-account-card-highlight);
-  color: var(--dsc-account-control-ink);
-  cursor: pointer;
-  transition:
-    background-color 160ms ease,
-    border-color 160ms ease,
-    color 160ms ease,
-    transform 160ms ease;
-}
-
-.dsc-account-action:hover {
-  border-color: var(--dsc-account-card-highlight);
-  background: var(--dsc-account-control-hover);
-  color: var(--dsc-account-card-ink);
-}
-
-.dsc-account-action:active {
-  transform: translateY(1px);
-}
-
+.dsc-account-settings svg,
 .dsc-account-action svg {
   display: block;
-  width: 13px;
-  height: 13px;
+  width: 15px;
+  height: 15px;
 }
 
-.dsc-account-login {
-  display: none;
-}
-
-body[data-dsh-deepclaude]:has([data-slot="sidebar"] button[data-signed-out="true"]) .dsc-account-login {
-  display: inline-flex;
-}
-
-body[data-dsh-deepclaude]:has([data-slot="sidebar"] button[data-signed-out="true"]) .dsc-account-logout {
-  display: none;
-}
-
-.dsc-account-logout:hover {
-  border-color: var(--dsc-account-danger-border);
-  background: var(--dsc-account-danger-fill);
-  color: var(--dsc-account-danger);
-}
-
-/* Remote standard entry: keep the host button and its state, but turn the
-   footer variant into the second icon on the account row. */
+/* Remote standard entry: inline 28px icon button aligned with Theme & Settings. */
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] .dshRemoteSidebarEntry.isWide {
-  position: absolute;
-  top: 4px;
-  right: 28px;
-  z-index: 3;
-  width: 24px;
-  min-width: 24px;
-  max-width: 24px;
-  height: 24px;
-  margin: 0;
-  pointer-events: auto;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  width: auto;
+  min-width: 28px;
+  height: 28px;
+  margin: 0 !important;
+  padding: 0 !important;
+  flex: none;
 }
 
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] .dshRemoteSidebarEntry.isWide .dshRemoteModeButton {
-  width: 24px;
-  min-width: 24px;
-  height: 24px;
-  min-height: 24px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  min-height: 28px;
   gap: 0;
+  margin: 0;
   padding: 0;
+  border: 0;
   border-radius: 7px;
-  color: var(--dsc-account-card-secondary);
+  background: transparent;
+  color: var(--dsc-muted) !important;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] .dshRemoteSidebarEntry.isWide .dshRemoteModeButton:hover {
-  background: var(--dsc-account-control-fill);
-  color: var(--dsc-account-card-ink);
+  background: var(--dsc-hover);
+  color: var(--dsc-text) !important;
 }
 
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] .dshRemoteSidebarEntry.isWide :is(
@@ -360,81 +311,105 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] .dshRemoteS
 }
 
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] .dshRemoteSidebarEntry.isWide .dshRemoteComputerIcon {
-  width: 14px;
-  height: 14px;
-  flex-basis: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  flex-basis: 15px;
   margin: 0;
-  color: inherit;
+  color: inherit !important;
+  opacity: 0.76;
+  transition: opacity 120ms ease;
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] .dshRemoteSidebarEntry.isWide.isActive {
-  width: 24px;
-  min-width: 24px;
-  max-width: 24px;
-  overflow: visible;
+body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] .dshRemoteSidebarEntry.isWide .dshRemoteModeButton:hover .dshRemoteComputerIcon,
+body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] .dshRemoteSidebarEntry.isWide.isActive .dshRemoteComputerIcon {
+  opacity: 1;
+}
+
+body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] .dshRemoteSidebarEntry.isWide .dshRemoteComputerIcon svg {
+  display: block;
+  width: 15px;
+  height: 15px;
+  color: inherit;
 }
 
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] .dshRemoteSidebarEntry.isWide.isActive .dshRemoteModeButton {
   flex: none;
-  width: 24px;
-  min-width: 24px;
-  overflow: visible;
-  padding: 0;
-  color: var(--dsc-account-focus);
+  color: var(--dsc-accent) !important;
+}
+
+body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] .dshRemoteSidebarEntry.isWide.isActive .dshRemoteModeButton:hover {
+  background: var(--dsc-accent-soft);
+  color: var(--dsc-accent) !important;
+}
+
+body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] .dshRemoteSidebarEntry.isWide.isActive .dshRemoteModeButton::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--dsc-accent);
+  pointer-events: none;
 }
 
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] .dshRemoteSidebarEntry.isWide .dshRemoteExitLink {
-  position: absolute;
-  right: -3px;
-  bottom: -3px;
-  display: grid;
-  width: 12px;
-  min-width: 12px;
-  height: 12px;
-  place-items: center;
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
   padding: 0;
-  border: 1px solid var(--dsc-account-danger-border);
-  border-radius: 50%;
-  corner-shape: round;
-  background: var(--dsc-account-card-fill);
-  color: var(--dsc-account-danger);
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsc-muted);
   font-size: 0;
   line-height: 1;
-  z-index: 4;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] .dshRemoteSidebarEntry.isWide .dshRemoteExitLink:hover {
+  background: var(--dsc-danger-hover);
+  color: var(--dsc-danger);
 }
 
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] .dshRemoteSidebarEntry.isWide .dshRemoteExitLink::before {
   content: "×";
-  font-size: 9px;
+  font-size: 13px;
   line-height: 1;
 }
 
-/* The desktop updater is the last button in the account trigger row. The
-   runtime marker keeps it separable from the connection indicator. */
+/* The desktop updater sits in the bottom utility row aligned beneath Settings. */
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] [data-dsc-account-update] {
   position: absolute;
-  left: 8px;
-  bottom: 7px;
-  z-index: 3;
+  right: 6px;
+  bottom: 5px;
+  z-index: 2;
   display: inline-flex;
-  width: 24px;
-  min-width: 24px;
-  height: 24px;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  flex: none;
   align-items: center;
   justify-content: center;
   padding: 0;
-  border: 1px solid var(--dsc-account-control-border);
+  border: 0;
   border-radius: 7px;
-  background: var(--dsc-account-control-fill);
-  box-shadow: inset 0 1px 0 var(--dsc-account-card-highlight);
-  color: var(--dsc-account-focus);
+  background: transparent;
+  color: var(--dsc-accent);
   font-size: 0;
-  pointer-events: auto;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] [data-dsc-account-update]:hover {
-  border-color: var(--dsc-account-card-highlight);
-  background: var(--dsc-account-control-hover);
+  background: var(--dsc-accent-soft);
 }
 
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] [data-dsc-account-update] > span:not([aria-hidden="true"]) {
@@ -443,8 +418,8 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] [data-dsc-a
 
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] [data-dsc-account-update] > [class*="_icon"] {
   display: grid;
-  width: 14px;
-  height: 14px;
+  width: 15px;
+  height: 15px;
   place-items: center;
 }
 
@@ -460,31 +435,27 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_collapsed"] [class*="_
   border-radius: 0;
   background: transparent;
   box-shadow: none;
-  backdrop-filter: none;
-  color-scheme: normal;
-}
-
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_collapsed"] [class*="_footArea"]::before,
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_collapsed"] [class*="_footArea"]::after {
-  display: none;
 }
 
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_collapsed"] [class*="_footArea"] > [class*="_settingsArea"] {
   order: 2;
+  flex: none;
   width: auto;
-  padding-right: 0;
+  padding: 0;
 }
 
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_collapsed"] [class*="_footArea"] > [class*="_footerActions"] {
-  position: static;
   order: 1;
   display: flex;
   flex-direction: column;
   width: auto;
+  min-height: 0;
   height: auto;
   gap: 4px;
+  margin: 0;
+  padding: 0;
+  border-top: 0;
   justify-content: center;
-  pointer-events: auto;
 }
 
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_collapsed"] [class*="_footArea"] button[data-signed-out] {
@@ -508,9 +479,7 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_collapsed"] [class*="_
   height: 24px;
 }
 
-/* The host hides the whole footer on a Windows titlebar rail. Our card needs
-   display:grid in the expanded column, so restore that host decision here
-   instead of forcing the account surface back into a hidden rail. */
+/* The host hides the whole footer on a Windows titlebar rail. Keep that host decision. */
 [data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_collapsed"] [class*="_footArea"] {
   display: none;
 }
@@ -551,23 +520,11 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] .dsc-sideba
   height: 16px;
 }
 
-@keyframes dsc-account-aurora {
-  0% {
-    background-position: 0% 25%, 100% 30%, 50% 100%;
-  }
-  55% {
-    background-position: 45% 10%, 72% 65%, 40% 75%;
-  }
-  100% {
-    background-position: 100% 50%, 25% 20%, 60% 100%;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"]::before {
-    animation: none;
-  }
-
+  body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] button[data-signed-out],
+  body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] .dshRemoteSidebarEntry.isWide .dshRemoteModeButton,
+  body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] .dshRemoteSidebarEntry.isWide .dshRemoteExitLink,
+  body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] [data-dsc-account-update],
   .dsc-account-settings,
   .dsc-account-action {
     transition: none;
@@ -575,7 +532,7 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] .dsc-sideba
 }
 `
 
-/** Account card in the footer: host identity, settings, feedback and sign-in/out. */
+/** Account footer bar: host identity, optional contact subline, theme toggle and settings gear. */
 export const sidebarSettingsGearFeature: ThemeFeature = {
   id: 'sidebar-settings-gear',
   install(env) {
@@ -586,17 +543,6 @@ export const sidebarSettingsGearFeature: ThemeFeature = {
     if (account !== undefined) env.cleanup.add(account.syncContact())
     env.cleanup.add(mountStyle(env.document, 'data-dsc-sidebar-gear-style', STYLE))
     const labels = LABELS[themeLanguageOf(env.document)]
-    const openMenuAction = (action: 'feedback' | 'account') => {
-      void account?.openMenuAction(action).then(opened => {
-        if (opened) return
-        env.logger.error(
-          'dsh-deepclaude: the host account menu action is unavailable',
-          new Error(action),
-        )
-      }).catch(error => {
-        env.logger.error('dsh-deepclaude: the host account menu action failed', error)
-      })
-    }
     env.cleanup.add(actions.register({
       id: 'dsh-deepclaude-settings-gear',
       order: 10,
@@ -609,8 +555,6 @@ export const sidebarSettingsGearFeature: ThemeFeature = {
             env.logger.error('dsh-deepclaude: the host settings dialog is unavailable', new Error('sidebar.settings'))
           }
         },
-        onFeedback: () => openMenuAction('feedback'),
-        onAccount: () => openMenuAction('account'),
         ...(env.host.theme === undefined ? {} : { theme: env.host.theme }),
       }),
     }))

@@ -56,19 +56,19 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [da
   z-index: 0;
 }
 
-/* Left half: layout only. The right end needs no radius because the track is
-   painted behind it. Height is a floor, not a fixed box: a larger label or font
-   must grow the pill instead of being clipped (spec user story 24). */
+/* Left half: layout only. 26px total capsule height (2px track padding + 22px
+   inner pills) sits comfortably centred inside the 30px top-wrapped card header
+   row (y = 7..33px -> centre y = 20.0px, flush with native — □ ×). */
 html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > [role="tablist"] {
   display: flex;
   flex: none;
   flex-wrap: nowrap;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   box-sizing: border-box;
-  min-height: 28px;
+  min-height: 26px;
   margin: 0;
-  padding: 3px;
+  padding: 2px;
   border: 0;
   background: transparent;
 }
@@ -125,16 +125,17 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [da
 
 /* Right half: layout only, like the left half. The host Menu/Tooltip root can
    carry a surface of its own; clear its box, background, radius and shadow so
-   it cannot cut the track's right end cap. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > :not([role="tablist"]) {
+   it cannot cut the track's right end cap. Uses the stamped attribute anchor
+   rather than a universal `:not(...)` selector to stay in Blink's fast bucket. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > [data-dsc-header-band-more] {
   display: flex;
   flex: none;
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  min-height: 28px;
+  min-height: 26px;
   margin: 0;
-  padding: 3px;
+  padding: 2px;
   border: 0 !important;
   border-radius: 0 !important;
   background: transparent !important;
@@ -143,7 +144,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [da
 
 /* Every nested wrapper on the `...` side is surface-free; the button is the
    only element allowed a fill (its own hover/expanded state). */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > :not([role="tablist"]) *:not(button[aria-haspopup="menu"]) {
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-more] > :is(div, span) {
   background: transparent !important;
   background-image: none !important;
   border: 0 !important;
@@ -151,15 +152,12 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [da
   box-shadow: none !important;
 }
 
-/* Pseudo-elements are not elements: the `*` rule above cannot reach a host
-   ::before/::after that paints a small-radius surface. The host's `...`
-   wrapper can carry a 9px-round surface this way; it covers the track's right
-   end cap and makes the whole capsule read as an ellipse. Clear those pseudo
-   surfaces too, while the button keeps its own icon and hover fill. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > :not([role="tablist"])::before,
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > :not([role="tablist"])::after,
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > :not([role="tablist"]) *:not(button[aria-haspopup="menu"])::before,
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > :not([role="tablist"]) *:not(button[aria-haspopup="menu"])::after {
+/* Pseudo-elements are not elements: clear host ::before/::after surfaces on the
+   `...` wrapper and its direct wrapper elements while keeping the button intact. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-more]::before,
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-more]::after,
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-more] > :is(div, span)::before,
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-more] > :is(div, span)::after {
   content: none !important;
   background: transparent !important;
   background-image: none !important;
@@ -172,7 +170,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [da
    host paints the icon with the primary colour when the active view is folded
    into the menu, and that cue has to survive. The box stays fixed because the
    icon is, so the pill's rhythm cannot drift with the label font. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > :not([role="tablist"]) button[aria-haspopup="menu"] {
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-more] button[aria-haspopup="menu"] {
   position: relative;
   display: inline-flex;
   flex: none;
@@ -193,8 +191,8 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [da
 }
 
 /* Open and hover share the middle fill, matching an unselected view pill. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > :not([role="tablist"]) button[aria-haspopup="menu"]:hover,
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > :not([role="tablist"]) button[aria-haspopup="menu"][aria-expanded="true"] {
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-more] button[aria-haspopup="menu"]:hover,
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-more] button[aria-haspopup="menu"][aria-expanded="true"] {
   background: var(--dsc-segment-hover);
 }
 
