@@ -15,6 +15,28 @@ interface SharedObserver {
 
 const shared = new WeakMap<Document, SharedObserver>()
 
+/**
+ * Host state attributes consumed by subscribers of the shared document stream.
+ * Filtering in the browser observer avoids allocating MutationRecords or waking
+ * subscribers on per-frame `style`, `class`, or plugin-owned `data-dsc-*` writes.
+ */
+const OBSERVED_ATTRIBUTES: readonly string[] = [
+  'data-windows-titlebar',
+  'data-fullscreen',
+  'data-sidebar-collapsed',
+  'data-animating',
+  'data-phase',
+  'data-conversation-session',
+  'data-streaming',
+  'data-chat-running',
+  'data-chat-turn',
+  'data-state',
+  'data-cordis-status',
+  'aria-expanded',
+  'aria-disabled',
+  'hidden',
+]
+
 function create(document: Document, report: (error: unknown) => void): SurfaceObserver | null {
   const view = document.defaultView as (Window & typeof globalThis) | null
   const Observer = view?.MutationObserver ?? globalThis.MutationObserver
@@ -59,6 +81,7 @@ function create(document: Document, report: (error: unknown) => void): SurfaceOb
       childList: true,
       characterData: true,
       attributes: true,
+      attributeFilter: [...OBSERVED_ATTRIBUTES],
     })
   } catch (error) {
     report(error)

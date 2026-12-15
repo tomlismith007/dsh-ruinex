@@ -18,7 +18,7 @@ const manifest = JSON.parse(readFileSync(resolve('package.json'), 'utf8')) as {
 interface LoadedModule {
   apply(
     ctx: ThemeHostContext,
-    options?: { document?: Document; host?: Record<string, unknown>; logger?: ThemeLogger },
+    options?: { document?: Document; host?: Record<string, unknown>; logger?: ThemeLogger } | Record<string, unknown>,
   ): void
   inject: string[]
 }
@@ -129,6 +129,60 @@ test('built client bundle registers the public activation entry', { skip: !exist
   )
   assert.deepEqual(windowErrors, [], 'features must not fail because the bundle window is missing')
   assert.deepEqual(errors, [], 'features must install without runtime errors')
+
+  for (const disposer of disposers.splice(0).reverse()) disposer()
+  assert.equal(document.body.hasAttribute('data-dsh-deepclaude'), false)
+  assert.equal(document.body.hasAttribute('data-dsc-theme'), false)
+
+  // DSH 0.2.3+ passes a SyncedConfigActivation Proxy whose `get` trap returns a
+  // ref object for every string key, including `document`, `host`, `logger`, and `features`.
+  const syncedValues: Record<string, unknown> = {
+    enabled: true,
+    features: { 'sidebar-settings-gear': true },
+  }
+  const syncedConfig = new Proxy({}, {
+    get: (_target, property) => typeof property === 'string'
+      ? { get: () => syncedValues[property], subscribe: () => () => {} }
+      : undefined,
+    has: (_target, property) => typeof property === 'string' && Object.hasOwn(syncedValues, property),
+    ownKeys: () => Object.keys(syncedValues),
+    getOwnPropertyDescriptor: (_target, property) => typeof property === 'string' && Object.hasOwn(syncedValues, property)
+      ? { configurable: true, enumerable: true, value: { get: () => syncedValues[property], subscribe: () => () => {} } }
+      : undefined,
+  })
+  const syncedForm = {
+    getSnapshot: () => ({
+      value: {
+        enabled: true,
+        features: {
+          'sidebar-settings-gear': false,
+          'conversation-header': false,
+          'composer-effort': false,
+          'composer-model': false,
+          'composer-permission': false,
+          'composer-context': false,
+          'usage-heatmap': false,
+        },
+      },
+    }),
+    subscribe: () => () => {},
+    set: () => true,
+  }
+  const syncedCtx: ThemeHostContext = {
+    effect(run) {
+      const disposer = run()
+      if (typeof disposer === 'function') disposers.push(disposer)
+    },
+    logger,
+    get: name => name === 'configForms' ? { get: () => syncedForm } : undefined,
+  }
+
+  module.apply(syncedCtx, syncedConfig)
+
+  assert.equal(document.body.getAttribute('data-dsh-deepclaude'), 'true')
+  assert.ok(document.querySelector('style[data-dsc-base-tokens]'))
+  assert.ok(document.querySelector('style[data-dsc-theme-tokens]'))
+  assert.deepEqual(errors, [], 'synced-config activation must install without runtime errors')
 
   for (const disposer of disposers.splice(0).reverse()) disposer()
   assert.equal(document.body.hasAttribute('data-dsh-deepclaude'), false)

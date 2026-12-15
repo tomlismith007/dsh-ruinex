@@ -1,4 +1,4 @@
-import { activateTheme, createThemeController } from './activation.ts'
+import { activateTheme, createThemeController, normalizeActivationOptions } from './activation.ts'
 import type { ActivationOptions, ThemeController, ThemeHostContext } from './activation.ts'
 import type { HostServices } from './contracts/host.ts'
 import { createHostServices } from './compat/host-services.ts'
@@ -28,13 +28,19 @@ function resolveHost(ctx: ThemeHostContext, document: Document): HostServices {
       : undefined
     const lazy: RuntimeHostContext = {
       get(name) {
-        try {
-          const value = runtime.get?.(name)
-          if (value !== undefined) return value
-        } catch {
-          // A missing optional service is a normal degraded host.
+        if (typeof runtime.get === 'function') {
+          try {
+            return runtime.get(name)
+          } catch {
+            // A missing optional service is a normal degraded host.
+            return undefined
+          }
         }
-        return (runtime as unknown as Record<string, unknown>)[name]
+        try {
+          return (runtime as unknown as Record<string, unknown>)[name]
+        } catch {
+          return undefined
+        }
       },
       ...(inject === undefined ? {} : { inject }),
       ...(on === undefined ? {} : { on }),
@@ -49,10 +55,11 @@ function resolveHost(ctx: ThemeHostContext, document: Document): HostServices {
 const BASE_FEATURE_IDS = new Set(BASE_FEATURES.map(feature => feature.id))
 
 /** The host loader entry: install the assembled feature list. */
-export function apply(ctx: ThemeHostContext, options: ActivationOptions = {}): void {
+export function apply(ctx: ThemeHostContext, rawOptions: ActivationOptions | Record<string, unknown> = {}): void {
+  const options = normalizeActivationOptions(rawOptions)
   const document = options.document ?? globalThis.document
   const host = options.host ?? resolveHost(ctx, document)
-  const logger = options.logger ?? { error: (message: string, error: unknown) => console.error(message, error) }
+  const logger = options.logger ?? ctx.logger ?? { error: (message: string, error: unknown) => console.error(message, error) }
   const features = options.features ?? FEATURES
   const baseFeatures = features.filter(feature => BASE_FEATURE_IDS.has(feature.id))
   const visualFeatures = features.filter(feature => !BASE_FEATURE_IDS.has(feature.id))
@@ -72,7 +79,9 @@ export function apply(ctx: ThemeHostContext, options: ActivationOptions = {}): v
     const enabled = snapshot?.enabled ?? true
     const selected = enabled
       ? visualFeatures.filter(feature => snapshot?.features[feature.id] !== false)
-      : []
+      : visualFeatures.filter(
+          feature => feature.id === 'conversation-header' && snapshot?.features[feature.id] !== false,
+        )
     try {
       controller ??= createThemeController(ctx, { ...options, features: [], host, logger })
       controller.setFeatures(selected)

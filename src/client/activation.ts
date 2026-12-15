@@ -33,6 +33,55 @@ export interface ActivationOptions {
   host?: HostServices
 }
 
+/**
+ * Cordis/DSH 0.2.3+ hands client plugins a synced-config Proxy as the second
+ * argument to `apply(ctx, config)` whose `get` trap returns a reference object
+ * (`{ get, subscribe }`) for every string property — even keys absent from the
+ * host config. Plain host config objects also carry `features` as a boolean
+ * record rather than a `ThemeFeature[]` list.
+ *
+ * Accept only fields whose runtime shape matches `ActivationOptions`, so a
+ * host config object or synced-config Proxy never masquerades as activation
+ * overrides.
+ */
+function isSyncedConfigRef(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null) return false
+  const candidate = value as { get?: unknown; subscribe?: unknown }
+  return typeof candidate.get === 'function' && typeof candidate.subscribe === 'function'
+}
+
+function ownOption(source: object, key: string): unknown {
+  if (!Object.prototype.hasOwnProperty.call(source, key)) return undefined
+  return (source as Record<string, unknown>)[key]
+}
+
+export function normalizeActivationOptions(raw: unknown): ActivationOptions {
+  if (typeof raw !== 'object' || raw === null) return {}
+  const result: ActivationOptions = {}
+  const doc = ownOption(raw, 'document')
+  if (typeof doc === 'object' && doc !== null && !isSyncedConfigRef(doc) && 'body' in doc) {
+    result.document = doc as Document
+  }
+  const features = ownOption(raw, 'features')
+  if (Array.isArray(features)) {
+    result.features = features as readonly ThemeFeature[]
+  }
+  const logger = ownOption(raw, 'logger')
+  if (
+    typeof logger === 'object'
+    && logger !== null
+    && !isSyncedConfigRef(logger)
+    && typeof (logger as { error?: unknown }).error === 'function'
+  ) {
+    result.logger = logger as ThemeLogger
+  }
+  const host = ownOption(raw, 'host')
+  if (typeof host === 'object' && host !== null && !Array.isArray(host) && !isSyncedConfigRef(host)) {
+    result.host = host as HostServices
+  }
+  return result
+}
+
 const markerLeases = new WeakMap<Document, { count: number }>()
 
 /**
@@ -81,7 +130,11 @@ export interface ThemeController {
  * the whole visual layer down. A failing install is reported and its partial
  * resources released; it is retried the next time it is selected.
  */
-export function createThemeController(ctx: ThemeHostContext, options: ActivationOptions = {}): ThemeController {
+export function createThemeController(
+  ctx: ThemeHostContext,
+  rawOptions: ActivationOptions | Record<string, unknown> = {},
+): ThemeController {
+  const options = normalizeActivationOptions(rawOptions)
   const document = options.document ?? globalThis.document
   const body = document?.body
   if (body === undefined || body === null) {
@@ -139,13 +192,18 @@ export function createThemeController(ctx: ThemeHostContext, options: Activation
  * with a per-feature cleanup scope; a throwing feature is reported and its
  * partial resources are released without blocking later features.
  */
-export function activateTheme(ctx: ThemeHostContext, options: ActivationOptions = {}): Disposer {
+export function activateTheme(
+  ctx: ThemeHostContext,
+  rawOptions: ActivationOptions | Record<string, unknown> = {},
+): Disposer {
+  const options = normalizeActivationOptions(rawOptions)
   const controller = createThemeController(ctx, options)
   controller.setFeatures(options.features ?? [])
   return () => controller.dispose()
 }
 
 /** The host loader entry: register activation with the host lifecycle. */
-export function apply(ctx: ThemeHostContext, options: ActivationOptions = {}): void {
+export function apply(ctx: ThemeHostContext, rawOptions: ActivationOptions | Record<string, unknown> = {}): void {
+  const options = normalizeActivationOptions(rawOptions)
   ctx.effect(() => activateTheme(ctx, options), `${PACKAGE_NAME}: activation`)
 }
