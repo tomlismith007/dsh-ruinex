@@ -4,6 +4,8 @@ status: accepted
 
 # The reply surface follows the Claude-style reference, and the transcript retires its port
 
+> Amended by [ADR 0038](0038-transcript-typography-and-process-hierarchy.md): SIL OFL webfonts replace missing desktop fallbacks without bundling bytes into the client, heading bottom margins tighten to `6px`, inline code widens horizontal padding on semi-transparent washes, tables frame outer scroll wrappers on `--dsc-tx-card`, and `toBottom` clears the transcript.
+
 The v1 transcript was a byte-identical port of `dsh-claude-desktop-theme`, with its values taken from that reference and its selectors rewritten per host build. The reference that matters now is `dsh-claude-style`: on the same host DOM it draws the reply surface the user wants copied — one prose column, one code card, one table card, one quote rule, one action row. Its own DeepSeek brand card shares the host's cool-white surface rather than the warm neutral this theme uses, and the user kept the warm palette. So the structure and measurements come from that reference, the colour family stays this repository's, and the transcript stops being a port.
 
 ## Decision

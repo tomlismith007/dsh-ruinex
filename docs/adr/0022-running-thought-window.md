@@ -4,7 +4,7 @@ status: accepted
 
 # A running thought keeps its own window
 
-> Amended by [ADR 0023](0023-tool-rows-return-to-host.md): the running line is now the host's own row, not a group row; the window itself is unchanged.
+> Amended by [ADR 0023](0023-tool-rows-return-to-host.md): the running line is now the host's own row, not a group row; amended further by [ADR 0038](0038-transcript-typography-and-process-hierarchy.md) lowering the thought cap to `280px`, adding top+bottom edge masks when capped, and dropping `scroll-behavior: smooth`.
 
 A thought streams into the transcript line by line. While it runs, every line re-lays the rows under it, and the reader's place moves with them; the reference answers that by capping a running thought's body at 400px and keeping its newest lines in view, so the transcript holds still until the thought settles. This theme's thinking row already follows the model through the host's own disclosure ([ADR 0020](0020-thinking-rows-follow-the-model.md)); this decision adds the window inside that row, and nothing else moves.
 

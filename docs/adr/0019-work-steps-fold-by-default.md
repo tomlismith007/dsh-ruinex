@@ -4,6 +4,8 @@ status: accepted
 
 # Work steps close on their own, and the closed line counts the work
 
+> Amended by [ADR 0038](0038-transcript-typography-and-process-hierarchy.md): settled step headers use concise dot-joined counts (`N 次思考 · N 段文字 · N 次工具 · N 条记录`), open step bodies gain process-column card framing, and intermediate process notes step down to quiet UI typography.
+
 A finished turn showed its work open: `compat/conversation-process.ts` clicked every process disclosure open and `features/conversation/process-expanded.css` hid both headers, so the transcript carried the step rows but no line saying how much work there was. The reference plugin's own transcript does the opposite — the work sits folded behind one line, and the line counts what the turn did. That is what this repository now follows; ADR 0012 is superseded.
 
 ## Decision
