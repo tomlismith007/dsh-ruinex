@@ -229,7 +229,13 @@ test('theme-owned settings copy follows the host language live', async () => {
   const section = document.querySelector<HTMLElement>('[data-dsc-settings]')
   assert.ok(section)
   assert.ok(section.querySelector('[aria-label="Enable theme"]'))
-  assert.ok(section.querySelector('[aria-label="Sidebar search"]'))
+  assert.ok(section.querySelector('[aria-label="Sidebar account card"]'))
+  assert.ok(section.querySelector('[aria-label="Composer styling"]'))
+  assert.ok(section.querySelector('[aria-label="Right sidebar top card"]'))
+  assert.equal(section.querySelector('[aria-label="Sidebar search"]'), null)
+  assert.equal(section.querySelector('[aria-label="Conversation styling"]'), null)
+  assert.equal(section.querySelector('[aria-label="Fold work steps automatically"]'), null)
+  assert.equal(section.querySelector('[aria-label="Browser shortcut"]'), null)
   assert.ok(section.querySelector('[aria-label="Blank-session usage card"]'))
   assert.ok(section.querySelector('[aria-label="Running status line"]'))
 
@@ -239,7 +245,13 @@ test('theme-owned settings copy follows the host language live', async () => {
   })
 
   assert.ok(section.querySelector('[aria-label="启用主题"]'))
-  assert.ok(section.querySelector('[aria-label="侧栏搜索"]'))
+  assert.ok(section.querySelector('[aria-label="侧栏账户卡片"]'))
+  assert.ok(section.querySelector('[aria-label="输入区样式"]'))
+  assert.ok(section.querySelector('[aria-label="右侧栏顶部卡片"]'))
+  assert.equal(section.querySelector('[aria-label="侧栏搜索"]'), null)
+  assert.equal(section.querySelector('[aria-label="对话区样式"]'), null)
+  assert.equal(section.querySelector('[aria-label="自动折叠工作步骤"]'), null)
+  assert.equal(section.querySelector('[aria-label="浏览器快捷入口"]'), null)
   assert.ok(section.querySelector('[aria-label="空白页用量卡片"]'))
   assert.ok(section.querySelector('[aria-label="生成中提示"]'))
   assert.equal(section.querySelector('[aria-label="Enable theme"]'), null)
@@ -272,8 +284,27 @@ test('settings page is a flat text-only list without decorative chrome', async (
   assert.deepEqual(titles, FEATURE_GROUPS.map(group => group.label))
   assert.equal(document.querySelectorAll('.dsc-settings-section').length, FEATURE_GROUPS.length)
   assert.equal(document.querySelectorAll('.dsc-settings-subgroup').length, 0)
+  assert.equal(document.querySelectorAll('.dsc-settings-inline-desc').length, 0)
   assert.equal(document.querySelectorAll('.dsc-settings-integration').length, 0)
   assert.equal(document.querySelectorAll('.dsc-settings-rail').length, 0)
+
+  // Model picker sub-options sit directly underneath Custom model picker and collapse when it is turned off.
+  const composerSection = document.querySelector<HTMLElement>('#dsc-section-composer')
+  assert.ok(composerSection)
+  const modelRow = composerSection.querySelector<HTMLElement>('#dsc-feature-composer-model')?.closest('.dsc-settings-row')
+  const nested = composerSection.querySelector<HTMLElement>('[data-dsc-model-settings]')
+  assert.ok(modelRow)
+  assert.ok(nested)
+  assert.equal(modelRow.nextElementSibling, nested)
+  assert.equal(nested.querySelectorAll('.dsc-settings-row').length, 5)
+  await act(async () => {
+    composerSection.querySelector<HTMLButtonElement>('#dsc-feature-composer-model')?.click()
+  })
+  assert.equal(composerSection.querySelector('[data-dsc-model-settings]'), null)
+  await act(async () => {
+    composerSection.querySelector<HTMLButtonElement>('#dsc-feature-composer-model')?.click()
+  })
+  assert.ok(composerSection.querySelector('[data-dsc-model-settings]'))
   const css = document.querySelector('style[data-dsc-settings-style]')?.textContent ?? ''
   assert.match(css, /container: dsc-settings \/ inline-size/)
   assert.match(css, /@container dsc-settings \(max-width: 520px\)/)
@@ -427,20 +458,20 @@ test('master state is visible and the whole switch row toggles its feature', asy
 
   const row = document.querySelector<HTMLElement>('.dsc-settings-row-action')
   assert.ok(row)
-  const search = row.querySelector<HTMLButtonElement>('[role="switch"]')
-  assert.ok(search)
-  assert.equal(search.getAttribute('aria-checked'), 'true')
+  const sidebarToggle = row.querySelector<HTMLButtonElement>('[role="switch"]')
+  assert.ok(sidebarToggle)
+  assert.equal(sidebarToggle.getAttribute('aria-checked'), 'true')
   await act(async () => {
     row.dispatchEvent(new document.defaultView!.MouseEvent('click', { bubbles: true }))
   })
   assert.deepEqual(settings.writes.at(-1), {
-    features: { ...DEFAULT_FEATURE_FLAGS, 'sidebar-search': false },
+    features: { ...DEFAULT_FEATURE_FLAGS, 'sidebar-settings-gear': false },
   })
-  assert.equal(search.getAttribute('aria-checked'), 'false')
+  assert.equal(sidebarToggle.getAttribute('aria-checked'), 'false')
   const writesAfterRow = settings.writes.length
-  await act(async () => search.click())
+  await act(async () => sidebarToggle.click())
   assert.equal(settings.writes.length, writesAfterRow + 1)
-  assert.equal(search.getAttribute('aria-checked'), 'true')
+  assert.equal(sidebarToggle.getAttribute('aria-checked'), 'true')
 
   act(() => dispose?.())
 })

@@ -13,9 +13,7 @@
   line-height: 1.5;
 }
 
-.dsc-settings *,
-.dsc-settings *::before,
-.dsc-settings *::after {
+.dsc-settings :where(div, section, header, nav, ul, li, p, span, label, button, input, select, textarea) {
   box-sizing: border-box;
 }
 
@@ -317,31 +315,38 @@
 
 @media (prefers-reduced-motion: reduce) {
   .dsc-settings-row-action,
+  .dsc-settings-select,
   .dsc-toggle,
   .dsc-toggle-knob {
     transition: none;
   }
 }
 
-.dsc-settings-model-row {
-  display: flex;
-  min-height: 50px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  padding: 10px 0 10px 16px;
-  border-bottom: 1px solid var(--dsc-border);
+.dsc-settings-nested {
+  margin: 0 0 0 10px;
+  padding-left: 14px;
+  border-left: 2px solid var(--dsc-border);
 }
 
-.dsc-settings-model-row-disabled {
-  opacity: 0.58;
+.dsc-settings-nested .dsc-settings-row {
+  min-height: 44px;
+  padding: 8px 0;
 }
 
-.dsc-settings-inline-desc {
-  margin-top: 2px;
+.dsc-settings-nested .dsc-settings-row-action {
+  margin-inline: -8px -10px;
+  padding-inline: 8px 10px;
+}
+
+.dsc-settings-nested .dsc-settings-label {
   color: var(--dsc-text-secondary);
-  font-size: 12px;
-  line-height: 1.45;
+  font-size: 13px;
+  font-weight: 450;
+}
+
+.dsc-settings-nested .dsc-settings-row-action:hover .dsc-settings-label,
+.dsc-settings-nested .dsc-settings-row-action:focus-within .dsc-settings-label {
+  color: var(--dsc-text);
 }
 
 .dsc-settings-inline-status {
@@ -352,16 +357,27 @@
 
 .dsc-settings-select {
   box-sizing: border-box;
-  min-width: 104px;
+  min-width: 112px;
   height: 30px;
-  padding: 0 24px 0 8px;
-  border: 1px solid var(--dsc-border);
+  padding: 0 24px 0 10px;
+  border: 1px solid var(--dsc-border-strong);
   border-radius: 7px;
   background: var(--dsc-surface);
   color: var(--dsc-text);
   font: inherit;
   font-size: 12px;
   cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.dsc-settings-select:hover:not(:disabled) {
+  border-color: var(--dsc-text-secondary);
+  background: var(--dsc-hover);
+}
+
+.dsc-settings-select-button {
+  padding: 0 10px;
+  text-align: center;
 }
 
 .dsc-settings-select:disabled {
@@ -369,6 +385,7 @@
 }
 
 .dsc-settings-order-controls {
+  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -571,10 +588,4 @@
 .dsc-settings-modal-actions button:disabled {
   cursor: default;
   opacity: 0.45;
-}
-
-@container dsc-settings (max-width: 520px) {
-  .dsc-settings-model-row {
-    gap: 16px;
-  }
 }

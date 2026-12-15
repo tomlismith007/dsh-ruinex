@@ -11,7 +11,7 @@
  *
  * const detach = activateTheme({ effect() {} }, {
  *   document,
- *   features: FEATURES.filter(feature => feature.id === 'sidebar-search'),
+ *   features: FEATURES.filter(feature => feature.id === 'sidebar-settings-gear'),
  * })
  * ```
  *

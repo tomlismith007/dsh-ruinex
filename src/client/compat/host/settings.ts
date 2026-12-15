@@ -2,7 +2,7 @@ import type {
   ConfigFormPort,
   RuntimeHostContext,
 } from './context.ts'
-import { asDisposer, service } from './context.ts'
+import { SETTINGS_ENTRY, asDisposer, service } from './context.ts'
 import {
   DEFAULT_APPEARANCE,
   DEFAULT_FEATURE_FLAGS,
@@ -113,7 +113,12 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
   return value !== null && typeof value === 'object' && 'then' in value
 }
 
-export function createSettingsPort(form: ConfigFormPort): SettingsPort {
+interface ManagedSettingsPort {
+  readonly port: SettingsPort
+  dispose(): void
+}
+
+function createManagedSettingsPort(form: ConfigFormPort): ManagedSettingsPort {
   let current = normalizeSettings(form.getSnapshot().value)
   const listeners = new Set<() => void>()
   let applying = 0
@@ -145,9 +150,9 @@ export function createSettingsPort(form: ConfigFormPort): SettingsPort {
     if (applying > 0) return
     commit(normalizeSettings(form.getSnapshot().value))
   }
-  form.subscribe(syncFromForm)
+  const unsubscribe = form.subscribe(syncFromForm)
 
-  return {
+  const port: SettingsPort = {
     getSnapshot: () => current,
     getTransaction: () => transaction,
     subscribe(listener) {
@@ -276,6 +281,198 @@ export function createSettingsPort(form: ConfigFormPort): SettingsPort {
         release()
       }
     },
+  }
+
+  return {
+    port,
+    dispose() {
+      unsubscribe()
+      listeners.clear()
+    },
+  }
+}
+
+export function createSettingsPort(form: ConfigFormPort): SettingsPort {
+  return createManagedSettingsPort(form).port
+}
+
+export interface DeferredSettingsPorts {
+  readonly settings?: SettingsPort
+  readonly settingsSurface?: SettingsSurfacePort
+  readonly settingsSection?: SettingsSectionPort
+}
+
+/**
+ * Bind `configForms` immediately when present, or defer through `ctx.inject`
+ * when `dsh-client-ui-settings` activates after this plugin (DSH 0.2.3+ waits
+ * for `remote` and `remote.settings` before providing `configForms`).
+ */
+export function createDeferredSettingsPorts(
+  context: RuntimeHostContext,
+  document: Document,
+): DeferredSettingsPorts {
+  const immediate = service(context, 'configForms')?.get(SETTINGS_ENTRY)
+  if (immediate !== undefined) {
+    const section = createSettingsSectionPort(context)
+    return {
+      settings: createSettingsPort(immediate),
+      settingsSurface: createSettingsSurface(document),
+      ...(section === undefined ? {} : { settingsSection: section }),
+    }
+  }
+
+  if (typeof context.inject !== 'function') return {}
+
+  const baseSection = createSettingsSectionPort(context)
+  const fallbackSnapshot = normalizeSettings(undefined)
+  const listeners = new Set<() => void>()
+  const availability = new Set<(ready: boolean) => void>()
+  let current = fallbackSnapshot
+  let inner: ManagedSettingsPort | null = null
+  let innerUnsub: (() => void) | undefined
+  let injectDisposer: (() => void) | undefined
+  let attached = false
+
+  const notify = () => {
+    for (const listener of [...listeners]) {
+      try {
+        listener()
+      } catch (failure) {
+        console.error('dsh-deepclaude: settings listener failed', failure)
+      }
+    }
+  }
+
+  const notifyAvailability = (ready: boolean) => {
+    for (const listener of [...availability]) {
+      try {
+        listener(ready)
+      } catch (failure) {
+        console.error('dsh-deepclaude: settings availability listener failed', failure)
+      }
+    }
+  }
+
+  const detachInner = (expected?: ManagedSettingsPort) => {
+    if (inner === null) return
+    if (expected !== undefined && inner !== expected) return
+    const target = inner
+    inner = null
+    innerUnsub?.()
+    innerUnsub = undefined
+    target.dispose()
+    notifyAvailability(false)
+  }
+
+  const attach = () => {
+    if (attached) return
+    attached = true
+    try {
+      injectDisposer = asDisposer(context.inject?.(['configForms'], scope => {
+        const forms = service(scope, 'configForms') ?? service(context, 'configForms')
+        const form = forms?.get(SETTINGS_ENTRY)
+        if (form === undefined) return
+        detachInner()
+        const managed = createManagedSettingsPort(form)
+        inner = managed
+        innerUnsub = managed.port.subscribe(() => {
+          current = managed.port.getSnapshot()
+          notify()
+        })
+        const next = managed.port.getSnapshot()
+        const changed = !sameSettings(current, next)
+        current = next
+        if (changed) notify()
+        notifyAvailability(true)
+
+        let cleaned = false
+        const teardown = () => {
+          if (cleaned) return
+          cleaned = true
+          detachInner(managed)
+        }
+        const effect = (scope as unknown as { effect?: (run: () => () => void, label?: string) => unknown }).effect
+        if (typeof effect === 'function') {
+          effect.call(scope, () => teardown, 'dsh-deepclaude: deferred settings')
+        }
+        return teardown
+      }))
+    } catch {
+      attached = false
+      injectDisposer = undefined
+    }
+  }
+
+  const detachIfIdle = () => {
+    if (listeners.size > 0 || availability.size > 0) return
+    attached = false
+    detachInner()
+    const stop = injectDisposer
+    injectDisposer = undefined
+    stop?.()
+  }
+
+  const settings: SettingsPort = {
+    getSnapshot: () => inner !== null ? inner.port.getSnapshot() : current,
+    getTransaction: () => inner !== null ? inner.port.getTransaction() : CLEAN_SETTINGS_TRANSACTION,
+    subscribe(listener) {
+      listeners.add(listener)
+      attach()
+      return () => {
+        listeners.delete(listener)
+        detachIfIdle()
+      }
+    },
+    async write(patch) {
+      if (inner !== null) return inner.port.write(patch)
+      const direct = service(context, 'configForms')?.get(SETTINGS_ENTRY)
+      if (direct !== undefined) {
+        const managed = createManagedSettingsPort(direct)
+        try {
+          const result = await managed.port.write(patch)
+          const next = managed.port.getSnapshot()
+          if (!sameSettings(current, next)) {
+            current = next
+            notify()
+          }
+          return result
+        } finally {
+          managed.dispose()
+        }
+      }
+      return { status: 'rolledBack', field: Object.keys(patch)[0] ?? '' }
+    },
+  }
+
+  const settingsSection: SettingsSectionPort | undefined = baseSection === undefined
+    ? undefined
+    : {
+        register(options) {
+          let unregister: (() => void) | null = null
+          const sync = (ready: boolean) => {
+            if (ready) {
+              if (unregister === null) unregister = baseSection.register(options)
+            } else if (unregister !== null) {
+              const stop = unregister
+              unregister = null
+              stop()
+            }
+          }
+          availability.add(sync)
+          attach()
+          if (inner !== null) sync(true)
+          return () => {
+            availability.delete(sync)
+            sync(false)
+            detachIfIdle()
+          }
+        },
+      }
+
+  return {
+    settings,
+    settingsSurface: createSettingsSurface(document),
+    ...(settingsSection === undefined ? {} : { settingsSection }),
   }
 }
 

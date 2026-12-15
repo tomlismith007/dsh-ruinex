@@ -19,7 +19,7 @@ import {
   QUICK_PROVIDERS_MAX,
 } from '../../contracts/settings.ts'
 import { modelComparator, modelGroupName } from '../../shared/model-catalog.ts'
-import { Toggle } from '../../ui/controls.tsx'
+import { Row, Toggle } from '../../ui/controls.tsx'
 
 const EMPTY_MODEL: ModelSnapshot = {
   sessionId: null,
@@ -317,8 +317,6 @@ export function ModelSettings({ port, model, snapshot, document, zh }: {
     model?.getSnapshot ?? (() => EMPTY_MODEL),
     model?.getSnapshot ?? (() => EMPTY_MODEL),
   )
-  const pickerEnabled = snapshot.features['composer-model'] !== false
-  const disabled = !pickerEnabled
   const baseId = useId().replace(/:/g, '')
   const quickTrigger = useRef<HTMLButtonElement>(null)
   const [quickOpen, setQuickOpen] = useState(false)
@@ -335,98 +333,98 @@ export function ModelSettings({ port, model, snapshot, document, zh }: {
     model?.load?.()
   }, [model])
 
+  const labels = zh ? {
+    descriptions: '模型描述',
+    hover: '悬停打开模型菜单',
+    rates: '峰谷费率',
+    quick: '快捷供应商',
+    quickNone: '未选择',
+    quickSelected: (count: number) => `已选 ${count} 个`,
+    order: '模型排序',
+    editOrder: '编辑顺序…',
+  } : {
+    descriptions: 'Model descriptions',
+    hover: 'Open model menu on hover',
+    rates: 'Peak-rate badges',
+    quick: 'Quick providers',
+    quickNone: 'None',
+    quickSelected: (count: number) => `${count} selected`,
+    order: 'Model order',
+    editOrder: 'Edit order…',
+  }
+
   return (
-    <>
-      <div className={['dsc-settings-model-row', disabled ? 'dsc-settings-model-row-disabled' : ''].filter(Boolean).join(' ')}>
-        <div className="dsc-settings-copy">
-          <div className="dsc-settings-label">{zh ? '模型描述' : 'Model descriptions'}</div>
-          <div className="dsc-settings-inline-desc">{zh ? '在一级模型中显示一行定位说明。' : 'Show a positioning line under models in the primary level.'}</div>
-        </div>
-        <div className="dsc-settings-control">
-          <Toggle
-            id={`${baseId}-descriptions`}
-            label={zh ? '模型描述' : 'Model descriptions'}
-            checked={snapshot.modelDescriptions}
-            disabled={disabled}
-            onChange={checked => void port.write({ modelDescriptions: checked })}
-          />
-        </div>
-      </div>
+    <div className="dsc-settings-nested" data-dsc-model-settings>
+      <Row
+        id={`${baseId}-descriptions`}
+        label={labels.descriptions}
+        onActivate={() => void port.write({ modelDescriptions: !snapshot.modelDescriptions })}
+      >
+        <Toggle
+          id={`${baseId}-descriptions`}
+          label={labels.descriptions}
+          checked={snapshot.modelDescriptions}
+          onChange={checked => void port.write({ modelDescriptions: checked })}
+        />
+      </Row>
 
-      <div className={['dsc-settings-model-row', disabled ? 'dsc-settings-model-row-disabled' : ''].filter(Boolean).join(' ')}>
-        <div className="dsc-settings-copy">
-          <div className="dsc-settings-label">{zh ? '悬停打开模型菜单' : 'Open the model menu on hover'}</div>
-          <div className="dsc-settings-inline-desc">{zh ? '停留 100 毫秒打开；移开后保留 150 毫秒宽限。' : 'Open after 100 ms; wait 150 ms after leaving.'}</div>
-        </div>
-        <div className="dsc-settings-control">
-          <Toggle
-            id={`${baseId}-hover`}
-            label={zh ? '悬停打开模型菜单' : 'Open the model menu on hover'}
-            checked={snapshot.modelHoverOpen}
-            disabled={disabled}
-            onChange={checked => void port.write({ modelHoverOpen: checked })}
-          />
-        </div>
-      </div>
+      <Row
+        id={`${baseId}-hover`}
+        label={labels.hover}
+        onActivate={() => void port.write({ modelHoverOpen: !snapshot.modelHoverOpen })}
+      >
+        <Toggle
+          id={`${baseId}-hover`}
+          label={labels.hover}
+          checked={snapshot.modelHoverOpen}
+          onChange={checked => void port.write({ modelHoverOpen: checked })}
+        />
+      </Row>
 
-      <div className={['dsc-settings-model-row', disabled ? 'dsc-settings-model-row-disabled' : ''].filter(Boolean).join(' ')}>
-        <div className="dsc-settings-copy">
-          <div className="dsc-settings-label">{zh ? '快捷供应商' : 'Quick providers'}</div>
-          <div className="dsc-settings-inline-desc">{zh ? '勾选的供应商会跟随官方或账号模型进入一级列表。' : 'Selected providers follow the official or account route in the primary level.'}</div>
-        </div>
-        <div className="dsc-settings-control">
-          <button
-            ref={quickTrigger}
-            type="button"
-            className="dsc-settings-select"
-            aria-haspopup="dialog"
-            aria-expanded={quickOpen}
-            disabled={disabled}
-            onClick={() => setQuickOpen(value => !value)}
-          >
-            {quickCount === 0 ? (zh ? '未选择' : 'None') : `${quickCount}`}
-          </button>
-        </div>
-      </div>
+      <Row
+        id={`${baseId}-rates`}
+        label={labels.rates}
+        onActivate={() => void port.write({ modelRateBadges: !snapshot.modelRateBadges })}
+      >
+        <Toggle
+          id={`${baseId}-rates`}
+          label={labels.rates}
+          checked={snapshot.modelRateBadges}
+          onChange={checked => void port.write({ modelRateBadges: checked })}
+        />
+      </Row>
 
-      <div className={['dsc-settings-model-row', disabled ? 'dsc-settings-model-row-disabled' : ''].filter(Boolean).join(' ')}>
-        <div className="dsc-settings-copy">
-          <div className="dsc-settings-label">{zh ? '模型排序' : 'Model order'}</div>
-          <div className="dsc-settings-inline-desc">{zh ? '控制每个供应商分组内的模型顺序。' : 'Control model order within each provider group.'}</div>
-        </div>
+      <Row id={`${baseId}-quick`} label={labels.quick}>
+        <button
+          ref={quickTrigger}
+          type="button"
+          className="dsc-settings-select dsc-settings-select-button"
+          aria-label={labels.quick}
+          aria-haspopup="dialog"
+          aria-expanded={quickOpen}
+          onClick={() => setQuickOpen(value => !value)}
+        >
+          {quickCount === 0 ? labels.quickNone : labels.quickSelected(quickCount)}
+        </button>
+      </Row>
+
+      <Row id={`${baseId}-order`} label={labels.order}>
         <div className="dsc-settings-control dsc-settings-order-controls">
           <select
             className="dsc-settings-select"
             value={snapshot.modelOrder}
-            aria-label={zh ? '模型排序' : 'Model order'}
-            disabled={disabled}
+            aria-label={labels.order}
             onChange={event => chooseOrder(event.target.value as ModelOrder)}
           >
             {MODEL_ORDERS.map(value => <option value={value} key={value}>{orderLabel(value, zh)}</option>)}
           </select>
           {snapshot.modelOrder === MODEL_ORDER_CUSTOM ? (
-            <button type="button" className="dsc-settings-text-button" disabled={disabled} onClick={() => setOrderOpen(true)}>
-              {zh ? '编辑顺序…' : 'Edit order…'}
+            <button type="button" className="dsc-settings-text-button" onClick={() => setOrderOpen(true)}>
+              {labels.editOrder}
             </button>
           ) : null}
         </div>
-      </div>
-
-      <div className={['dsc-settings-model-row', disabled ? 'dsc-settings-model-row-disabled' : ''].filter(Boolean).join(' ')}>
-        <div className="dsc-settings-copy">
-          <div className="dsc-settings-label">{zh ? '峰谷费率' : 'Peak-rate badges'}</div>
-          <div className="dsc-settings-inline-desc">{zh ? '在模型行显示当前倍率与切换倒计时。' : 'Show the current multiplier and switch countdown on model rows.'}</div>
-        </div>
-        <div className="dsc-settings-control">
-          <Toggle
-            id={`${baseId}-rates`}
-            label={zh ? '峰谷费率' : 'Peak-rate badges'}
-            checked={snapshot.modelRateBadges}
-            disabled={disabled}
-            onChange={checked => void port.write({ modelRateBadges: checked })}
-          />
-        </div>
-      </div>
+      </Row>
 
       {quickOpen ? (
         <QuickProvidersDialog
@@ -458,6 +456,6 @@ export function ModelSettings({ port, model, snapshot, document, zh }: {
           }}
         />
       ) : null}
-    </>
+    </div>
   )
 }

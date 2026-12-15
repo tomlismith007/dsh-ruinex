@@ -1,26 +1,13 @@
 import type { HostServices } from '../contracts/host.ts'
 import type { RuntimeHostContext } from './host/context.ts'
 export type { RuntimeHostContext } from './host/context.ts'
-import { SETTINGS_ENTRY, service } from './host/context.ts'
+import { service } from './host/context.ts'
 import {
+  createDeferredSettingsPorts,
   createSettingsLauncherPort,
-  createSettingsPort,
-  createSettingsSectionPort,
-  createSettingsSurface,
 } from './host/settings.ts'
-import { createSearchPort, createSearchSurface } from './host/search.ts'
-import {
-  createSidebarActionsPort,
-  createSidebarFooterActionsPort,
-  createSidebarGroupsPort,
-  createSidebarGroupsSurface,
-  createSidebarPanelsPort,
-  createSidebarPanelsSurface,
-} from './host/sidebar.ts'
-import {
-  createConversationHeaderPort,
-  createConversationHeaderSurface,
-} from './host/conversation.ts'
+import { createSidebarFooterActionsPort } from './host/sidebar.ts'
+import { createConversationHeaderSurface } from './host/conversation.ts'
 import {
   createComposerContextSurface,
   createComposerModelOptionsPort,
@@ -30,11 +17,6 @@ import {
   createComposerPermissionSurface,
 } from './host/composer.ts'
 import { createDeferredComposerAgentTeamPort } from './host/composer-agent-team.ts'
-import {
-  createBrowserEntryPort,
-  createFileActionsPort,
-  createRightPanelPort,
-} from './host/panels.ts'
 import { createAccountCardPort } from './host/account.ts'
 import { createThemePort } from './host/theme.ts'
 import { createRunningLineSignal } from './running-line.ts'
@@ -81,13 +63,10 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
   const services: { -readonly [K in keyof HostServices]?: HostServices[K] } = {}
 
   try {
-    const form = service(context, 'configForms')?.get(SETTINGS_ENTRY)
-    if (form !== undefined) {
-      services.settings = createSettingsPort(form)
-      services.settingsSurface = createSettingsSurface(document)
-      const section = createSettingsSectionPort(context)
-      if (section !== undefined) services.settingsSection = section
-    }
+    const deferredSettings = createDeferredSettingsPorts(context, document)
+    if (deferredSettings.settings !== undefined) services.settings = deferredSettings.settings
+    if (deferredSettings.settingsSurface !== undefined) services.settingsSurface = deferredSettings.settingsSurface
+    if (deferredSettings.settingsSection !== undefined) services.settingsSection = deferredSettings.settingsSection
   } catch {
     // A missing settings transport is a normal degraded host.
   }
@@ -101,24 +80,10 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
     // A missing slot ledger is a normal degraded host.
   }
 
-  services.search = createSearchPort(context, document)
-  services.searchSurface = createSearchSurface(document)
-  try {
-    const sessions = service(context, 'sessions')?.list
-    const workspaces = service(context, 'workspaces')?.list
-    if (sessions !== undefined && workspaces !== undefined) {
-      services.sidebarGroups = createSidebarGroupsPort(sessions, workspaces, context)
-      services.sidebarGroupsSurface = createSidebarGroupsSurface(document)
-    }
-  } catch {
-    // A missing session/workspace catalog is a normal degraded host.
-  }
-
   // Never probe the header here: host services resolve during plugin activation,
   // and the client loads every plugin before it mounts the React tree, so the
   // conversation header does not exist yet on a cold boot. The surface keeps a
   // body observer and mounts into the header as soon as it renders.
-  services.conversationHeader = createConversationHeaderPort(document)
   services.conversationHeaderSurface = createConversationHeaderSurface(document)
   const composer = createDeferredComposerPorts(context, document)
   services.composerModel = composer.model
@@ -134,19 +99,17 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
   } catch {
     // The Team option is optional; never take the composer down with it.
   }
-  const composerPermission = createComposerPermissionPort(context)
-  if (composerPermission !== null) {
-    services.composerPermission = composerPermission
-    services.composerPermissionSurface = createComposerPermissionSurface(document)
+  try {
+    const composerPermission = createComposerPermissionPort(context)
+    if (composerPermission !== null) {
+      services.composerPermission = composerPermission
+      services.composerPermissionSurface = createComposerPermissionSurface(document)
+    }
+  } catch {
+    // Permission presets are optional.
   }
   services.composerContext = createDeferredComposerContextPort(context, document)
   services.composerContextSurface = createComposerContextSurface(document)
-  const sidebarActions = createSidebarActionsPort(context)
-  if (sidebarActions !== undefined) services.sidebarActions = sidebarActions
-  const rightPanel = createRightPanelPort(context)
-  if (rightPanel !== null) services.rightPanel = rightPanel
-  services.browserEntry = createBrowserEntryPort(context)
-  services.fileActions = createFileActionsPort(context)
   services.accountCard = createAccountCardPort(context, document)
   try {
     const theme = createThemePort(context, document)
@@ -159,16 +122,6 @@ export function createHostServices(context: RuntimeHostContext, document: Docume
   // without one leaves the line on its DOM reading, so this port is always
   // present and always answers.
   services.runningLine = createRunningLineSignal(context, document)
-
-  try {
-    const panels = createSidebarPanelsPort(context, document)
-    if (panels !== null) {
-      services.sidebarPanels = panels
-      services.sidebarPanelsSurface = createSidebarPanelsSurface(document)
-    }
-  } catch {
-    // A missing panel registry is a normal degraded host.
-  }
 
   return services
 }

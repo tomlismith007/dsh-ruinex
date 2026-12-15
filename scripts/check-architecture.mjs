@@ -25,7 +25,6 @@ const TOKEN_SOURCE = 'src/client/theme/tokens.ts'
 const COLOR_LITERAL = /#[0-9a-f]{3,8}\b/i
 const OBSERVER_MODULES = new Set([
   'src/client/compat/host-services.ts',
-  'src/client/compat/host/context.ts',
   'src/client/compat/host/account.ts',
   'src/client/compat/host/conversation.ts',
   'src/client/compat/host-build.ts',
@@ -34,18 +33,9 @@ const OBSERVER_MODULES = new Set([
   'src/client/features/composer-memory/composer-memory-dom.ts',
   'src/client/core/locale.ts',
   'src/client/core/persistent.ts',
-  'src/client/features/right-panel/right-panes.ts',
-  'src/client/features/right-panel/files-pane.ts',
-  'src/client/features/right-panel/pane-chrome.ts',
-  'src/client/features/right-panel/preview-tree-side.ts',
-  'src/client/features/conversation/conversation-stream.ts',
   'src/client/features/tool-calls/running-line.ts',
-  'src/client/features/conversation/conversation-fade.ts',
-  'src/client/features/conversation-process/observer.ts',
-  'src/client/features/conversation-process/reasoning-window.ts',
   'src/client/features/composer-context/context-meter.ts',
   'src/client/features/usage-heatmap/usage-seat.ts',
-  'src/client/features/conversation/aliased-style.ts',
   'src/client/features/header-band/mount.ts',
   'src/client/compat/dom-observer.ts',
 ])

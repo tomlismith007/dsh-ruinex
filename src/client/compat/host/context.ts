@@ -275,8 +275,9 @@ export function service<K extends ServiceName>(context: RuntimeHostContext, name
   try {
     const get = context.get
     if (typeof get === 'function') {
-      const value = get(name)
+      const value = get.call(context, name)
       if (value !== undefined) return value as RuntimeHostContext[K]
+      return undefined
     }
     return context[name]
   } catch {
@@ -290,37 +291,4 @@ export function asDisposer(registration: unknown): () => void {
     return () => { (registration as { dispose: () => void }).dispose() }
   }
   return () => {}
-}
-
-/**
- * One lazy child-list observer per surface: the first subscriber starts it and
- * the last one disconnects it. Every surface shares this so the lifecycle
- * cannot drift between them.
- */
-export function createLazySurfaceObserver(
-  root: HTMLElement | null,
-  document: Document,
-): { subscribe(listener: () => void): () => void } {
-  const view = document.defaultView as (Window & typeof globalThis) | null
-  const listeners = new Set<() => void>()
-  let observer: MutationObserver | null = null
-  return {
-    subscribe(listener) {
-      listeners.add(listener)
-      if (listeners.size === 1 && root !== null && view !== null) {
-        const next = new view.MutationObserver(() => {
-          for (const item of listeners) item()
-        })
-        next.observe(root, { childList: true, subtree: true })
-        observer = next
-      }
-      return () => {
-        listeners.delete(listener)
-        if (listeners.size === 0) {
-          observer?.disconnect()
-          observer = null
-        }
-      }
-    },
-  }
 }

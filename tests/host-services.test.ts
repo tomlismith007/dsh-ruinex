@@ -5,13 +5,11 @@ import { createHostServices } from '../src/client/compat/host-services.ts'
 import type { RuntimeHostContext } from '../src/client/compat/host/context.ts'
 import { DEFAULT_APPEARANCE, DEFAULT_FEATURE_FLAGS } from '../src/client/contracts/settings.ts'
 
-test('host services adapt settings and search catalogs without writing session state', async () => {
+test('host services adapt settings without touching native sidebar entries', async () => {
   const document = new JSDOM(
     '<!doctype html><html><head></head><body><aside data-slot="sidebar"><button id="new-session">新会话</button></aside><section data-slot="settings.section"></section></body></html>',
   ).window.document
   const writes: [string, unknown][] = []
-  const opened: string[] = []
-  const panels: string[] = []
   const form = {
     value: { enabled: true },
     getSnapshot() {
@@ -26,67 +24,26 @@ test('host services adapt settings and search catalogs without writing session s
       return true
     },
   }
-  const sessions = {
-    ids: ['s1', 's2'],
-    byId: {
-      s1: { displayTitle: 'Alpha session', updatedAt: 20, running: true },
-      s2: { displayTitle: 'Beta session', updatedAt: 10 },
-    },
-  }
-  const workspaces = {
-    items: [{ workspaceId: 'w1', title: 'Alpha project', path: 'C:/alpha', sessionIds: ['s1'] }],
-  }
   const context: RuntimeHostContext = {
     configForms: { get: id => id === 'ui-skin-deepclaude' ? form : undefined },
-    sessions: { list: { getSnapshot: () => sessions, subscribe: () => () => {} } },
-    workspaces: { list: { getSnapshot: () => workspaces, subscribe: () => () => {} } },
-    uiWorkspace: {
-      openSession(id) { opened.push(`session:${id}`) },
-      openWorkspace(id) { opened.push(`project:${id}`) },
-    },
-    layout: {
-      beginNavigation() {},
-      selectPanel(id) { panels.push(id) },
-    },
   }
 
   const services = createHostServices(context, document)
   assert.ok(services.settings)
   assert.ok(services.settingsSurface)
-  assert.ok(services.search)
-  assert.ok(services.searchSurface)
-  assert.ok(services.sidebarGroups)
-  assert.ok(services.sidebarGroupsSurface)
 
   assert.equal(services.settings.getSnapshot(), services.settings.getSnapshot())
   assert.equal(services.settings.getSnapshot().enabled, true)
-  assert.equal(services.settings.getSnapshot().features['sidebar-search'], true)
+  assert.equal(services.settings.getSnapshot().features['sidebar-settings-gear'], true)
   await services.settings.write({ enabled: false })
   assert.deepEqual(writes, [['enabled', false]])
 
-  const snapshot = services.search.getSnapshot()
-  assert.deepEqual(snapshot.recent.map(item => item.id), ['s1', 's2'])
-  assert.deepEqual(snapshot.items.map(item => item.kind), ['session', 'session', 'project'])
-  assert.deepEqual(services.sidebarGroups.getSnapshot().sessions.map(session => session.status), ['working', 'ended'])
-
-  services.search.open(snapshot.items[0]!)
-  services.search.open(snapshot.items[2]!)
-  assert.deepEqual(opened, ['session:s1', 'project:w1'])
-
-  const entryHost = document.querySelector('[data-slot="sidebar"]')
   const settingsHost = document.querySelector('[data-slot="settings.section"]')
-  assert.ok(entryHost)
   assert.ok(settingsHost)
-  const disposeEntry = services.searchSurface.mountEntry(() => {})
   const settingsElement = document.createElement('div')
   const disposeSettings = services.settingsSurface.mount(settingsElement)
-  const searchEntry = entryHost.querySelector('[data-dsc-search-entry]')
-  assert.ok(searchEntry)
-  assert.equal(document.querySelector('#new-session')?.nextElementSibling, searchEntry)
   assert.equal(settingsElement.parentElement, settingsHost)
-  disposeEntry()
   disposeSettings()
-  assert.equal(entryHost.querySelector('[data-dsc-search-entry]'), null)
   assert.equal(settingsElement.parentElement, null)
 })
 
@@ -143,7 +100,7 @@ test('settings survive a reload through the host config form', async () => {
     accent: '#123456',
     radius: 12,
     font: 'Inter',
-    features: { ...DEFAULT_FEATURE_FLAGS, 'sidebar-search': false },
+    features: { ...DEFAULT_FEATURE_FLAGS, 'sidebar-settings-gear': false },
   })).status, 'applied')
 
   const second = new JSDOM('<!doctype html><html><body></body></html>').window.document
@@ -153,7 +110,7 @@ test('settings survive a reload through the host config form', async () => {
   assert.equal(snapshot.accent, '#123456')
   assert.equal(snapshot.radius, 12)
   assert.equal(snapshot.font, 'Inter')
-  assert.equal(snapshot.features['sidebar-search'], false)
+  assert.equal(snapshot.features['sidebar-settings-gear'], false)
 })
 
 test('a rejected host write keeps the last persisted snapshot and reports once', async () => {
@@ -313,7 +270,7 @@ test('a partial feature write persists the merged map and isolates listener fail
   const form = {
     value: {
       enabled: true,
-      features: { 'sidebar-search': false, 'sidebar-groups': false, 'conversation-notices': true },
+      features: { 'sidebar-settings-gear': false, 'sidebar-groups': false, 'conversation-notices': true },
     } as Record<string, unknown>,
     getSnapshot() {
       return { value: this.value }
@@ -349,7 +306,7 @@ test('a partial feature write persists the merged map and isolates listener fail
   assert.equal(writes.length, 1)
   assert.equal(writes[0]?.[0], 'features')
   const persisted = writes[0]?.[1] as Record<string, boolean>
-  assert.equal(persisted['sidebar-search'], false)
+  assert.equal(persisted['sidebar-settings-gear'], false)
   assert.equal(persisted['sidebar-groups'], false)
   assert.equal(persisted['conversation-notices'], true)
   assert.equal(persisted['composer-memory'], false)
@@ -479,77 +436,6 @@ test('a late sessions catalog still feeds the composer context port', () => {
 
   deliver?.()
   assert.deepEqual(services.composerContext.getSnapshot(), { used: 42, window: 100 })
-})
-
-test('host services expose the sidebar actions slot', () => {  const document = new JSDOM('<!doctype html><html><body><aside data-slot="sidebar"></aside></body></html>').window.document
-  const calls: [string, Record<string, unknown>][] = []
-  const context: RuntimeHostContext = {
-    slots: {
-      entriesOfSlot: () => [],
-      subscribe: () => () => {},
-      inject(name, register) {
-        calls.push(['inject', { name }])
-        return register()
-      },
-      register(options) {
-        calls.push(['register', options])
-        return () => {}
-      },
-    },
-  }
-  const services = createHostServices(context, document)
-  assert.ok(services.sidebarActions)
-  const dispose = services.sidebarActions.register({
-    id: 'dsh-deepclaude-edit-sidebar',
-    order: 10,
-    component: () => null,
-  })
-  assert.equal(calls[0]?.[0], 'inject')
-  assert.equal(calls[0]?.[1].name, 'sidebar.panellist.actions')
-  assert.equal(calls[1]?.[0], 'register')
-  assert.equal(calls[1]?.[1].id, 'dsh-deepclaude-edit-sidebar')
-  dispose()
-})
-
-test('search entry replaces the expanded brand row and becomes a rail row when collapsed', () => {
-  const expanded = new JSDOM(
-    '<!doctype html><html><body><aside data-slot="sidebar">'
-      + '<div class="wtg9ga_root"><div class="wtg9ga_logoRow">'
-      + '<button class="wtg9ga_brand" aria-label="New session"><span data-slot="sidebar.brand.mark"><svg></svg></span></button>'
-      + '<button class="wtg9ga_toggle" aria-label="Collapse"></button>'
-      + '</div><button class="wtg9ga_newSession" aria-label="New session">New session</button></div>'
-      + '</aside></body></html>',
-  ).window.document
-  const expandedServices = createHostServices({}, expanded)
-  const expandedEntry = expandedServices.searchSurface?.mountEntry(() => {})
-  const expandedLogoRow = expanded.querySelector('.wtg9ga_logoRow')
-  const expandedBrand = expanded.querySelector('.wtg9ga_brand')
-  const expandedSearch = expanded.querySelector('[data-dsc-search-entry]')
-  assert.ok(expandedEntry)
-  assert.ok(expandedLogoRow)
-  assert.ok(expandedBrand)
-  assert.ok(expandedSearch)
-  assert.equal(expandedSearch.parentElement, expandedLogoRow)
-  assert.equal(expandedSearch.previousElementSibling, expandedBrand)
-  assert.equal(expandedSearch.querySelector('.dsc-sidebar-search-keys')?.textContent, 'Ctrl K')
-  expandedEntry()
-  assert.equal(expanded.querySelector('[data-dsc-search-entry]'), null)
-
-  const collapsed = new JSDOM(
-    '<!doctype html><html><body><aside data-slot="sidebar">'
-      + '<div class="wtg9ga_root wtg9ga_collapsed"><div class="wtg9ga_logoRow">'
-      + '<button class="wtg9ga_toggle" aria-label="Expand"></button>'
-      + '</div></div></aside></body></html>',
-  ).window.document
-  const collapsedServices = createHostServices({}, collapsed)
-  const collapsedEntry = collapsedServices.searchSurface?.mountEntry(() => {})
-  const collapsedLogoRow = collapsed.querySelector('.wtg9ga_logoRow')
-  const collapsedSearch = collapsed.querySelector('[data-dsc-search-entry]')
-  assert.ok(collapsedEntry)
-  assert.ok(collapsedLogoRow)
-  assert.ok(collapsedSearch)
-  assert.equal(collapsedSearch.previousElementSibling, collapsedLogoRow)
-  collapsedEntry()
 })
 
 test('composer model port keeps the current model visible while its catalog loads', () => {
@@ -909,5 +795,171 @@ test('composerModelOptions adapts third-party model slot entries, skips agent-te
   assert.equal(third.sessionId, 's-two')
   assert.deepEqual(third.entries[0]?.props, { badge: 'for-s-two' })
   unsubscribe()
+})
+
+test('settings port and settings.section late-bind when configForms arrives after activation', async () => {
+  const document = new JSDOM('<!doctype html><html><body></body></html>').window.document
+  const slotEvents: string[] = []
+  const writes: [string, unknown][] = []
+  const formListeners = new Set<() => void>()
+  let formValue: Record<string, unknown> = {
+    enabled: true,
+    features: { 'sidebar-settings-gear': false },
+  }
+  const form = {
+    getSnapshot: () => ({ value: formValue }),
+    subscribe(listener: () => void) {
+      formListeners.add(listener)
+      return () => { formListeners.delete(listener) }
+    },
+    set(field: string, value: unknown) {
+      writes.push([field, value])
+      formValue = { ...formValue, [field]: value }
+      for (const listener of formListeners) listener()
+      return true
+    },
+  }
+
+  let configForms: RuntimeHostContext['configForms']
+  let runPending: ((scope: RuntimeHostContext) => void) | null = null
+  const scopeEffects: (() => void)[] = []
+  let injectDisposed = 0
+
+  const slots: NonNullable<RuntimeHostContext['slots']> = {
+    entriesOfSlot: () => [],
+    subscribe: () => () => {},
+    inject(name, register) {
+      slotEvents.push(`inject:${name}`)
+      const stop = register() as (() => void) | undefined
+      return () => {
+        slotEvents.push(`uninject:${name}`)
+        stop?.()
+      }
+    },
+    register(options) {
+      slotEvents.push(`register:${String(options.name)}:${String(options.id)}`)
+      return () => {
+        slotEvents.push(`unregister:${String(options.name)}:${String(options.id)}`)
+      }
+    },
+  }
+
+  const context: RuntimeHostContext = {
+    slots,
+    get(name) {
+      if (name === 'slots') return slots
+      if (name === 'configForms') return configForms
+      return undefined
+    },
+    inject(dependencies, run) {
+      if (!dependencies.includes('configForms')) return () => {}
+      const deliver = (scope: RuntimeHostContext) => {
+        run(scope)
+      }
+      runPending = deliver
+      return {
+        dispose() {
+          injectDisposed += 1
+          for (const stop of scopeEffects.splice(0).reverse()) stop()
+        },
+      }
+    },
+  }
+
+  const services = createHostServices(context, document)
+  assert.ok(services.settings)
+  assert.ok(services.settingsSection)
+
+  let notifications = 0
+  const unsubSettings = services.settings.subscribe(() => {
+    notifications += 1
+  })
+  const unsubSection = services.settingsSection.register({
+    id: 'dsh-deepclaude',
+    order: 20,
+    label: () => 'DeepClaude',
+    locale: 'dsh-deepclaude',
+    component: () => null,
+  })
+
+  // Before configForms arrives: default snapshot and no premature slot registration.
+  assert.equal(services.settings.getSnapshot().features['sidebar-settings-gear'], true)
+  assert.deepEqual(slotEvents, [])
+  assert.ok(runPending !== null)
+
+  // configForms arrives (e.g. after remote & remote.settings connect in DSH 0.2.3+).
+  configForms = { get: id => id === 'ui-skin-deepclaude' ? form : undefined }
+  const scope = {
+    configForms,
+    get: (name: string) => name === 'configForms' ? configForms : undefined,
+    effect(fn: () => () => void) {
+      const stop = fn()
+      if (typeof stop === 'function') scopeEffects.push(stop)
+    },
+  } as unknown as RuntimeHostContext
+  ;(runPending as unknown as (next: RuntimeHostContext) => void)(scope)
+
+  assert.equal(notifications, 1)
+  assert.equal(services.settings.getSnapshot().features['sidebar-settings-gear'], false)
+  assert.deepEqual(slotEvents, ['inject:settings.section', 'register:settings.section:dsh-deepclaude'])
+
+  // Writes flow through to the late-bound host form.
+  const result = await services.settings.write({ modelOrder: 'brand' })
+  assert.deepEqual(result, { status: 'applied' })
+  assert.deepEqual(writes, [['modelOrder', 'brand']])
+  assert.equal(services.settings.getSnapshot().modelOrder, 'brand')
+
+  // Host unloads configForms (e.g. reconnect): section unregisters cleanly.
+  configForms = undefined
+  for (const stop of scopeEffects.splice(0).reverse()) stop()
+  assert.deepEqual(slotEvents.slice(-2), ['uninject:settings.section', 'unregister:settings.section:dsh-deepclaude'])
+  assert.equal(formListeners.size, 0)
+
+  // Full teardown disposes the inject fiber.
+  unsubSection()
+  unsubSettings()
+  assert.equal(injectDisposed, 1)
+})
+
+test('a throwing remote.session sub-service getter does not abort createHostServices or drop settings', () => {
+  const document = new JSDOM('<!doctype html><html><body></body></html>').window.document
+  const form = {
+    getSnapshot: () => ({ value: { enabled: true } }),
+    subscribe: () => () => {},
+    set: () => true,
+  }
+  const slots: NonNullable<RuntimeHostContext['slots']> = {
+    entriesOfSlot: () => [],
+    subscribe: () => () => {},
+    inject: (_name, register) => register(),
+    register: () => () => {},
+  }
+  const remote = new Proxy({}, {
+    get(_target, property) {
+      if (property === 'session') {
+        throw new Error('cannot get property "remote.session" without inject')
+      }
+      return undefined
+    },
+  })
+  const context = new Proxy({
+    get(name: string) {
+      if (name === 'slots') return slots
+      if (name === 'configForms') return { get: (id: string) => id === 'ui-skin-deepclaude' ? form : undefined }
+      if (name === 'remote') return remote
+      return undefined
+    },
+    inject: () => () => {},
+    on: () => () => {},
+  }, {
+    get(target, property, receiver) {
+      if (property in target) return Reflect.get(target, property, receiver)
+      throw new Error(`cannot get property "${String(property)}" without inject`)
+    },
+  }) as unknown as RuntimeHostContext
+
+  const services = createHostServices(context, document)
+  assert.ok(services.settings)
+  assert.ok(services.settingsSection)
 })
 

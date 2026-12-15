@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { Fragment, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { FEATURE_GROUPS, FEATURE_TOGGLES } from '../../contracts/settings.ts'
 import { observeThemeLanguage } from '../../core/locale.ts'
 import { clearDraftMemory, readDraftMemorySummary } from '../../core/draft-memory.ts'
@@ -271,34 +271,35 @@ export function ThemeSettings({ port, document, draftMemory, model }: ThemeSetti
                 const label = zh ? toggle.labelZh : toggle.label
                 const on = snapshot.features[toggle.id] !== false
                 return (
-                  <Row
-                    key={toggle.id}
-                    id={`dsc-feature-${toggle.id}`}
-                    label={label}
-                    onActivate={() => persist({
-                      features: { ...snapshot.features, [toggle.id]: !on },
-                    })}
-                  >
-                    <Toggle
+                  <Fragment key={toggle.id}>
+                    <Row
                       id={`dsc-feature-${toggle.id}`}
                       label={label}
-                      checked={on}
-                      onChange={checked => persist({
-                        features: { ...snapshot.features, [toggle.id]: checked },
+                      onActivate={() => persist({
+                        features: { ...snapshot.features, [toggle.id]: !on },
                       })}
-                    />
-                  </Row>
+                    >
+                      <Toggle
+                        id={`dsc-feature-${toggle.id}`}
+                        label={label}
+                        checked={on}
+                        onChange={checked => persist({
+                          features: { ...snapshot.features, [toggle.id]: checked },
+                        })}
+                      />
+                    </Row>
+                    {toggle.id === 'composer-model' && on ? (
+                      <ModelSettings
+                        port={port}
+                        snapshot={snapshot}
+                        document={document}
+                        zh={zh}
+                        {...(model === undefined ? {} : { model })}
+                      />
+                    ) : null}
+                  </Fragment>
                 )
               })}
-              {section.group.id === 'composer' ? (
-                <ModelSettings
-                  port={port}
-                  snapshot={snapshot}
-                  document={document}
-                  zh={zh}
-                  {...(model === undefined ? {} : { model })}
-                />
-              ) : null}
               {section.group.id === 'data' ? draftRow : null}
             </div>
           </section>

@@ -1,55 +1,15 @@
 import type { ThemeFeature } from '../../activation.ts'
-import { mountFilesHover } from './files-hover.ts'
-import { mountFilesMenu } from './files-menu.ts'
-import { mountFilesPane } from './files-pane.ts'
-import { aliasHostClasses, hostPrefixBuild } from '../../compat/host-prefixes.ts'
-import { mountRightPanes } from './right-panes.ts'
 import { mountStyle } from '../../core/cleanup.ts'
-import filesHeaderCss from './files-header.css'
-import filesMotionCss from './files-motion.css'
-import filesPopoverCss from './files-popover.css'
-import filesTreeCss from './files-tree.css'
-import frameCss from './frame.css'
-import { mountPanelSeam } from './panel-seam.ts'
-import { mountPreviewTreeSide } from './preview-tree-side.ts'
-import rightPanelCss from './right-panel.css'
+import cardShellCss from './card-shell.css'
 
 /**
- * The right panel: the floating card frame, the DockKit chrome, and the pane
- * layer that turns floating tabs into a tiled workbench.
- *
- * The card frame is CSS over the host's own DockKit; the pane layer is a compat
- * adapter over `sidebarRight.float`/`dock`, so a host build without floating
- * panes keeps the card and installs nothing else. The tree's hierarchy guides,
- * takeover motion, row tooltip and row menu are this repo's own extensions over
- * the reference (see `files-tree.css`, `files-motion.css` and
- * `files-popover.css` with `compat/files-hover.ts` and `compat/files-menu.ts`).
- * Markdown in a document pane or the plan tab keeps the host's native
- * presentation; the theme styles the chrome around it, not the prose.
- *
- * Both ported sheets name host classes, and the host hashes those per build:
- * the sheets are authored against one build and rewritten for the one on
- * screen, exactly as the conversation feature does it. Without the rewrite the
- * frame's `[data-animating]` rules are dead CSS on every other build.
+ * Right sidebar top-wrapped card shell: extends the native DockKit card to the
+ * top edge and aligns its tab strip with the Windows caption row, leaving every
+ * tab, pane, tree and document surface completely host-native.
  */
 export const rightPanelFeature: ThemeFeature = {
   id: 'right-panel',
   install(env) {
-    const { document, logger, cleanup, host } = env
-    const build = hostPrefixBuild(document)
-    cleanup.add(mountStyle(document, 'data-dsc-right-panel-frame', aliasHostClasses(frameCss, build)))
-    cleanup.add(mountStyle(document, 'data-dsc-right-panel-style', aliasHostClasses(rightPanelCss, build)))
-    cleanup.add(mountStyle(document, 'data-dsc-right-panel-files-header', filesHeaderCss))
-    cleanup.add(mountStyle(document, 'data-dsc-right-panel-tree', filesTreeCss))
-    cleanup.add(mountStyle(document, 'data-dsc-right-panel-motion', filesMotionCss))
-    cleanup.add(mountStyle(document, 'data-dsc-right-panel-popover', filesPopoverCss))
-    cleanup.add(mountFilesPane(document, error => logger.error('right panel: files pane observer failed', error)))
-    cleanup.add(mountFilesHover(document, error => logger.error('right panel: files hover failed', error)))
-    cleanup.add(
-      mountFilesMenu(document, host.fileActions, error => logger.error('right panel: files menu failed', error)),
-    )
-    cleanup.add(mountRightPanes(host.rightPanel, document, error => logger.error('right panel: pane layer failed', error)))
-    cleanup.add(mountPreviewTreeSide(document, error => logger.error('right panel: preview tree failed', error)))
-    cleanup.add(mountPanelSeam(document, error => logger.error('right panel: edge seam failed', error)))
+    env.cleanup.add(mountStyle(env.document, 'data-dsc-right-panel-card-shell', cardShellCss))
   },
 }

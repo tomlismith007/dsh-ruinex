@@ -1,27 +1,10 @@
 #!/usr/bin/env node
 import { build, context } from 'esbuild'
-import { copyFile, readFile, readdir, rm } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, readdir, rm } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import { inspectPort } from './lib/right-panel-port.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 process.chdir(root)
-
-/* The desktop loads `lib/`, so a half-ported right panel here becomes the
-   running plugin. Verify the port before touching the build output: when the
-   reference clone is present it is the authority, and when it is absent there
-   is nothing to compare against. */
-const port = await inspectPort('dsh-claude-desktop-theme/src/client', 'src/client')
-const present = port.filter(result => !result.missing)
-if (present.length === port.length) {
-  const drifted = present.filter(result => result.drifted)
-  if (drifted.length > 0) {
-    console.error('right-panel port drifted from the reference (dsh-claude-desktop-theme):')
-    for (const result of drifted) console.error(`  ${result.to}`)
-    console.error('\nNothing was built. Run scripts/port-right-panel.mjs, or document the deviation in scripts/lib/right-panel-port.mjs.')
-    process.exit(1)
-  }
-}
 
 await rm('lib', { recursive: true, force: true })
 
@@ -95,16 +78,24 @@ const configs = [
   },
 ]
 
+const fontsSourceDir = 'src/host/fonts/data'
+const fontFiles = await readdir(fontsSourceDir)
+
+async function copyStaticAssets() {
+  await copyFile(copyPath, 'lib/model-descriptions.json')
+  await copyFile(peakPath, 'lib/peakrate-catalog.json')
+  await mkdir('lib/fonts', { recursive: true })
+  await Promise.all(fontFiles.map(file => copyFile(`${fontsSourceDir}/${file}`, `lib/fonts/${file}`)))
+}
+
 if (watch) {
   for (const config of configs) {
     const buildContext = await context(config)
     await buildContext.watch()
   }
-  await copyFile(copyPath, 'lib/model-descriptions.json')
-  await copyFile(peakPath, 'lib/peakrate-catalog.json')
+  await copyStaticAssets()
   console.log('dsh-deepclaude: watching client and host builds')
 } else {
   await Promise.all(configs.map(config => build(config)))
-  await copyFile(copyPath, 'lib/model-descriptions.json')
-  await copyFile(peakPath, 'lib/peakrate-catalog.json')
+  await copyStaticAssets()
 }
