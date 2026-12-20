@@ -22,8 +22,8 @@ The map, founding decisions, component specs, UI inventory, and glossary blurred
 - **Naming and appearance**: package `dsh-deepclaude`; token prefix `--dsc-*`; root markers `data-dsh-deepclaude` + `data-dsc-theme`; settings namespace `dsh-deepclaude`; preserve `data-ds-dark-theme` / `color-scheme`. DeepSeek-only means no brand skin switch; light/dark still follows the host.
 - **Requirements format**: `docs/requirements.md` is an engineering requirements spec: goals/non-goals, personas, user stories, Given/When/Then acceptance criteria, functional/non-functional requirements, compatibility matrix, quality gates, and out-of-scope.
 - **Platform support**: Windows DSH `0.2.1-rc.5` = Supported (prefix table verified). macOS rc.5 = Best-effort / unverified until an `app.asar` is tested. DSH Web = Out of scope.
-- **Licensing**: reuse `dsh-claude-desktop-theme` MIT code with attribution and [THIRD_PARTY_NOTICES.md](../../../../THIRD_PARTY_NOTICES.md); use `dsh-claude-style` only for design patterns, not code/assets/Sodium/fonts/Clawd art. The new repository is MIT licensed.
+- **Licensing**: reuse `dsh-claude-desktop-theme` MIT code with attribution and `THIRD_PARTY_NOTICES.md`; use `dsh-claude-style` only for design patterns, not code/assets/Sodium/fonts/Clawd art. The new repository is MIT licensed.
 
 Downstream updates: map, founding decisions, component tickets, glossary, ADRs, ownership matrix, and the requirements draft.
 
-Produced docs: [ownership-matrix.md](../../../ownership-matrix.md), [requirements.md](../../../requirements.md), [ADR 0001](../../../adr/0001-react-first-hybrid.md) through [ADR 0005](../../../adr/0005-deepseek-token-contract.md), revised [GLOSSARY.md](../../../../GLOSSARY.md), [THIRD_PARTY_NOTICES.md](../../../../THIRD_PARTY_NOTICES.md), and [LICENSE](../../../../LICENSE).
+Produced docs: [ownership-matrix.md](../../../ownership-matrix.md), [requirements.md](../../../requirements.md), [ADR 0001](../../../adr/0001-react-first-hybrid.md) through [ADR 0005](../../../adr/0005-deepseek-token-contract.md), revised [GLOSSARY.md](../../../../GLOSSARY.md), `THIRD_PARTY_NOTICES.md`, and [LICENSE](../../../../LICENSE).

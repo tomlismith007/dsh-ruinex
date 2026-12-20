@@ -116,5 +116,5 @@ npm run check   # typecheck → architecture → port → docs → build → tes
 
 ## 许可证
 
-MIT。参见 [LICENSE](LICENSE) 与 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+MIT。参见 [LICENSE](LICENSE)。
 
