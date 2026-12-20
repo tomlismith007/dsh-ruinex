@@ -10,6 +10,7 @@ import { JSDOM } from 'jsdom'
 import { apply } from '../src/client/index.ts'
 import type { ThemeHostContext, ThemeLogger } from '../src/client/activation.ts'
 import { mountUsageSeat, USAGE_SEAT_ATTR } from '../src/client/features/usage-heatmap/usage-seat.ts'
+import { mountWhaleYield, WHALE_YIELD_ATTR } from '../src/client/features/usage-heatmap/whale-yield.ts'
 import { CleanupScope } from '../src/client/core/cleanup.ts'
 import { usageHeatmapFeature } from '../src/client/features/usage-heatmap/mount.ts'
 import { createUsageSource } from '../src/client/features/usage-heatmap/source.ts'
@@ -833,11 +834,150 @@ test('the theme mounts the card stylesheet and leaves the hero alone without a h
   assert.match(motion, /dsc-usage-bar-rise 520ms cubic-bezier\(0\.22, 1, 0\.36, 1\) both/)
   assert.match(motion, /dsc-usage-cell-in 180ms ease-out both/)
   assert.match(motion, /animation-delay: 70ms/)
+  assert.match(style.textContent ?? '', /\[data-dsc-usage-seat\]\[data-dsc-whale-yield\] \.dsc-usage \{[^}]*opacity: 0\.08;/)
+  assert.match(style.textContent ?? '', /\[data-dsc-usage-seat\]\[data-dsc-whale-yield\]:hover \.dsc-usage \{[^}]*opacity: 1;/)
+  assert.match(style.textContent ?? '', /\[data-dsc-usage-seat\]\[data-dsc-whale-yield\]:focus-within \.dsc-usage \{[^}]*opacity: 1;/)
+  assert.match(motion, /\[data-dsc-usage-seat\] \.dsc-usage \{[^}]*transition:/)
   assert.doesNotMatch(style.textContent ?? '', /\.dsc-usage-values/)
   assert.equal(document.querySelector(`[${USAGE_SEAT_ATTR}]`), null)
 
   for (const disposer of disposers.splice(0).reverse()) disposer()
   assert.equal(document.querySelector('style[data-dsc-usage-style]'), null)
+})
+
+function whaleHeroDom(options: { whale?: boolean; reducedMotion?: boolean } = {}) {
+  const dom = new JSDOM(
+    `<!doctype html><html><body>
+      <div class="outside"></div>
+      <div data-conversation-content="" data-content-phase="hero">
+        <div class="whale-layer">
+          ${options.whale === false ? '' : '<canvas data-home-whale="" aria-hidden="true"></canvas>'}
+          <div data-conversation-scroll="">
+            <div data-composer-seat="">
+              <div class="an3WzG_composerStack an3WzG_composerHero">
+                <div class="WOwLGG_root">
+                  <div class="WOwLGG_stack">
+                    <div class="WOwLGG_headline">Hello</div>
+                    <div class="WOwLGG_body">
+                      <div ${USAGE_SEAT_ATTR}="">
+                        <section class="dsc-usage" data-dsc-usage-card="">
+                          <div class="card-inner">Usage</div>
+                        </section>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="blank-band"></div>
+                <div class="an3WzG_heroWorkspaceRow"><button type="button">Workspace</button></div>
+                <div data-composer-card=""><textarea></textarea></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </body></html>`,
+    { url: 'http://localhost/', pretendToBeVisual: true },
+  )
+  let reduced = options.reducedMotion === true
+  const listeners = new Set<() => void>()
+  dom.window.matchMedia = ((query: string) => ({
+    get matches() {
+      return query.includes('prefers-reduced-motion') ? reduced : false
+    },
+    media: query,
+    addEventListener(_type: string, listener: () => void) { listeners.add(listener) },
+    removeEventListener(_type: string, listener: () => void) { listeners.delete(listener) },
+  })) as unknown as typeof dom.window.matchMedia
+  return {
+    dom,
+    document: dom.window.document,
+    setReducedMotion(next: boolean) {
+      reduced = next
+      for (const listener of listeners) listener()
+    },
+  }
+}
+
+function clickOn(target: Element, button = 0): void {
+  const view = target.ownerDocument.defaultView
+  assert.ok(view)
+  target.dispatchEvent(new view.MouseEvent('click', { bubbles: true, cancelable: true, button }))
+}
+
+test('the usage card yields during a blank-space whale click and restores after the window', async () => {
+  const { document } = whaleHeroDom()
+  const seat = document.querySelector<HTMLElement>(`[${USAGE_SEAT_ATTR}]`)
+  const blank = document.querySelector('.blank-band')
+  const card = document.querySelector('.card-inner')
+  const frame = document.querySelector('.whale-layer')
+  const button = document.querySelector('button')
+  const composer = document.querySelector('[data-composer-card]')
+  const outside = document.querySelector('.outside')
+  assert.ok(seat && blank && card && frame && button && composer && outside)
+
+  let hostFrameClicks = 0
+  frame.addEventListener('click', () => { hostFrameClicks += 1 })
+
+  const dispose = mountWhaleYield(document, seat, { durationMs: 60 })
+
+  /* Clicking inside the usage card stops before the host whale frame and never yields. */
+  clickOn(card)
+  assert.equal(hostFrameClicks, 0)
+  assert.equal(seat.hasAttribute(WHALE_YIELD_ATTR), false)
+
+  /* Controls, composer card, secondary buttons and outside clicks never yield. */
+  clickOn(button)
+  clickOn(composer)
+  clickOn(blank, 2)
+  clickOn(outside)
+  assert.equal(seat.hasAttribute(WHALE_YIELD_ATTR), false)
+
+  /* A primary blank-space click reaches the host frame and yields the card. */
+  const beforeBlank = hostFrameClicks
+  clickOn(blank)
+  assert.equal(hostFrameClicks, beforeBlank + 1)
+  assert.equal(seat.hasAttribute(WHALE_YIELD_ATTR), true)
+
+  /* Repeated clicks during playback do not extend the yield window. */
+  await new Promise(resolve => setTimeout(resolve, 35))
+  clickOn(blank)
+  await new Promise(resolve => setTimeout(resolve, 40))
+  assert.equal(seat.hasAttribute(WHALE_YIELD_ATTR), false)
+
+  dispose()
+})
+
+test('whale yield stays inert without a host whale canvas or under reduced motion', () => {
+  const withoutWhale = whaleHeroDom({ whale: false })
+  const seatA = withoutWhale.document.querySelector<HTMLElement>(`[${USAGE_SEAT_ATTR}]`)
+  const blankA = withoutWhale.document.querySelector('.blank-band')
+  assert.ok(seatA && blankA)
+  const disposeA = mountWhaleYield(withoutWhale.document, seatA, { durationMs: 60 })
+  clickOn(blankA)
+  assert.equal(seatA.hasAttribute(WHALE_YIELD_ATTR), false)
+  disposeA()
+
+  const reduced = whaleHeroDom({ reducedMotion: true })
+  const seatB = reduced.document.querySelector<HTMLElement>(`[${USAGE_SEAT_ATTR}]`)
+  const blankB = reduced.document.querySelector('.blank-band')
+  assert.ok(seatB && blankB)
+  const disposeB = mountWhaleYield(reduced.document, seatB, { durationMs: 60 })
+  clickOn(blankB)
+  assert.equal(seatB.hasAttribute(WHALE_YIELD_ATTR), false)
+
+  /* Enabling reduced motion mid-yield restores the card immediately. */
+  reduced.setReducedMotion(false)
+  clickOn(blankB)
+  assert.equal(seatB.hasAttribute(WHALE_YIELD_ATTR), true)
+  reduced.setReducedMotion(true)
+  assert.equal(seatB.hasAttribute(WHALE_YIELD_ATTR), false)
+
+  /* Teardown clears an active yield immediately. */
+  reduced.setReducedMotion(false)
+  clickOn(blankB)
+  assert.equal(seatB.hasAttribute(WHALE_YIELD_ATTR), true)
+  disposeB()
+  assert.equal(seatB.hasAttribute(WHALE_YIELD_ATTR), false)
 })
 
 test('levelOf keeps a quiet day empty and the busiest day on the top step', () => {

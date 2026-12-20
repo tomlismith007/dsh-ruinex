@@ -112,6 +112,8 @@ export const ANCHOR = {
   thinkRowControl: '[data-disclosure-row], [role="button"], button',
   conversationScroll: '[data-conversation-scroll]',
   composerSeat: '[data-composer-seat]',
+  /** Official 0.3+ blank-session background whale canvas inside the hero frame. */
+  homeWhale: '[data-home-whale]',
   /**
    * A tool row in the host's flow. The host marks every flow item with the kind
    * of thing it is; the tool rows are the ones this adapter opens while they

@@ -1,11 +1,13 @@
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { ThemeFeature } from '../../activation.ts'
+import type { Disposer } from '../../core/cleanup.ts'
 import { mountUsageSeat } from './usage-seat.ts'
 import { mountStyle } from '../../core/cleanup.ts'
 import usageHeatmapCss from './heatmap.css'
 import { createUsageSource } from './source.ts'
 import { UsageCard } from './UsageCard.tsx'
+import { mountWhaleYield } from './whale-yield.ts'
 
 /**
  * The blank session's usage heatmap: the card the seat adapter keeps under the
@@ -29,9 +31,14 @@ export const usageHeatmapFeature: ThemeFeature = {
 
     let seat: HTMLElement | null = null
     let root: ReturnType<typeof createRoot> | null = null
+    let disposeYield: Disposer = () => {}
     const unmountCard = () => {
       root?.unmount()
       root = null
+    }
+    const clearYield = () => {
+      disposeYield()
+      disposeYield = () => {}
     }
     /* The card has no waiting state: it appears with the first accepted
        snapshot and leaves when the source reports that snapshot invalid. */
@@ -50,11 +57,13 @@ export const usageHeatmapFeature: ThemeFeature = {
       mountUsageSeat(document, {
         onSeat(next) {
           unmountCard()
+          clearYield()
           seat = next
           if (next === null) {
             source.setActive(false)
             return
           }
+          disposeYield = mountWhaleYield(document, next)
           source.setActive(true)
           sync()
         },
@@ -62,6 +71,7 @@ export const usageHeatmapFeature: ThemeFeature = {
     )
     cleanup.add(() => {
       source.setActive(false)
+      clearYield()
       unmountCard()
     })
   },

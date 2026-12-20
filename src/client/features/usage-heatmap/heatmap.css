@@ -823,7 +823,36 @@
   }
 }
 
+/* Yield the card while the host's 0.3+ home whale plays behind it; hovering or
+   focusing back onto the card restores full contrast immediately. */
+[data-dsc-usage-seat][data-dsc-whale-yield] .dsc-usage {
+  opacity: 0.08;
+  transform: scale(0.992);
+  box-shadow: none;
+}
+
+@media (hover: hover) {
+  [data-dsc-usage-seat][data-dsc-whale-yield]:hover .dsc-usage {
+    opacity: 1;
+    transform: none;
+    box-shadow: var(--dsc-usage-shadow);
+  }
+}
+
+[data-dsc-usage-seat][data-dsc-whale-yield]:focus-within .dsc-usage {
+  opacity: 1;
+  transform: none;
+  box-shadow: var(--dsc-usage-shadow);
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  [data-dsc-usage-seat] .dsc-usage {
+    transition:
+      opacity 320ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 320ms ease;
+  }
+
   .dsc-usage:not([data-state="waiting"]) .dsc-usage-ring::before {
     animation: dsc-usage-ring-sweep 720ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
