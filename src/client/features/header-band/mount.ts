@@ -5,10 +5,10 @@ import { frameScheduler, type FrameScheduler } from '../../compat/frame.ts'
 import { createSurfaceObserver } from '../../compat/surface-observer.ts'
 import {
   COLLAPSED_NEW_SESSION_FALLBACK_LEFT,
-  COLLAPSED_NEW_SESSION_GAP,
   COLLAPSED_NEW_SESSION_WIDTH,
   createCollapsedNewSessionController,
 } from './collapsed-new-session.ts'
+import { createWindowsMenuRevealController } from './windows-menu-reveal.ts'
 import {
   INITIAL_CAPTION_SETTLE_STATE,
   reduceCaptionSettleState,
@@ -21,7 +21,6 @@ import tabsCapsuleCss from './tabs-capsule.css'
 const HEADER_SELECTOR = '[data-slot="conversation.header"] > header'
 const SESSION_HEADER_SELECTOR = '[data-slot="conversation.session.header"]'
 const FRAME_SELECTOR = '[data-slot="root"] > div'
-const MENU_SELECTOR = '[data-windows-menu]'
 
 const HEADER_ATTR = 'data-dsc-header-band'
 const TITLE_ATTR = 'data-dsc-header-band-title'
@@ -239,47 +238,24 @@ function capsuleWidth(tabs: HTMLElement | null): number {
   return listMeasured ? width : 0
 }
 
-function menuWidthOf(document: Document): number {
-  if (document.documentElement.hasAttribute('data-fullscreen')) return 0
-  const menu = document.querySelector<HTMLElement>(MENU_SELECTOR)
-  if (menu === null) return 0
-  if (menu.offsetWidth > 0) return menu.offsetWidth
-  const rect = menu.getBoundingClientRect()
-  return Number.isFinite(rect.width) && rect.width > 0 ? rect.width : 0
-}
-
 /**
- * Resolve [data-windows-menu]'s resting right edge in viewport pixels.
+ * Resolve frame caption geometry.
  *
- * Prefer the untransformed layout geometry (`computed left + offsetWidth`) so
- * any transient transform never reports a stale mid-flight right edge that
- * would let the title or repositioned New Session icon overlap it.
+ * With Mode 1 on-demand reveal, `[data-windows-menu]` stays hidden at rest and
+ * floats as an overlay only when explicitly invoked, so it never reserves
+ * resting horizontal clearance. When the sidebar is collapsed, only the fixed
+ * toggle (12..40px) and New Session button (48..76px) occupy the leading edge.
  */
 function readFrameMetrics(document: Document, frame: HTMLElement | null): FrameMetrics {
   const band = captionBand(document)
   if (band === null) {
     return { band: null, menuWidth: 0, menuRight: 0, leadingRight: 0 }
   }
-  const menuWidth = menuWidthOf(document)
-  const menuRight = menuRightOf(document, menuWidth)
   const collapsed = frame?.getAttribute('data-sidebar-collapsed') === 'true'
   const leadingRight = collapsed
-    ? (menuRight > 0 ? menuRight + COLLAPSED_NEW_SESSION_GAP : COLLAPSED_NEW_SESSION_FALLBACK_LEFT)
-      + COLLAPSED_NEW_SESSION_WIDTH
-    : menuRight
-  return { band, menuWidth, menuRight, leadingRight }
-}
-
-function menuRightOf(document: Document, premeasuredWidth?: number): number {
-  if (document.documentElement.hasAttribute('data-fullscreen')) return 0
-  const menu = document.querySelector<HTMLElement>(MENU_SELECTOR)
-  if (menu === null) return 0
-  const view = document.defaultView
-  const width = premeasuredWidth ?? menuWidthOf(document)
-  const styleLeft = view ? number(view.getComputedStyle(menu).left) : 0
-  if (styleLeft > 0 && width > 0) return styleLeft + width
-  const rect = menu.getBoundingClientRect()
-  return Number.isFinite(rect.right) ? Math.max(0, rect.right) : 0
+    ? COLLAPSED_NEW_SESSION_FALLBACK_LEFT + COLLAPSED_NEW_SESSION_WIDTH
+    : 0
+  return { band, menuWidth: 0, menuRight: 0, leadingRight }
 }
 
 function syncRootMetrics(document: Document, metrics: FrameMetrics): void {
@@ -650,9 +626,7 @@ export function mountHeaderBand(
   lifecycle.add(() => control.abort())
   let pens: Pen[] = []
   let resize: ResizeObserver | null = null
-  let menuResize: ResizeObserver | null = null
   let watched: HTMLElement | null = null
-  let watchedMenu: HTMLElement | null = null
   let settleState: CaptionSettleState = INITIAL_CAPTION_SETTLE_STATE
   let settleSignature = ''
   let lastHeader: HTMLElement | null = null
@@ -662,6 +636,8 @@ export function mountHeaderBand(
   const overlay = overlayOf(document)
   const collapsedNewSession = createCollapsedNewSessionController(document)
   lifecycle.add(() => collapsedNewSession.dispose())
+  const windowsMenuReveal = createWindowsMenuRevealController(document)
+  lifecycle.add(() => windowsMenuReveal.dispose())
 
   let animatingFrame: HTMLElement | null = null
   let animationTimer: ReturnType<typeof setTimeout> | null = null
@@ -729,6 +705,7 @@ export function mountHeaderBand(
     if (control.signal.aborted) return
     try {
       collapsedNewSession.sync()
+      windowsMenuReveal.sync()
       const frame = frameOf()
       if (isAnimating(frame) && frame !== null) {
         beginAnimationFreeze(frame)
@@ -737,15 +714,6 @@ export function mountHeaderBand(
       const metrics = readFrameMetrics(document, frame)
       const { band } = metrics
       syncRootMetrics(document, metrics)
-      const menu = document.querySelector<HTMLElement>(MENU_SELECTOR)
-      if (menu !== watchedMenu) {
-        menuResize?.disconnect()
-        watchedMenu = menu
-        if (menu !== null && typeof Resize === 'function') {
-          menuResize = new Resize(() => { schedulePass() })
-          menuResize.observe(menu)
-        }
-      }
       const parts = headerParts(document)
       const headerBox = parts?.header.getBoundingClientRect() ?? null
       const signature = inputSignature(metrics, headerBox)
@@ -826,6 +794,7 @@ export function mountHeaderBand(
         return false
       })
       if (sidebarToggled) {
+        windowsMenuReveal.close()
         const frame = frameOf()
         if (isAnimating(frame) && frame !== null) {
           // Pure attribute/style microtask path during animated track slides
@@ -855,6 +824,7 @@ export function mountHeaderBand(
         }
       }
       if (rootChromeChanged) {
+        windowsMenuReveal.sync()
         clearAnimationFreeze()
         pendingAfterAnimation = false
         schedule.schedule()
@@ -879,14 +849,12 @@ export function mountHeaderBand(
     pendingAfterAnimation = false
     schedule.cancel()
     resize?.disconnect()
-    menuResize?.disconnect()
     settlePens(pens, [])
     pens = []
     syncRootMetrics(document, { band: null, menuWidth: 0, menuRight: 0, leadingRight: 0 })
     if (stateHost !== null) stateHost.removeAttribute(STATE_ATTR)
     stateHost = null
     watched = null
-    watchedMenu = null
     lastHeader = null
     lastTitle = null
     settleSignature = ''

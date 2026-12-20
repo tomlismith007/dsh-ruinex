@@ -13,7 +13,7 @@ import { rightPanelFeature } from './right-panel/mount.ts'
 import { sidebarSettingsGearFeature } from './sidebar-settings-gear/mount.ts'
 import { settingsFeature } from './settings/mount.ts'
 import { usageHeatmapFeature } from './usage-heatmap/mount.ts'
-import { baseTokensFeature, themeTokensFeature } from '../theme/mount.ts'
+import { baseTokensFeature, sidebarStyleFeature, themeTokensFeature } from '../theme/mount.ts'
 
 /** Installed once per plugin lifetime; toggling the theme never remounts settings. */
 export const BASE_FEATURES: readonly ThemeFeature[] = [baseTokensFeature, hostBuildFeature, settingsFeature]
@@ -21,6 +21,7 @@ export const BASE_FEATURES: readonly ThemeFeature[] = [baseTokensFeature, hostBu
 /** Enabled/disabled by the theme toggle and the per-feature switches. */
 export const VISUAL_FEATURES: readonly ThemeFeature[] = [
   themeTokensFeature,
+  sidebarStyleFeature,
   sidebarSettingsGearFeature,
   conversationHeaderFeature,
   headerBandFeature,

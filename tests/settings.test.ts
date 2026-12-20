@@ -465,7 +465,7 @@ test('master state is visible and the whole switch row toggles its feature', asy
     row.dispatchEvent(new document.defaultView!.MouseEvent('click', { bubbles: true }))
   })
   assert.deepEqual(settings.writes.at(-1), {
-    features: { ...DEFAULT_FEATURE_FLAGS, 'sidebar-settings-gear': false },
+    features: { ...DEFAULT_FEATURE_FLAGS, 'sidebar-style': false },
   })
   assert.equal(sidebarToggle.getAttribute('aria-checked'), 'false')
   const writesAfterRow = settings.writes.length

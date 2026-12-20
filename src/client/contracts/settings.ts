@@ -34,9 +34,10 @@ export const FEATURE_GROUPS = [
     icon: 'sidebar',
     label: 'Sidebar',
     labelZh: '左侧栏',
-    description: 'Footer account card shortcut beside the native sidebar.',
-    descriptionZh: '在原生左侧栏底部保留账户卡片与快捷入口。',
+    description: 'Anchored Dock sidebar styling and single-row footer account card.',
+    descriptionZh: '左侧栏视觉节奏整理与底部单行账户卡片。',
     subgroups: [
+      { id: 'appearance', label: 'Appearance', labelZh: '外观' },
       { id: 'shortcuts', label: 'Shortcuts', labelZh: '快捷入口' },
     ],
   },
@@ -96,13 +97,22 @@ export const FEATURE_GROUPS = [
 
 export const FEATURE_TOGGLES = [
   {
+    id: 'sidebar-style',
+    label: 'Sidebar styling',
+    labelZh: '侧栏样式',
+    group: 'sidebar',
+    subgroup: 'appearance',
+    description: 'Apply the Anchored Dock 4px rhythm, quiet navigation icons, tree hierarchy guides, and active session accent bar.',
+    descriptionZh: '统一侧栏行高与图标对齐轴、工作区层级引导线，以及选中会话的左侧品牌蓝竖标。',
+  },
+  {
     id: 'sidebar-settings-gear',
     label: 'Sidebar account card',
     labelZh: '侧栏账户卡片',
     group: 'sidebar',
     subgroup: 'shortcuts',
-    description: 'Style the sidebar footer as a rounded surface card with theme toggle and settings shortcuts.',
-    descriptionZh: '把侧栏底部账户行整理为圆角卡片，并统一排布远程、主题切换与设置快捷按钮。',
+    description: 'Style the sidebar footer as a compact single-row rounded card with Remote, theme toggle and settings shortcuts.',
+    descriptionZh: '把侧栏底部账户区整理为单行圆角卡片，横向排布远程、主题切换与设置快捷按钮。',
   },
   {
     id: 'header-band',

@@ -18,57 +18,61 @@ const LABELS = {
 } as const
 
 /**
- * Clean, opaque, dual-theme two-row account card at the sidebar foot.
+ * Clean, opaque, dual-theme single-row rounded account dock card (Scheme B).
  *
- * Top row holds the host account identity (avatar + name/contact) on the left
- * and the Settings gear on the right. A 1px hairline separates it from the
- * bottom utility row holding Remote, Theme and the desktop updater button.
+ * Keeps the host account identity (avatar + name/contact) on the left and aligns
+ * every action button (Remote, desktop updater, Theme toggle, Settings gear) in
+ * one horizontal row on the right with nested 6px inner radii inside the 12px
+ * outer card (12px - 6px padding = 6px).
  */
 const STYLE = `
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] {
   position: relative;
   display: flex;
-  flex-direction: column;
-  gap: 0;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
   box-sizing: border-box;
   width: 100%;
-  margin: 4px 0 0;
-  padding: 5px 6px;
-  border: 1px solid var(--dsc-border);
+  min-height: 44px;
+  margin: 6px 0 0;
+  padding: 6px;
+  border: 1px solid var(--dsc-btn-border);
   border-radius: var(--dsc-panel-radius, 12px);
-  background: var(--dsc-surface);
-  box-shadow: 0 1px 2px var(--dsc-shadow-soft);
+  background: var(--dsc-btn-surface);
+  box-shadow: var(--dsc-btn-shadow);
 }
 
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] > [class*="_settingsArea"] {
   order: 1;
   position: static;
+  display: flex;
+  align-items: center;
   box-sizing: border-box;
+  flex: 1 1 0;
   min-width: 0;
-  width: 100%;
-  padding: 0 32px 5px 0;
+  width: auto;
+  padding: 0;
 }
 
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] > [class*="_footerActions"] {
   order: 2;
   position: static;
-  display: flex;
+  display: inline-flex;
   flex-direction: row;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: flex-end;
   gap: 2px;
+  flex: none;
   box-sizing: border-box;
   width: auto;
   min-width: 0;
-  min-height: 33px;
+  min-height: 0;
   height: auto;
-  margin: 0 -6px;
-  padding: 5px 6px 0;
-  border-top: 1px solid var(--dsc-border);
-}
-
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"]:has([data-dsc-account-update]) > [class*="_footerActions"] {
-  padding-right: 38px;
+  margin: 0;
+  padding: 0;
+  border-top: 0;
 }
 
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] [class*="_triggerRow"] {
@@ -101,10 +105,10 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] button[data
   overflow: hidden;
   box-sizing: border-box;
   width: 100%;
-  height: 34px;
-  padding: 0 6px 0 5px;
+  height: 32px;
+  padding: 0 6px 0 4px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 6px;
   background: transparent;
   color: var(--dsc-text);
   font-family: var(--dsc-font-ui);
@@ -222,13 +226,6 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] .dsc-accoun
   display: contents;
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] .dsc-account-settings {
-  position: absolute;
-  top: 8px;
-  right: 6px;
-  z-index: 2;
-}
-
 .dsc-account-settings,
 .dsc-account-action {
   display: inline-flex;
@@ -239,11 +236,11 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] .dsc-accoun
   justify-content: center;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: 6px;
   background: transparent;
   color: var(--dsc-muted);
   cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease;
+  transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dsc-account-settings:hover,
@@ -292,10 +289,10 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] .dshRemoteS
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: 6px;
   background: transparent;
   color: var(--dsc-muted) !important;
-  transition: background-color 120ms ease, color 120ms ease;
+  transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] .dshRemoteSidebarEntry.isWide .dshRemoteModeButton:hover {
@@ -386,12 +383,9 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] .dshRemoteS
   line-height: 1;
 }
 
-/* The desktop updater sits in the bottom utility row aligned beneath Settings. */
+/* The desktop updater sits inline in the single-row card beside the other icons. */
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] [data-dsc-account-update] {
-  position: absolute;
-  right: 6px;
-  bottom: 5px;
-  z-index: 2;
+  position: static;
   display: inline-flex;
   width: 28px;
   min-width: 28px;
@@ -401,11 +395,11 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] [data-dsc-a
   justify-content: center;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: 6px;
   background: transparent;
   color: var(--dsc-accent);
   font-size: 0;
-  transition: background-color 120ms ease, color 120ms ease;
+  transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_footArea"] [data-dsc-account-update]:hover {

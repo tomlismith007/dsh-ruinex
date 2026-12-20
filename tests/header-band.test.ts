@@ -251,10 +251,11 @@ test('the Windows card header stays in flow, publishes WCO root metrics and clea
   assert.equal(title.parentElement, titleRow, 'the title keeps its host parent')
   assert.equal(tabs.parentElement?.getAttribute('data-slot'), 'conversation.session.header')
 
-  // Root WCO metrics are published for the right panel and shell frame.
+  // Root WCO metrics are published for the right panel and shell frame;
+  // [data-windows-menu] stays hidden at rest under Mode 1 reveal so it reserves no width.
   assert.equal(document.documentElement.style.getPropertyValue('--dsc-wco-height'), '40px')
   assert.equal(document.documentElement.style.getPropertyValue('--dsc-wco-width'), '140px')
-  assert.equal(document.documentElement.style.getPropertyValue('--dsc-windows-menu-right'), '116px')
+  assert.equal(document.documentElement.style.getPropertyValue('--dsc-windows-menu-right'), '')
 
   // Left pad stays at base 14px (sidebar clears menu); right pad clears WCO overlap (134 + 4 = 138px).
   assert.equal(header.style.getPropertyValue('--dsc-band-pad-left'), '14px')
@@ -304,16 +305,17 @@ test('when the right panel is open, the centre card header keeps utilities insid
   finish(document, dispose)
 })
 
-test('when the left sidebar collapses, the centre card header automatically clears [data-windows-menu]', async () => {
+test('when the left sidebar collapses, the centre card header automatically clears the fixed toggle and New Session icons', async () => {
   const document = createDocument({ width: 1280, headerLeft: 6, headerWidth: 1268, menuRight: 150 })
+  document.querySelector<HTMLElement>('[data-slot="root"] > div')?.setAttribute('data-sidebar-collapsed', 'true')
   const dispose = install(document)
   await settle(document)
 
   const header = document.querySelector<HTMLElement>('.host-header')
   assert.ok(header)
   assert.equal(header.getAttribute('data-dsc-header-band'), 'inline')
-  // Menu ends at 150px, header starts at 6px -> needs (150 - 6) + 8 = 152px left padding.
-  assert.equal(header.style.getPropertyValue('--dsc-band-pad-left'), '152px')
+  // Collapsed toggle (12..40px) + New Session (48..76px) end at 76px -> (76 - 6) + 8 = 78px.
+  assert.equal(header.style.getPropertyValue('--dsc-band-pad-left'), '78px')
   // Right edge 1274px overlaps WCO (1280 - 140 = 1140) by 134px -> 134 + 4 = 138px right padding.
   assert.equal(header.style.getPropertyValue('--dsc-band-pad-right'), '138px')
 
@@ -338,8 +340,10 @@ test('a blank session still receives menu and WCO clearances for its trailing co
 })
 
 test('a narrow centre card wraps the capsule cleanly to row 2 while keeping row 1 clearances', async () => {
-  // 768px narrow split: left sidebar collapsed (headerLeft 6, menuRight 150), centre card 394px, right panel open.
-  const document = createDocument({ width: 768, headerLeft: 6, headerWidth: 394, menuRight: 150 })
+  // 768px narrow split: left sidebar collapsed (headerLeft 6, padLeft 78), centre card 320px, right panel open.
+  const document = createDocument({ width: 768, headerLeft: 6, headerWidth: 320, menuRight: 150 })
+  const frame = document.querySelector<HTMLElement>('[data-slot="root"] > div')
+  frame?.setAttribute('data-sidebar-collapsed', 'true')
   const dispose = install(document)
   await settle(document)
 
@@ -348,13 +352,14 @@ test('a narrow centre card wraps the capsule cleanly to row 2 while keeping row 
   assert.ok(header && tabs)
   assert.equal(header.getAttribute('data-dsc-header-band'), 'wrapped')
   assert.equal(header.getAttribute('data-dsc-header-band-state'), 'fallback')
-  assert.equal(header.style.getPropertyValue('--dsc-band-pad-left'), '152px')
+  assert.equal(header.style.getPropertyValue('--dsc-band-pad-left'), '78px')
   assert.equal(header.style.getPropertyValue('--dsc-band-pad-right'), '4px')
   assert.equal(tabs.hasAttribute('data-dsc-header-band-tabs'), true)
-  assert.equal(tabs.style.getPropertyValue('--dsc-band-corridor-width'), '370px')
+  assert.equal(tabs.style.getPropertyValue('--dsc-band-corridor-width'), '296px')
   assert.equal(tabs.style.getPropertyValue('--dsc-band-capsule-offset'), '0px')
 
   // Widening returns seamlessly to inline mode.
+  frame?.removeAttribute('data-sidebar-collapsed')
   resizeWindow(document, 1440, 260, 1174)
   await settle(document)
   assert.equal(header.getAttribute('data-dsc-header-band'), 'inline')
@@ -481,7 +486,7 @@ test('header-band keeps header itself no-drag, isolates empty drag strip, and ke
   finish(document, dispose)
 })
 
-test('header-band uses untransformed menu layout geometry and clears repositioned collapsed New Session icon', async () => {
+test('header-band hides Windows menu at rest, pins brand row to top, and clears collapsed toggle + New Session at 78px', async () => {
   const document = createDocument({ width: 1280, headerLeft: 260, headerWidth: 1014, menuRight: 140 })
   const dispose = install(document)
   await settle(document)
@@ -492,29 +497,26 @@ test('header-band uses untransformed menu layout geometry and clears repositione
   assert.ok(frame && header && menu)
   assert.equal(header.style.getPropertyValue('--dsc-band-pad-left'), '14px')
 
-  // Simulate collapsed frame where [data-windows-menu] stays anchored at
-  // left=48px with offsetWidth=92px (menuRight=140px), and our theme places
-  // the 28px collapsed New Session button 4px to its right (144..172px).
-  menu.style.left = '48px'
-  Object.defineProperty(menu, 'offsetWidth', { configurable: true, value: 92 })
-  stubBox(menu, { left: 48, top: 0, width: 92, height: 40 })
+  // With Mode 1 on-demand menu reveal, [data-windows-menu] does not reserve
+  // resting width; collapsed toggle (12..40px) + New Session (48..76px) end at
+  // 76px -> padLeft = 76 - 6 + 8 = 78px.
   stubBox(header, { left: 6, top: 5, width: 1268, height: 33 })
   frame.setAttribute('data-sidebar-collapsed', 'true')
 
   // Synchronously settled in the microtask without waiting for RAF!
   await Promise.resolve()
   await Promise.resolve()
-  // Leading controls end at 140 + 4 + 28 = 172px -> 172 - 6 + 8 = 174px.
-  assert.equal(header.style.getPropertyValue('--dsc-band-pad-left'), '174px')
-  assert.equal(document.documentElement.style.getPropertyValue('--dsc-windows-menu-right'), '140px')
-  assert.equal(document.documentElement.style.getPropertyValue('--dsc-windows-menu-width'), '92px')
+  assert.equal(header.style.getPropertyValue('--dsc-band-pad-left'), '78px')
+  assert.equal(document.documentElement.style.getPropertyValue('--dsc-windows-menu-right'), '')
+  assert.equal(document.documentElement.style.getPropertyValue('--dsc-windows-menu-width'), '')
 
   const css = document.querySelector('style[data-dsc-header-band-style]')?.textContent ?? ''
   assert.match(css, /--dsh-windows-menu-start:\s*48px;/)
-  assert.match(css, /--dsc-collapsed-new-session-gap:\s*4px;/)
   assert.match(css, /--ds-transition-duration-slow:\s*220ms;/)
   assert.match(css, /--dsc-band-effective-pad-left:\s*max\(/)
-  assert.match(css, /button\[class\*="_newSession"\]\s*\{[^}]*left:\s*calc\(var\(--dsc-windows-menu-right,\s*140px\)\s*\+\s*var\(--dsc-collapsed-new-session-gap,\s*4px\)\)\s*!important;/)
+  assert.match(css, /\[class\*="_sidebarCol"\]\s*\{[^}]*padding-top:\s*0\s*!important;/)
+  assert.match(css, /\[class\*="_logoRow"\]\s*\[class\*="_toggle"\]\s*\{[^}]*position:\s*static\s*!important;/)
+  assert.match(css, /button\[class\*="_newSession"\]\s*\{[^}]*left:\s*48px\s*!important;/)
   assert.match(css, /\[data-dsc-new-session-reveal="hidden"\][^}]*opacity:\s*0\s*!important;[^}]*transform:\s*translateX\(-4px\)\s*!important;/)
   assert.match(css, /\[data-dsc-new-session-reveal="visible"\][^}]*transition:\s*opacity 110ms ease-out,\s*transform 110ms/)
 
@@ -660,10 +662,10 @@ test('animated sidebar collapse freezes header-band geometry until transitionend
   frame.removeAttribute('data-animating')
   frame.dispatchEvent(endCollapse)
   await settle(document)
-  assert.equal(header.style.getPropertyValue('--dsc-band-pad-left'), '174px')
+  assert.equal(header.style.getPropertyValue('--dsc-band-pad-left'), '78px')
 
   // Animated expand: resets --dsc-band-pad-left to 14px immediately without
-  // reading layout so no 174px left gap lingers during the slide.
+  // reading layout so no 78px left gap lingers during the slide.
   headerRectReads = 0
   const postCollapseRect = header.getBoundingClientRect.bind(header)
   header.getBoundingClientRect = () => {
@@ -678,4 +680,57 @@ test('animated sidebar collapse freezes header-band geometry until transitionend
   assert.equal(header.style.getPropertyValue('--dsc-band-pad-left'), '14px')
 
   finish(document, dispose)
+})
+
+test('Mode 1 Windows menu reveal toggles on solo Alt or hover trigger click, ignores Alt chords, and cleans up on dismiss/dispose', async () => {
+  const document = createDocument({ width: 1280, headerLeft: 260, headerWidth: 1014 })
+  const sidebar = document.querySelector<HTMLElement>('[data-slot="sidebar"]')
+  assert.ok(sidebar)
+  sidebar.innerHTML = '<div class="wtg9ga_root"><div class="wtg9ga_logoRow"><button class="wtg9ga_brand">DeepSeek</button><span><button class="wtg9ga_toggle"></button></span></div></div>'
+  const dispose = install(document)
+  await settle(document)
+
+  const view = document.defaultView
+  assert.ok(view)
+  const trigger = document.querySelector<HTMLButtonElement>('[data-dsc-windows-menu-toggle]')
+  assert.ok(trigger, 'hover menu trigger mounts inside _logoRow')
+  assert.equal(document.documentElement.hasAttribute('data-dsc-windows-menu-open'), false)
+
+  // Alt+Tab chord must NOT open the menu.
+  view.dispatchEvent(new view.KeyboardEvent('keydown', { key: 'Alt', bubbles: true }))
+  view.dispatchEvent(new view.KeyboardEvent('keydown', { key: 'Tab', altKey: true, bubbles: true }))
+  view.dispatchEvent(new view.KeyboardEvent('keyup', { key: 'Alt', bubbles: true }))
+  assert.equal(document.documentElement.hasAttribute('data-dsc-windows-menu-open'), false)
+
+  // Solo Alt tap opens the menu in place.
+  view.dispatchEvent(new view.KeyboardEvent('keydown', { key: 'Alt', bubbles: true }))
+  view.dispatchEvent(new view.KeyboardEvent('keyup', { key: 'Alt', bubbles: true }))
+  assert.equal(document.documentElement.getAttribute('data-dsc-windows-menu-open'), 'true')
+  assert.equal(trigger.getAttribute('aria-expanded'), 'true')
+
+  // Escape closes it.
+  view.dispatchEvent(new view.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  assert.equal(document.documentElement.hasAttribute('data-dsc-windows-menu-open'), false)
+  assert.equal(trigger.getAttribute('aria-expanded'), 'false')
+
+  // Clicking the hover trigger button opens it; clicking outside closes it.
+  trigger.click()
+  assert.equal(document.documentElement.getAttribute('data-dsc-windows-menu-open'), 'true')
+  document.body.dispatchEvent(new view.Event('pointerdown', { bubbles: true }))
+  assert.equal(document.documentElement.hasAttribute('data-dsc-windows-menu-open'), false)
+
+  // Collapsed sidebar + solo Alt marks collapsed menu overlay, and sidebar toggle closes it.
+  const frame = document.querySelector<HTMLElement>('[data-slot="root"] > div')
+  assert.ok(frame)
+  frame.setAttribute('data-sidebar-collapsed', 'true')
+  await Promise.resolve()
+  view.dispatchEvent(new view.KeyboardEvent('keydown', { key: 'Alt', bubbles: true }))
+  view.dispatchEvent(new view.KeyboardEvent('keyup', { key: 'Alt', bubbles: true }))
+  assert.equal(document.documentElement.getAttribute('data-dsc-windows-menu-open'), 'true')
+  assert.equal(document.documentElement.getAttribute('data-dsc-windows-menu-collapsed'), 'true')
+
+  finish(document, dispose)
+  assert.equal(document.querySelector('[data-dsc-windows-menu-toggle]'), null)
+  assert.equal(document.documentElement.hasAttribute('data-dsc-windows-menu-open'), false)
+  assert.equal(document.documentElement.hasAttribute('data-dsc-windows-menu-collapsed'), false)
 })

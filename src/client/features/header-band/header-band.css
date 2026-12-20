@@ -21,12 +21,157 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] > span[style*="--dsw-speci
   background-color: transparent !important;
 }
 
-/* Lock the Windows caption menu ("应用 / 编辑") at its resting 48px origin so
-   collapsing the sidebar never shifts it right to 84px; the collapsed New
-   Session icon sits to the right of the menu instead. */
+/* Lock the Windows caption menu ("应用 / 编辑") at its resting 48px origin and
+   manage it as an on-demand in-place reveal (Mode 1), so the native deepseek
+   HARNESS brand sits flush at the top edge aligned on y = 20px with the center
+   card header and Windows caption buttons. */
 html[data-windows-titlebar] body[data-dsh-deepclaude] {
   --dsh-windows-menu-start: 48px;
   --dsc-collapsed-new-session-gap: 4px;
+}
+
+/* Drop the 40px top clearance off the left sidebar column and retire the old
+   top-strip drag shim; _logoRow itself carries the drag region while keeping
+   its interactive buttons no-drag. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div > [class*="_sidebarCol"] {
+  padding-top: 0 !important;
+}
+
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div > [class*="_sidebarCol"]::before {
+  content: none !important;
+  display: none !important;
+}
+
+/* Single top row: native-scale deepseek HARNESS on the left, collapse toggle
+   back in normal flow on the right, centred on y = 20px. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) {
+  padding-top: var(--dsc-shell-top, 4px);
+}
+
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_logoRow"] {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  height: var(--dsc-header-row-height, 32px);
+  min-height: var(--dsc-header-row-height, 32px);
+  margin: 0 0 8px;
+  padding: 0 0 0 8px;
+  -webkit-app-region: drag;
+}
+
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_logoRow"] [class*="_brand"] {
+  margin: 0;
+  padding: 0;
+  -webkit-app-region: no-drag;
+  transition: opacity 150ms cubic-bezier(0.22, 1, 0.36, 1), transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Expanded state: return the host sidebar toggle from fixed top-left back into
+   the right edge of _logoRow without moving any host DOM node. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div:not([data-sidebar-collapsed="true"]) [data-slot="sidebar"] [class*="_logoRow"] [class*="_toggle"] {
+  position: static !important;
+  top: auto !important;
+  left: auto !important;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  color: var(--dsc-muted);
+  -webkit-app-region: no-drag !important;
+  transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div:not([data-sidebar-collapsed="true"]) [data-slot="sidebar"] [class*="_logoRow"] [class*="_toggle"]:hover {
+  background: var(--dsc-hover);
+  color: var(--dsc-text);
+}
+
+/* Mode 1 on-demand [data-windows-menu]: hidden at rest, revealed in place on
+   solo Alt tap or hover trigger click. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-windows-menu] {
+  top: 0 !important;
+  left: 10px !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transform: translateY(-2px);
+  -webkit-app-region: no-drag !important;
+  transition: opacity 150ms cubic-bezier(0.22, 1, 0.36, 1), transform 150ms cubic-bezier(0.22, 1, 0.36, 1), visibility 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-windows-titlebar][data-dsc-windows-menu-open="true"] body[data-dsh-deepclaude] [data-windows-menu] {
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+  transform: translateY(0);
+}
+
+html[data-windows-titlebar][data-dsc-windows-menu-open="true"][data-dsc-windows-menu-collapsed="true"] body[data-dsh-deepclaude] [data-windows-menu] {
+  top: 4px !important;
+  left: 82px !important;
+  height: var(--dsc-header-row-height, 32px) !important;
+  padding: 0 4px;
+  border: 1px solid var(--dsc-btn-border);
+  border-radius: 8px;
+  background: var(--dsc-surface);
+  box-shadow: var(--dsc-shadow-popover);
+}
+
+html[data-windows-titlebar][data-dsc-windows-menu-open="true"] body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_logoRow"] [class*="_brand"] {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(2px);
+}
+
+/* Hover trigger [≡] / close [×] inside _logoRow: invisible at rest so the
+   sidebar header stays visually pure until hovered or opened. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] .dsc-windows-menu-toggle {
+  position: absolute;
+  right: 30px;
+  top: 50%;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: var(--dsc-sidebar);
+  color: var(--dsc-muted);
+  box-shadow: -8px 0 10px var(--dsc-sidebar);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
+  -webkit-app-region: no-drag !important;
+  transition: opacity 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_logoRow"]:hover .dsc-windows-menu-toggle,
+html[data-windows-titlebar] body[data-dsh-deepclaude] .dsc-windows-menu-toggle:focus-visible,
+html[data-windows-titlebar][data-dsc-windows-menu-open="true"] body[data-dsh-deepclaude] .dsc-windows-menu-toggle {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+html[data-windows-titlebar] body[data-dsh-deepclaude] .dsc-windows-menu-toggle:hover {
+  background: var(--dsc-hover);
+  color: var(--dsc-text);
+}
+
+html[data-windows-titlebar] body[data-dsh-deepclaude] .dsc-windows-menu-toggle .dsc-menu-icon-close {
+  display: none;
+}
+
+html[data-windows-titlebar][data-dsc-windows-menu-open="true"] body[data-dsh-deepclaude] .dsc-windows-menu-toggle .dsc-menu-icon-bars {
+  display: none;
+}
+
+html[data-windows-titlebar][data-dsc-windows-menu-open="true"] body[data-dsh-deepclaude] .dsc-windows-menu-toggle .dsc-menu-icon-close {
+  display: block;
 }
 
 /* Quicken the AppFrame grid-track transition to 220ms so layout-heavy
@@ -36,21 +181,17 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div {
   --ds-transition-duration-slow: 220ms;
 }
 
-/* Place the host's collapsed New Session button to the right of
-   [data-windows-menu] (measured dynamically into --dsc-windows-menu-right). */
+/* Because [data-windows-menu] stays hidden at rest, the collapsed New Session
+   button always sits flush beside the sidebar toggle (12px + 28px + 8px = 48px). */
 html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div[data-sidebar-collapsed="true"] [data-slot="sidebar.session.action"] button[class*="_newSession"] {
-  left: calc(var(--dsc-windows-menu-right, 140px) + var(--dsc-collapsed-new-session-gap, 4px)) !important;
-}
-
-/* In fullscreen Windows hides [data-windows-menu]; keep New Session flush
-   beside the sidebar toggle (12px + 28px + 8px = 48px). */
-html[data-windows-titlebar][data-fullscreen] body[data-dsh-deepclaude] [data-slot="root"] > div[data-sidebar-collapsed="true"] [data-slot="sidebar.session.action"] button[class*="_newSession"] {
   left: 48px !important;
 }
 
-/* Hold the collapsed New Session icon hidden while the left sidebar finishes
-   collapsing, then reveal it with a subtle 4px slide + fade once settled. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div[data-sidebar-collapsed="true"][data-dsc-new-session-reveal="hidden"] [data-slot="sidebar.session.action"] button[class*="_newSession"] {
+/* Hold the collapsed toggle and New Session icons hidden while the left sidebar
+   finishes collapsing so fixed controls never flash across the sliding brand,
+   then reveal both together with a subtle 4px slide + fade once settled. */
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div[data-sidebar-collapsed="true"][data-dsc-new-session-reveal="hidden"] [data-slot="sidebar.session.action"] button[class*="_newSession"],
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div[data-sidebar-collapsed="true"][data-dsc-new-session-reveal="hidden"] [data-slot="sidebar"] [class*="_logoRow"] [class*="_toggle"] {
   opacity: 0 !important;
   visibility: hidden !important;
   pointer-events: none !important;
@@ -58,7 +199,8 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div[d
   transition: none !important;
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div[data-sidebar-collapsed="true"][data-dsc-new-session-reveal="visible"] [data-slot="sidebar.session.action"] button[class*="_newSession"] {
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div[data-sidebar-collapsed="true"][data-dsc-new-session-reveal="visible"] [data-slot="sidebar.session.action"] button[class*="_newSession"],
+html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div[data-sidebar-collapsed="true"][data-dsc-new-session-reveal="visible"] [data-slot="sidebar"] [class*="_logoRow"] [class*="_toggle"] {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
@@ -67,7 +209,11 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div[d
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div[data-sidebar-collapsed="true"][data-dsc-new-session-reveal="visible"] [data-slot="sidebar.session.action"] button[class*="_newSession"] {
+  html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div[data-sidebar-collapsed="true"][data-dsc-new-session-reveal="visible"] [data-slot="sidebar.session.action"] button[class*="_newSession"],
+  html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div[data-sidebar-collapsed="true"][data-dsc-new-session-reveal="visible"] [data-slot="sidebar"] [class*="_logoRow"] [class*="_toggle"],
+  html[data-windows-titlebar] body[data-dsh-deepclaude] [data-windows-menu],
+  html[data-windows-titlebar] body[data-dsh-deepclaude] .dsc-windows-menu-toggle,
+  html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_logoRow"] [class*="_brand"] {
     transition: none !important;
   }
 }
@@ -89,17 +235,10 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="conversation.h
   user-select: none;
 }
 
-/* Zero-frame collapsed clearance floor: ensures the conversation title never
-   overlaps [data-windows-menu] or the repositioned collapsed New Session icon
-   on the frame the sidebar collapses, even before the geometry pass runs. */
+/* Zero-frame collapsed clearance floor: clears the fixed toggle (12..40px) and
+   collapsed New Session icon (48..76px) on the frame the sidebar collapses,
+   even before the geometry pass runs. */
 html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div:is([data-sidebar-collapsed], [data-sidebar-drawer]) [data-slot="conversation.header"] > header[data-dsc-header-band] {
-  --dsc-band-effective-pad-left: max(
-    var(--dsc-band-pad-left, 14px),
-    calc(var(--dsh-windows-menu-start, 48px) + var(--dsc-windows-menu-width, 96px) + var(--dsc-collapsed-new-session-gap, 4px) + 28px - var(--dsc-shell-gutter, 6px) + 8px)
-  );
-}
-
-html[data-windows-titlebar][data-fullscreen] body[data-dsh-deepclaude] [data-slot="root"] > div:is([data-sidebar-collapsed], [data-sidebar-drawer]) [data-slot="conversation.header"] > header[data-dsc-header-band] {
   --dsc-band-effective-pad-left: max(
     var(--dsc-band-pad-left, 14px),
     calc(48px + 28px - var(--dsc-shell-gutter, 6px) + 8px)

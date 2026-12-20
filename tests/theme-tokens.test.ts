@@ -97,7 +97,7 @@ test('the transcript column keeps the host measure and the Composer follows it',
   harness.dispose()
 })
 
-test('left sidebar stays native without theme sidebar stylesheets or motion observers', async () => {
+test('left sidebar mounts Scheme B stylesheet without motion observers and can be disabled independently', async () => {
   const document = createDocument()
   document.body.insertAdjacentHTML('beforeend', `
     <div data-slot="root">
@@ -111,15 +111,23 @@ test('left sidebar stays native without theme sidebar stylesheets or motion obse
 
   apply(harness.ctx, { document, logger: harness.logger })
 
-  assert.equal(document.querySelector('style[data-dsc-sidebar-style]'), null)
+  const sidebarStyle = document.querySelector('style[data-dsc-sidebar-style]')
+  assert.ok(sidebarStyle)
   assert.equal(document.querySelector('style[data-dsc-sidebar-workspaces-style]'), null)
   assert.equal(document.querySelector('style[data-dsc-sidebar-motion-style]'), null)
-  const css = Array.from(document.querySelectorAll('style'))
-    .map(style => style.textContent ?? '')
-    .join('\n')
-  assert.doesNotMatch(css, /\[data-slot="sidebar"\]/)
-  assert.doesNotMatch(css, /\[data-slot="sidebar\.workspaces"\]/)
-  assert.doesNotMatch(css, /@keyframes dsc-card-reveal-left/)
+  const sidebarCss = sidebarStyle.textContent ?? ''
+  assert.match(sidebarCss, /--dsh-sidebar-paint-inset:\s*0px;/)
+  assert.match(sidebarCss, /\[class\*="_newSessionRow"\] \{[^}]*margin:\s*0 0 8px;/)
+  assert.match(sidebarCss, /:is\(\[class\$="_newSession"\], \[class\*="_newSession "\]\) \{[^}]*height:\s*34px;[^}]*background:\s*var\(--dsc-btn-surface\);/)
+  assert.match(sidebarCss, /\[class\*="_scrollRegion"\] \{[^}]*margin-top:\s*0;[^}]*overflow:\s*hidden;/)
+  assert.match(sidebarCss, /\[class\*="_scrollArea"\] \{[^}]*grid-template-rows:\s*0 max-content 0 minmax\(0, 1fr\);[^}]*overflow-y:\s*hidden;/)
+  assert.match(sidebarCss, /\[class\*="_listArea"\] \{[^}]*overflow-y:\s*auto;/)
+  assert.match(sidebarCss, /\[class\*="_panelRow"\][^\{]*\{[^}]*height:\s*30px;[^}]*border:\s*0;/)
+  assert.match(sidebarCss, /\[class\*="_sectionHeader"\] \{[^}]*position:\s*sticky;[^}]*top:\s*0;[^}]*background:\s*var\(--dsc-sidebar\);/)
+  assert.match(sidebarCss, /\[class\*="_projectRow"\] \{[^}]*height:\s*30px;/)
+  assert.match(sidebarCss, /\[class\*="_groupSection"\] \[class\*="_sessionRow"\]::before \{[^}]*width:\s*1px;[^}]*background:\s*var\(--dsc-hairline\);/)
+  assert.match(sidebarCss, /\[class\*="_sessionRow"\]\[class\*="_selected"\]::after \{[^}]*width:\s*2px;[^}]*background:\s*var\(--dsc-accent\);/)
+  assert.doesNotMatch(sidebarCss, /@keyframes dsc-card-reveal-left/)
 
   const frame = document.querySelector<HTMLElement>('#frame')
   assert.ok(frame)
@@ -129,6 +137,7 @@ test('left sidebar stays native without theme sidebar stylesheets or motion obse
   assert.equal(frame.hasAttribute('data-dsc-sidebar-transition'), false)
 
   harness.dispose()
+  assert.equal(document.querySelector('style[data-dsc-sidebar-style]'), null)
 })
 
 test('the host fullscreen right panel keeps the centre column out of its paint', () => {
