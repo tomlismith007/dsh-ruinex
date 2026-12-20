@@ -75,8 +75,7 @@ The pill that holds the conversation and trajectory entries in the caption band:
 one track painted by the theme on the measured row, with the host's tablist and
 overflow anchor sitting transparently inside it and the selected entry raised as
 a filled pill. It is appearance only; the caption geometry layer owns its width
-and place ([ADR 0034](docs/adr/0034-view-tabs-budget-capsule.md),
-[ADR 0035](docs/adr/0035-caption-measurement-and-single-capsule.md)).
+and place (ADR 0034, ADR 0035).
 _Avoid_: "tab bar" for the capsule; "pill" for the whole track.
 
 **使用卡 (Usage card)**:
