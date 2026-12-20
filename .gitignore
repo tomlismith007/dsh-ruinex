@@ -3,12 +3,13 @@ node_modules/
 .cache/
 artifacts/
 .debug/
-dsh-claude-style/
-dsh-claude-desktop-theme/
+docs/references/dsh-claude-style/
+docs/references/dsh-claude-desktop-theme/
 *.log
 .DS_Store
 
 # Local working storage and tool state never ship with the theme.
+/docs/
 .scratch/
 .mimosa/
 .taste-skill/

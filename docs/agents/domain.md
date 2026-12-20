@@ -14,7 +14,7 @@ If a file is missing, proceed silently. `/domain-modeling` creates these lazily 
 
 ## Reference clones are not contexts
 
-`dsh-claude-style/` and `dsh-claude-desktop-theme/` sit inside the working tree, are listed in `.gitignore`, and are not tracked by this repo. Read them as reference sources: they have their own `AGENTS.md`, own ADRs under their own `docs/adr/`, and own conventions. Do not apply this repo's rules to them, and do not write into them unless the task names one as the target.
+`docs/references/dsh-claude-style/` and `docs/references/dsh-claude-desktop-theme/` sit inside the working tree, are listed in `.gitignore`, and are not tracked by this repo. Read them as reference sources: they have their own `AGENTS.md`, own ADRs under their own `docs/adr/`, and own conventions. Do not apply this repo's rules to them, and do not write into them unless the task names one as the target.
 
 The Claude-branded theme is also the source of the conversation implementation that the port script copies into this repo. When a change belongs to that implementation, it lands in the reference clone first and is carried here by the port, not hand-edited in both places. The port checks compare against that clone's working tree, so keep it at the commit the port was verified against while running `npm run check`; the current baseline is `53cf7f3`.
 

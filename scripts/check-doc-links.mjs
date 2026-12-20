@@ -5,12 +5,15 @@ import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const files = []
+const references = join(root, 'docs', 'references')
 
 function walk(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name)
-    if (entry.isDirectory()) walk(path)
-    else if (extname(entry.name) === '.md') files.push(path)
+    if (entry.isDirectory()) {
+      if (path === references) continue
+      walk(path)
+    } else if (extname(entry.name) === '.md') files.push(path)
   }
 }
 
