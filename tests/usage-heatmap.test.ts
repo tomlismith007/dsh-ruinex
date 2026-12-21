@@ -806,7 +806,18 @@ test('the theme mounts the card stylesheet and leaves the hero alone without a h
     style.textContent ?? '',
     /\.dsc-usage-board \{[^}]*grid-template-columns: minmax\(0, 1\.36fr\) minmax\(0, 1fr\);/,
   )
-  assert.match(style.textContent ?? '', /@container \(max-width: 560px\)/)
+  assert.match(
+    style.textContent ?? '',
+    /@container \(max-width: 640px\) \{[\s\S]*?\.dsc-usage-board \{[^}]*grid-template-columns: minmax\(0, 1fr\);/,
+  )
+  assert.doesNotMatch(
+    style.textContent ?? '',
+    /@container \(max-width: 640px\) \{[^@]*\.dsc-usage-rings/,
+  )
+  assert.match(
+    style.textContent ?? '',
+    /@container \(max-width: 420px\) \{[\s\S]*?\.dsc-usage-rings \{[^}]*grid-template-columns: minmax\(0, 1fr\);[\s\S]*?\.dsc-usage-cache-note \{[^}]*grid-column: 1;/,
+  )
   assert.match(style.textContent ?? '', /\.dsc-usage-ring \{[^}]*clip-path: circle\(50%\);/)
   assert.match(style.textContent ?? '', /\.dsc-usage-bar-tip \{[^}]*opacity: 0;/)
   assert.match(style.textContent ?? '', /\.dsc-usage-gridlines span \{[^}]*border-top: 1px solid var\(--dsc-border\);/)

@@ -125,6 +125,7 @@ test('left sidebar mounts Scheme B stylesheet without motion observers and can b
   assert.match(sidebarCss, /\[class\*="_panelRow"\][^\{]*\{[^}]*height:\s*30px;[^}]*border:\s*0;/)
   assert.match(sidebarCss, /\[class\*="_sectionHeader"\] \{[^}]*position:\s*sticky;[^}]*top:\s*0;[^}]*background:\s*var\(--dsc-sidebar\);/)
   assert.match(sidebarCss, /\[class\*="_projectRow"\] \{[^}]*height:\s*30px;/)
+  assert.match(sidebarCss, /\[class\*="_projectRow"\] \[class\*="_chevron"\] \{\s*display:\s*none;\s*\}/)
   assert.match(sidebarCss, /\[class\*="_groupSection"\] \[class\*="_sessionRow"\]::before \{[^}]*width:\s*1px;[^}]*background:\s*var\(--dsc-hairline\);/)
   assert.match(sidebarCss, /\[class\*="_sessionRow"\]\[class\*="_selected"\]::after \{[^}]*width:\s*2px;[^}]*background:\s*var\(--dsc-accent\);/)
   assert.doesNotMatch(sidebarCss, /@keyframes dsc-card-reveal-left/)

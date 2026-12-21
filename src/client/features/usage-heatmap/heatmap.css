@@ -716,9 +716,11 @@
   color: var(--dsc-text-placeholder);
 }
 
-/* Below the two-column width the seven-day chart moves under the distribution. */
+/* Below the two-column width the seven-day chart moves under the distribution so
+   the two rings keep the full card width and stay side by side instead of
+   stacking while the chart still sits beside them. */
 
-@container (max-width: 560px) {
+@container (max-width: 640px) {
   .dsc-usage-board {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -739,19 +741,9 @@
   }
 }
 
-/* At this card width the keys no longer fit beside two rings. `grid-column: 1`
-   on the cache note is load-bearing: leaving it in column 2 creates an implicit
-   second column and the two ring groups stay side by side. */
-@container (max-width: 640px) {
-  .dsc-usage-rings {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: 12px;
-  }
-
-  .dsc-usage-cache-note {
-    grid-column: 1;
-  }
-
+/* Narrow single-column cards: shrink the rings slightly so two rings + keys
+   still fit comfortably side by side down to 420px. */
+@container (max-width: 480px) {
   .dsc-usage-ring-body {
     grid-template-columns: 64px minmax(0, 1fr);
   }
@@ -759,6 +751,21 @@
   .dsc-usage-ring {
     width: 64px;
     height: 64px;
+  }
+}
+
+/* Only stack the two rings when a single full-width row can no longer fit both
+   rings beside their keys. `grid-column: 1` on the cache note is load-bearing:
+   leaving it in column 2 creates an implicit second column and the two ring
+   groups stay side by side. */
+@container (max-width: 420px) {
+  .dsc-usage-rings {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 12px;
+  }
+
+  .dsc-usage-cache-note {
+    grid-column: 1;
   }
 }
 

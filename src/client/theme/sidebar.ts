@@ -311,6 +311,12 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_c
   height: 16px;
 }
 
+/* Host shows a hover chevron while hiding the folder; keep the folder steady
+   and suppress the chevron so hovering never shifts the workspace title. */
+body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_projectRow"] [class*="_chevron"] {
+  display: none;
+}
+
 body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_projectRow"]:hover {
   background: var(--dsc-hover);
 }
