@@ -25,7 +25,7 @@ test('host services adapt settings without touching native sidebar entries', asy
     },
   }
   const context: RuntimeHostContext = {
-    configForms: { get: id => id === 'ui-skin-deepclaude' ? form : undefined },
+    configForms: { get: id => id === 'ui-skin-ruinex' ? form : undefined },
   }
 
   const services = createHostServices(context, document)
@@ -91,7 +91,7 @@ test('settings survive a reload through the host config form', async () => {
     },
   }
   const context: RuntimeHostContext = {
-    configForms: { get: id => id === 'ui-skin-deepclaude' ? form : undefined },
+    configForms: { get: id => id === 'ui-skin-ruinex' ? form : undefined },
   }
   const first = new JSDOM('<!doctype html><html><body></body></html>').window.document
   const before = createHostServices(context, first)
@@ -131,7 +131,7 @@ test('a rejected host write keeps the last persisted snapshot and reports once',
   console.error = (...args: unknown[]) => { errors.push(args) }
   try {
     const services = createHostServices({
-      configForms: { get: id => id === 'ui-skin-deepclaude' ? form : undefined },
+      configForms: { get: id => id === 'ui-skin-ruinex' ? form : undefined },
     }, document)
     assert.ok(services.settings)
     assert.equal((await services.settings.write({ enabled: false, accent: '#123456' })).status, 'rolledBack')
@@ -164,7 +164,7 @@ test('a partial settings write restores every field it already changed', async (
     },
   }
   const services = createHostServices({
-    configForms: { get: id => id === 'ui-skin-deepclaude' ? form : undefined },
+    configForms: { get: id => id === 'ui-skin-ruinex' ? form : undefined },
   }, document)
   assert.ok(services.settings)
 
@@ -206,7 +206,7 @@ test('a failed rollback exposes both sides of a settings divergence', async () =
     },
   }
   const services = createHostServices({
-    configForms: { get: id => id === 'ui-skin-deepclaude' ? form : undefined },
+    configForms: { get: id => id === 'ui-skin-ruinex' ? form : undefined },
   }, document)
   assert.ok(services.settings)
 
@@ -247,7 +247,7 @@ test('overlapping settings writes apply in order without an older commit', async
     },
   }
   const services = createHostServices({
-    configForms: { get: id => id === 'ui-skin-deepclaude' ? form : undefined },
+    configForms: { get: id => id === 'ui-skin-ruinex' ? form : undefined },
   }, document)
   assert.ok(services.settings)
 
@@ -285,7 +285,7 @@ test('a partial feature write persists the merged map and isolates listener fail
     },
   }
   const services = createHostServices({
-    configForms: { get: id => id === 'ui-skin-deepclaude' ? form : undefined },
+    configForms: { get: id => id === 'ui-skin-ruinex' ? form : undefined },
   }, document)
   assert.ok(services.settings)
   const seen: string[] = []
@@ -333,7 +333,7 @@ test('an external host form change reaches the theme settings', () => {
     },
   }
   const services = createHostServices({
-    configForms: { get: id => id === 'ui-skin-deepclaude' ? form : undefined },
+    configForms: { get: id => id === 'ui-skin-ruinex' ? form : undefined },
   }, document)
   assert.ok(services.settings)
   assert.equal(services.settings.getSnapshot().enabled, true)
@@ -875,10 +875,10 @@ test('settings port and settings.section late-bind when configForms arrives afte
     notifications += 1
   })
   const unsubSection = services.settingsSection.register({
-    id: 'dsh-deepclaude',
+    id: 'dsh-ruinex',
     order: 20,
-    label: () => 'DeepClaude',
-    locale: 'dsh-deepclaude',
+    label: () => 'Ruinex',
+    locale: 'dsh-ruinex',
     component: () => null,
   })
 
@@ -888,7 +888,7 @@ test('settings port and settings.section late-bind when configForms arrives afte
   assert.ok(runPending !== null)
 
   // configForms arrives (e.g. after remote & remote.settings connect in DSH 0.2.3+).
-  configForms = { get: id => id === 'ui-skin-deepclaude' ? form : undefined }
+  configForms = { get: id => id === 'ui-skin-ruinex' ? form : undefined }
   const scope = {
     configForms,
     get: (name: string) => name === 'configForms' ? configForms : undefined,
@@ -901,7 +901,7 @@ test('settings port and settings.section late-bind when configForms arrives afte
 
   assert.equal(notifications, 1)
   assert.equal(services.settings.getSnapshot().features['sidebar-settings-gear'], false)
-  assert.deepEqual(slotEvents, ['inject:settings.section', 'register:settings.section:dsh-deepclaude'])
+  assert.deepEqual(slotEvents, ['inject:settings.section', 'register:settings.section:dsh-ruinex'])
 
   // Writes flow through to the late-bound host form.
   const result = await services.settings.write({ modelOrder: 'brand' })
@@ -912,7 +912,7 @@ test('settings port and settings.section late-bind when configForms arrives afte
   // Host unloads configForms (e.g. reconnect): section unregisters cleanly.
   configForms = undefined
   for (const stop of scopeEffects.splice(0).reverse()) stop()
-  assert.deepEqual(slotEvents.slice(-2), ['uninject:settings.section', 'unregister:settings.section:dsh-deepclaude'])
+  assert.deepEqual(slotEvents.slice(-2), ['uninject:settings.section', 'unregister:settings.section:dsh-ruinex'])
   assert.equal(formListeners.size, 0)
 
   // Full teardown disposes the inject fiber.
@@ -945,7 +945,7 @@ test('a throwing remote.session sub-service getter does not abort createHostServ
   const context = new Proxy({
     get(name: string) {
       if (name === 'slots') return slots
-      if (name === 'configForms') return { get: (id: string) => id === 'ui-skin-deepclaude' ? form : undefined }
+      if (name === 'configForms') return { get: (id: string) => id === 'ui-skin-ruinex' ? form : undefined }
       if (name === 'remote') return remote
       return undefined
     },

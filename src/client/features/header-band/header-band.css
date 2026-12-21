@@ -17,7 +17,7 @@
 /* The preload samples this hidden fill to paint the native caption buttons. A
    transparent sample lets the rightmost card paint under — □ × instead of one
    flat strip above both surfaces. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] > span[style*="--dsw-specific-sidebar-fill"] {
+html[data-windows-titlebar] body[data-dsh-ruinex] > span[style*="--dsw-specific-sidebar-fill"] {
   background-color: transparent !important;
 }
 
@@ -25,7 +25,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] > span[style*="--dsw-speci
    manage it as an on-demand in-place reveal (Mode 1), so the native deepseek
    HARNESS brand sits flush at the top edge aligned on y = 20px with the center
    card header and Windows caption buttons. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] {
+html[data-windows-titlebar] body[data-dsh-ruinex] {
   --dsh-windows-menu-start: 48px;
   --dsc-collapsed-new-session-gap: 4px;
 }
@@ -33,22 +33,22 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] {
 /* Drop the 40px top clearance off the left sidebar column and retire the old
    top-strip drag shim; _logoRow itself carries the drag region while keeping
    its interactive buttons no-drag. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div > [class*="_sidebarCol"] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="root"] > div > [class*="_sidebarCol"] {
   padding-top: 0 !important;
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div > [class*="_sidebarCol"]::before {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="root"] > div > [class*="_sidebarCol"]::before {
   content: none !important;
   display: none !important;
 }
 
 /* Single top row: native-scale deepseek HARNESS on the left, collapse toggle
    back in normal flow on the right, centred on y = 20px. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) {
   padding-top: var(--dsc-shell-top, 4px);
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_logoRow"] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_logoRow"] {
   position: relative;
   display: flex;
   align-items: center;
@@ -61,7 +61,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="sidebar"] [cla
   -webkit-app-region: drag;
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_logoRow"] [class*="_brand"] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_logoRow"] [class*="_brand"] {
   margin: 0;
   padding: 0;
   -webkit-app-region: no-drag;
@@ -70,7 +70,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="sidebar"] [cla
 
 /* Expanded state: return the host sidebar toggle from fixed top-left back into
    the right edge of _logoRow without moving any host DOM node. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div:not([data-sidebar-collapsed="true"]) [data-slot="sidebar"] [class*="_logoRow"] [class*="_toggle"] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="root"] > div:not([data-sidebar-collapsed="true"]) [data-slot="sidebar"] [class*="_logoRow"] [class*="_toggle"] {
   position: static !important;
   top: auto !important;
   left: auto !important;
@@ -82,14 +82,14 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div:n
   transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div:not([data-sidebar-collapsed="true"]) [data-slot="sidebar"] [class*="_logoRow"] [class*="_toggle"]:hover {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="root"] > div:not([data-sidebar-collapsed="true"]) [data-slot="sidebar"] [class*="_logoRow"] [class*="_toggle"]:hover {
   background: var(--dsc-hover);
   color: var(--dsc-text);
 }
 
 /* Mode 1 on-demand [data-windows-menu]: hidden at rest, revealed in place on
    solo Alt tap or hover trigger click. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-windows-menu] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-windows-menu] {
   top: 0 !important;
   left: 10px !important;
   opacity: 0 !important;
@@ -100,14 +100,14 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-windows-menu] {
   transition: opacity 150ms cubic-bezier(0.22, 1, 0.36, 1), transform 150ms cubic-bezier(0.22, 1, 0.36, 1), visibility 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-html[data-windows-titlebar][data-dsc-windows-menu-open="true"] body[data-dsh-deepclaude] [data-windows-menu] {
+html[data-windows-titlebar][data-dsc-windows-menu-open="true"] body[data-dsh-ruinex] [data-windows-menu] {
   opacity: 1 !important;
   visibility: visible !important;
   pointer-events: auto !important;
   transform: translateY(0);
 }
 
-html[data-windows-titlebar][data-dsc-windows-menu-open="true"][data-dsc-windows-menu-collapsed="true"] body[data-dsh-deepclaude] [data-windows-menu] {
+html[data-windows-titlebar][data-dsc-windows-menu-open="true"][data-dsc-windows-menu-collapsed="true"] body[data-dsh-ruinex] [data-windows-menu] {
   top: 4px !important;
   left: 82px !important;
   height: var(--dsc-header-row-height, 32px) !important;
@@ -118,7 +118,7 @@ html[data-windows-titlebar][data-dsc-windows-menu-open="true"][data-dsc-windows-
   box-shadow: var(--dsc-shadow-popover);
 }
 
-html[data-windows-titlebar][data-dsc-windows-menu-open="true"] body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_logoRow"] [class*="_brand"] {
+html[data-windows-titlebar][data-dsc-windows-menu-open="true"] body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_logoRow"] [class*="_brand"] {
   opacity: 0;
   pointer-events: none;
   transform: translateY(2px);
@@ -126,7 +126,7 @@ html[data-windows-titlebar][data-dsc-windows-menu-open="true"] body[data-dsh-dee
 
 /* Hover trigger [≡] / close [×] inside _logoRow: invisible at rest so the
    sidebar header stays visually pure until hovered or opened. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] .dsc-windows-menu-toggle {
+html[data-windows-titlebar] body[data-dsh-ruinex] .dsc-windows-menu-toggle {
   position: absolute;
   right: 30px;
   top: 50%;
@@ -150,48 +150,48 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] .dsc-windows-menu-toggle {
   transition: opacity 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_logoRow"]:hover .dsc-windows-menu-toggle,
-html[data-windows-titlebar] body[data-dsh-deepclaude] .dsc-windows-menu-toggle:focus-visible,
-html[data-windows-titlebar][data-dsc-windows-menu-open="true"] body[data-dsh-deepclaude] .dsc-windows-menu-toggle {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_logoRow"]:hover .dsc-windows-menu-toggle,
+html[data-windows-titlebar] body[data-dsh-ruinex] .dsc-windows-menu-toggle:focus-visible,
+html[data-windows-titlebar][data-dsc-windows-menu-open="true"] body[data-dsh-ruinex] .dsc-windows-menu-toggle {
   opacity: 1;
   pointer-events: auto;
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] .dsc-windows-menu-toggle:hover {
+html[data-windows-titlebar] body[data-dsh-ruinex] .dsc-windows-menu-toggle:hover {
   background: var(--dsc-hover);
   color: var(--dsc-text);
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] .dsc-windows-menu-toggle .dsc-menu-icon-close {
+html[data-windows-titlebar] body[data-dsh-ruinex] .dsc-windows-menu-toggle .dsc-menu-icon-close {
   display: none;
 }
 
-html[data-windows-titlebar][data-dsc-windows-menu-open="true"] body[data-dsh-deepclaude] .dsc-windows-menu-toggle .dsc-menu-icon-bars {
+html[data-windows-titlebar][data-dsc-windows-menu-open="true"] body[data-dsh-ruinex] .dsc-windows-menu-toggle .dsc-menu-icon-bars {
   display: none;
 }
 
-html[data-windows-titlebar][data-dsc-windows-menu-open="true"] body[data-dsh-deepclaude] .dsc-windows-menu-toggle .dsc-menu-icon-close {
+html[data-windows-titlebar][data-dsc-windows-menu-open="true"] body[data-dsh-ruinex] .dsc-windows-menu-toggle .dsc-menu-icon-close {
   display: block;
 }
 
 /* Quicken the AppFrame grid-track transition to 220ms so layout-heavy
    conversation pages reflow across fewer frames and settle crisply without a
    sluggish easing tail. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="root"] > div {
   --ds-transition-duration-slow: 220ms;
 }
 
 /* Because [data-windows-menu] stays hidden at rest, the collapsed New Session
    button always sits flush beside the sidebar toggle (12px + 28px + 8px = 48px). */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div[data-sidebar-collapsed="true"] [data-slot="sidebar.session.action"] button[class*="_newSession"] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="root"] > div[data-sidebar-collapsed="true"] [data-slot="sidebar.session.action"] button[class*="_newSession"] {
   left: 48px !important;
 }
 
 /* Hold the collapsed toggle and New Session icons hidden while the left sidebar
    finishes collapsing so fixed controls never flash across the sliding brand,
    then reveal both together with a subtle 4px slide + fade once settled. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div[data-sidebar-collapsed="true"][data-dsc-new-session-reveal="hidden"] [data-slot="sidebar.session.action"] button[class*="_newSession"],
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div[data-sidebar-collapsed="true"][data-dsc-new-session-reveal="hidden"] [data-slot="sidebar"] [class*="_logoRow"] [class*="_toggle"] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="root"] > div[data-sidebar-collapsed="true"][data-dsc-new-session-reveal="hidden"] [data-slot="sidebar.session.action"] button[class*="_newSession"],
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="root"] > div[data-sidebar-collapsed="true"][data-dsc-new-session-reveal="hidden"] [data-slot="sidebar"] [class*="_logoRow"] [class*="_toggle"] {
   opacity: 0 !important;
   visibility: hidden !important;
   pointer-events: none !important;
@@ -199,8 +199,8 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div[d
   transition: none !important;
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div[data-sidebar-collapsed="true"][data-dsc-new-session-reveal="visible"] [data-slot="sidebar.session.action"] button[class*="_newSession"],
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div[data-sidebar-collapsed="true"][data-dsc-new-session-reveal="visible"] [data-slot="sidebar"] [class*="_logoRow"] [class*="_toggle"] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="root"] > div[data-sidebar-collapsed="true"][data-dsc-new-session-reveal="visible"] [data-slot="sidebar.session.action"] button[class*="_newSession"],
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="root"] > div[data-sidebar-collapsed="true"][data-dsc-new-session-reveal="visible"] [data-slot="sidebar"] [class*="_logoRow"] [class*="_toggle"] {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
@@ -209,11 +209,11 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div[d
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div[data-sidebar-collapsed="true"][data-dsc-new-session-reveal="visible"] [data-slot="sidebar.session.action"] button[class*="_newSession"],
-  html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div[data-sidebar-collapsed="true"][data-dsc-new-session-reveal="visible"] [data-slot="sidebar"] [class*="_logoRow"] [class*="_toggle"],
-  html[data-windows-titlebar] body[data-dsh-deepclaude] [data-windows-menu],
-  html[data-windows-titlebar] body[data-dsh-deepclaude] .dsc-windows-menu-toggle,
-  html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_logoRow"] [class*="_brand"] {
+  html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="root"] > div[data-sidebar-collapsed="true"][data-dsc-new-session-reveal="visible"] [data-slot="sidebar.session.action"] button[class*="_newSession"],
+  html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="root"] > div[data-sidebar-collapsed="true"][data-dsc-new-session-reveal="visible"] [data-slot="sidebar"] [class*="_logoRow"] [class*="_toggle"],
+  html[data-windows-titlebar] body[data-dsh-ruinex] [data-windows-menu],
+  html[data-windows-titlebar] body[data-dsh-ruinex] .dsc-windows-menu-toggle,
+  html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_logoRow"] [class*="_brand"] {
     transition: none !important;
   }
 }
@@ -222,7 +222,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div[d
    The header itself is ALWAYS no-drag so ancestor drag regions can never
    swallow button clicks or trigger maximize/restore on double-click; only the
    strictly empty ::after strip (sized by mount.ts between controls) drags. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="conversation.header"] > header[data-dsc-header-band] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="conversation.header"] > header[data-dsc-header-band] {
   position: relative !important;
   box-sizing: border-box;
   min-height: var(--dsc-header-height, 32px) !important;
@@ -238,7 +238,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="conversation.h
 /* Zero-frame collapsed clearance floor: clears the fixed toggle (12..40px) and
    collapsed New Session icon (48..76px) on the frame the sidebar collapses,
    even before the geometry pass runs. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div:is([data-sidebar-collapsed], [data-sidebar-drawer]) [data-slot="conversation.header"] > header[data-dsc-header-band] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="root"] > div:is([data-sidebar-collapsed], [data-sidebar-drawer]) [data-slot="conversation.header"] > header[data-dsc-header-band] {
   --dsc-band-effective-pad-left: max(
     var(--dsc-band-pad-left, 14px),
     calc(48px + 28px - var(--dsc-shell-gutter, 6px) + 8px)
@@ -247,7 +247,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div:i
 
 /* Dedicated non-overlapping window drag handle strictly inside empty header
    space (never covers title, tabs, utilities, or corner controls). */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="conversation.header"] > header[data-dsc-header-band]::after {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="conversation.header"] > header[data-dsc-header-band]::after {
   content: "";
   position: absolute;
   top: 0;
@@ -259,13 +259,13 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="conversation.h
 }
 
 /* Blank sessions drop the header divider and fill so the hero canvas flows seamlessly to the card top. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="conversation.header"] > header[data-dsc-header-band="blank"] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="conversation.header"] > header[data-dsc-header-band="blank"] {
   background: transparent;
   border-bottom-color: transparent !important;
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="conversation.header"]:has(> header[data-dsc-header-band]),
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="conversation.header"]:has(> header[data-dsc-header-band]) [data-slot="conversation.session.header"] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="conversation.header"]:has(> header[data-dsc-header-band]),
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="conversation.header"]:has(> header[data-dsc-header-band]) [data-slot="conversation.session.header"] {
   border-bottom-color: transparent !important;
 }
 
@@ -273,7 +273,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="conversation.h
    region so Electron never swallows clicks. Avoid `*` universal descendant
    selectors here so Blink does not push these rules into the global universal
    bucket evaluated against every transcript node on every resize frame. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="conversation.header"] > header[data-dsc-header-band] :is(
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="conversation.header"] > header[data-dsc-header-band] :is(
   button,
   a,
   input,
@@ -287,28 +287,28 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="conversation.h
   -webkit-app-region: no-drag !important;
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band="inline"] [data-dsc-header-band-title] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-dsc-header-band="inline"] [data-dsc-header-band-title] {
   -webkit-app-region: no-drag !important;
 }
 
 /* Compact 24px seat in the 32px header: 4px inset on top, right and bottom,
    paired with a 7px radius (11px inner card radius - 4px inset) so the hover
    surface stays strictly concentric with the card's rounded top-right corner. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="conversation.header"] > header[data-dsc-header-band] .dsc-header-utility-button {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="conversation.header"] > header[data-dsc-header-band] .dsc-header-utility-button {
   width: 24px;
   height: 24px;
   border-radius: 7px;
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="conversation.header"] > header[data-dsc-header-band] .dsc-header-utility-button > svg {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="conversation.header"] > header[data-dsc-header-band] .dsc-header-utility-button > svg {
   width: 16px;
   height: 12.5px;
 }
 
 /* Utilities and corner always sit above the transparent tabs corridor (z-index: 3)
    in every mode (inline, wrapped, blank) so they remain reliably clickable. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-utilities],
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-corner] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-dsc-header-band] [data-dsc-header-band-utilities],
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-dsc-header-band] [data-dsc-header-band-corner] {
   position: relative;
   z-index: 4;
   flex: none;
@@ -316,7 +316,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [da
 }
 
 /* Inline mode: title stays in flex flow, capped left of the centred capsule. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band="inline"] [data-dsc-header-band-title] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-dsc-header-band="inline"] [data-dsc-header-band-title] {
   position: relative;
   z-index: 4;
   max-width: var(--dsc-band-max) !important;
@@ -328,7 +328,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band="inl
 
 /* Measured tabs corridor: absolute inside the centre card header, transparent
    to pointer & drag except on the painted capsule halves themselves. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band="inline"] [data-dsc-header-band-tabs] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-dsc-header-band="inline"] [data-dsc-header-band-tabs] {
   position: absolute !important;
   top: calc(var(--dsc-header-row-height, 32px) / 2) !important;
   left: var(--dsc-band-left) !important;
@@ -349,7 +349,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band="inl
   user-select: none;
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band-tabs] > :is([role="tablist"], [data-dsc-header-band-more]) {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-dsc-header-band-tabs] > :is([role="tablist"], [data-dsc-header-band-more]) {
   pointer-events: auto !important;
   -webkit-app-region: no-drag !important;
 }
@@ -357,7 +357,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band-tabs
 /* Narrow wrapped mode: Row 1 keeps title + utilities + corner aligned on the
    exact y = 20px axis with menu/WCO clearance; Row 2 gives the capsule the
    full width of the centre card. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="conversation.header"] > header[data-dsc-header-band="wrapped"] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="conversation.header"] > header[data-dsc-header-band="wrapped"] {
   display: flex !important;
   flex-wrap: wrap !important;
   align-items: center !important;
@@ -365,7 +365,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="conversation.h
   padding: 0 !important;
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band="wrapped"] [data-dsc-header-band-title] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-dsc-header-band="wrapped"] [data-dsc-header-band-title] {
   flex: 1 1 0 !important;
   min-width: 0 !important;
   max-width: none !important;
@@ -378,7 +378,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band="wra
   order: 1;
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band="wrapped"] [data-dsc-header-band-utilities] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-dsc-header-band="wrapped"] [data-dsc-header-band-utilities] {
   flex: none !important;
   height: var(--dsc-header-height, 32px);
   display: inline-flex;
@@ -388,7 +388,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band="wra
   order: 2;
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band="wrapped"] [data-dsc-header-band-corner] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-dsc-header-band="wrapped"] [data-dsc-header-band-corner] {
   flex: none !important;
   height: var(--dsc-header-height, 32px);
   display: inline-flex;
@@ -398,7 +398,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band="wra
   order: 3;
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band="wrapped"] [data-dsc-header-band-tabs] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-dsc-header-band="wrapped"] [data-dsc-header-band-tabs] {
   position: relative !important;
   top: auto !important;
   left: auto !important;
@@ -421,7 +421,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band="wra
   -webkit-app-region: no-drag !important;
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band="wrapped"] [data-dsc-header-band-tabs]::before {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-dsc-header-band="wrapped"] [data-dsc-header-band-tabs]::before {
   inset-block: 4px !important;
   left: 12px !important;
 }

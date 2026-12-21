@@ -73,8 +73,8 @@ function diagnosticElement(document: Document): HTMLElement {
   node.setAttribute('role', 'status')
   const zh = themeLanguageOf(document) === 'zh'
   node.textContent = zh
-    ? 'dsh-deepclaude: 无法识别当前 DSH 构建，主题以 token-only 模式运行。'
-    : 'dsh-deepclaude: unrecognized DSH build; running in token-only mode.'
+    ? 'dsh-ruinex: 无法识别当前 DSH 构建，主题以 token-only 模式运行。'
+    : 'dsh-ruinex: unrecognized DSH build; running in token-only mode.'
   Object.assign(node.style, {
     position: 'fixed',
     insetInlineStart: '50%',

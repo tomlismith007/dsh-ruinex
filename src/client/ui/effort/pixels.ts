@@ -1,8 +1,8 @@
 /**
  * The highest reasoning tier's pixel field.
  *
- * Adapted from the effort pixel field in dsh-claude-desktop-theme
- * (zanwei/claude-model-selector, MIT). The field is solved as square cells
+ * Adapted from the effort pixel field in zanwei/claude-model-selector (MIT).
+ * The field is solved as square cells
  * with a one-device-pixel gap, fades in from the left, and carries a
  * right-to-left sparkle so the strongest tier reads as a live surface rather
  * than a flat gradient. The palette comes from the theme tokens, so both

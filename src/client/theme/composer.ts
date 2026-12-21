@@ -1,7 +1,7 @@
 export const COMPOSER_STYLE_ATTRIBUTE = 'data-dsc-composer-style'
 
 /**
- * Claude-style geometry for the host-owned conversation composer.
+ * Compact workbench geometry for the host-owned conversation composer.
  *
  * The host keeps the editor, attachment rail, control slots and every send /
  * stop handler. Only the painted boxes move: the card becomes a transparent
@@ -9,15 +9,15 @@ export const COMPOSER_STYLE_ATTRIBUTE = 'data-dsc-composer-style'
  * sits below it as one compact line. No host node is moved or replaced.
  */
 export const COMPOSER_CSS = `
-body[data-dsh-deepclaude] [data-slot="conversation.composer.bar"] {
+body[data-dsh-ruinex] [data-slot="conversation.composer.bar"] {
   background: transparent;
   border: 0;
   border-radius: 0;
   box-shadow: none;
 }
 
-body[data-dsh-deepclaude] [data-slot="conversation.input.model"] button,
-body[data-dsh-deepclaude] [data-slot="conversation.input.permission"] button {
+body[data-dsh-ruinex] [data-slot="conversation.input.model"] button,
+body[data-dsh-ruinex] [data-slot="conversation.input.permission"] button {
   color: var(--dsc-text-secondary);
   font-family: var(--dsc-font-ui);
 }
@@ -26,12 +26,12 @@ body[data-dsh-deepclaude] [data-slot="conversation.input.permission"] button {
    column instead of pinning a width of its own, so the reply column and the
    input still share one edge after the host resizes. */
 
-body[data-dsh-deepclaude] [data-dsc-composer-root] {
+body[data-dsh-ruinex] [data-dsc-composer-root] {
   padding-bottom: var(--dsc-composer-bottom-gap);
   container: dsc-composer / inline-size;
 }
 
-body[data-dsh-deepclaude] [data-composer-card] {
+body[data-dsh-ruinex] [data-composer-card] {
   position: relative;
   box-sizing: border-box;
   width: 100%;
@@ -46,7 +46,7 @@ body[data-dsh-deepclaude] [data-composer-card] {
 }
 
 /* One editable face owns the border, fill and elevation. */
-body[data-dsh-deepclaude] [data-composer-card] > [class*="_scroll"] {
+body[data-dsh-ruinex] [data-composer-card] > [class*="_scroll"] {
   box-sizing: border-box;
   min-height: var(--dsc-composer-min-height);
   max-height: var(--dsh-composer-text-max-height, 336px);
@@ -64,12 +64,12 @@ body[data-dsh-deepclaude] [data-composer-card] > [class*="_scroll"] {
    surface behind the rail and the editor, and let each half draw only its own
    border: two separate boxes cast two shadows at their join and leave a
    hairline of the page between them. No host node is moved or replaced. */
-body[data-dsh-deepclaude] [data-composer-card]:has(> [data-slot="conversation.input.attachments"] > [class*="_rail"]) {
+body[data-dsh-ruinex] [data-composer-card]:has(> [data-slot="conversation.input.attachments"] > [class*="_rail"]) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
 
-body[data-dsh-deepclaude] [data-composer-card]:has(> [data-slot="conversation.input.attachments"] > [class*="_rail"])::before {
+body[data-dsh-ruinex] [data-composer-card]:has(> [data-slot="conversation.input.attachments"] > [class*="_rail"])::before {
   content: "";
   grid-area: 2 / 1 / 4 / 2;
   border-radius: var(--dsc-composer-radius);
@@ -79,11 +79,11 @@ body[data-dsh-deepclaude] [data-composer-card]:has(> [data-slot="conversation.in
 }
 
 /* An optional accessory keeps the first row, outside the painted surface. */
-body[data-dsh-deepclaude] [data-composer-card]:has(> [data-slot="conversation.input.attachments"] > [class*="_rail"]) > [class*="_accessory"] {
+body[data-dsh-ruinex] [data-composer-card]:has(> [data-slot="conversation.input.attachments"] > [class*="_rail"]) > [class*="_accessory"] {
   grid-area: 1 / 1;
 }
 
-body[data-dsh-deepclaude] [data-composer-card]:has(> [data-slot="conversation.input.attachments"] > [class*="_rail"]) > [data-slot="conversation.input.attachments"] > [class*="_rail"] {
+body[data-dsh-ruinex] [data-composer-card]:has(> [data-slot="conversation.input.attachments"] > [class*="_rail"]) > [data-slot="conversation.input.attachments"] > [class*="_rail"] {
   grid-area: 2 / 1;
   box-sizing: border-box;
   min-width: 0;
@@ -96,7 +96,7 @@ body[data-dsh-deepclaude] [data-composer-card]:has(> [data-slot="conversation.in
   box-shadow: none;
 }
 
-body[data-dsh-deepclaude] [data-composer-card]:has(> [data-slot="conversation.input.attachments"] > [class*="_rail"]) > [class*="_scroll"] {
+body[data-dsh-ruinex] [data-composer-card]:has(> [data-slot="conversation.input.attachments"] > [class*="_rail"]) > [class*="_scroll"] {
   grid-area: 3 / 1;
   border-top: 0;
   border-radius: 0 0 var(--dsc-composer-radius) var(--dsc-composer-radius);
@@ -104,7 +104,7 @@ body[data-dsh-deepclaude] [data-composer-card]:has(> [data-slot="conversation.in
   box-shadow: none;
 }
 
-body[data-dsh-deepclaude] [data-composer-card] [class*="_input"] {
+body[data-dsh-ruinex] [data-composer-card] [class*="_input"] {
   box-sizing: border-box;
   min-height: 24px;
   padding: 0 30px 0 0;
@@ -116,7 +116,7 @@ body[data-dsh-deepclaude] [data-composer-card] [class*="_input"] {
   outline: none;
 }
 
-body[data-dsh-deepclaude] [data-composer-card] [class*="_placeholder"] {
+body[data-dsh-ruinex] [data-composer-card] [class*="_placeholder"] {
   inset: 0 30px auto 0;
   padding: 0;
   color: var(--dsc-text-placeholder);
@@ -128,7 +128,7 @@ body[data-dsh-deepclaude] [data-composer-card] [class*="_placeholder"] {
   text-overflow: ellipsis;
 }
 
-body[data-dsh-deepclaude] [data-composer-card] :is(
+body[data-dsh-ruinex] [data-composer-card] :is(
   [class*="_input"][aria-disabled="true"],
   [class*="_inputDisabled"]
 ) {
@@ -137,29 +137,29 @@ body[data-dsh-deepclaude] [data-composer-card] :is(
 }
 
 /* The editor owns the focus face. Menus inside the card do not leave it lit. */
-body[data-dsh-deepclaude] [data-composer-card]:has([class*="_input"]:focus) > [class*="_scroll"] {
+body[data-dsh-ruinex] [data-composer-card]:has([class*="_input"]:focus) > [class*="_scroll"] {
   border-color: var(--dsc-border-strong);
 }
 
 /* With attachments the cap above the editor carries the same focus face. */
-body[data-dsh-deepclaude] [data-composer-card]:has([class*="_input"]:focus) > [data-slot="conversation.input.attachments"] > [class*="_rail"] {
+body[data-dsh-ruinex] [data-composer-card]:has([class*="_input"]:focus) > [data-slot="conversation.input.attachments"] > [class*="_rail"] {
   border-color: var(--dsc-border-strong);
 }
 
-body[data-dsh-deepclaude] [data-composer-card][class*="_cardWorkspaceTrigger"]::after {
+body[data-dsh-ruinex] [data-composer-card][class*="_cardWorkspaceTrigger"]::after {
   content: none;
 }
 
-body[data-dsh-deepclaude] [data-composer-card][class*="_cardWorkspaceTrigger"] > [class*="_scroll"] {
+body[data-dsh-ruinex] [data-composer-card][class*="_cardWorkspaceTrigger"] > [class*="_scroll"] {
   border-style: dashed;
 }
 
-body[data-dsh-deepclaude] [data-composer-card][class*="_cardWorkspaceTrigger"] > [data-slot="conversation.input.attachments"] > [class*="_rail"] {
+body[data-dsh-ruinex] [data-composer-card][class*="_cardWorkspaceTrigger"] > [data-slot="conversation.input.attachments"] > [class*="_rail"] {
   border-style: dashed;
 }
 
 /* The row is a layout line, not another card. */
-body[data-dsh-deepclaude] [data-composer-card] > [class*="_row"] {
+body[data-dsh-ruinex] [data-composer-card] > [class*="_row"] {
   box-sizing: border-box;
   /* Used by the shared attachment surface; ignored by the plain flex card. */
   grid-area: 4 / 1;
@@ -182,7 +182,7 @@ body[data-dsh-deepclaude] [data-composer-card] > [class*="_row"] {
   line-height: 20px;
 }
 
-body[data-dsh-deepclaude] [data-composer-card] > [class*="_row"] :is(
+body[data-dsh-ruinex] [data-composer-card] > [class*="_row"] :is(
   [class*="_tools"],
   [class*="_modes"],
   [class*="_trailing"],
@@ -193,36 +193,36 @@ body[data-dsh-deepclaude] [data-composer-card] > [class*="_row"] :is(
   min-width: 0;
 }
 
-body[data-dsh-deepclaude] [data-composer-card] > [class*="_row"] [class*="_tools"] {
+body[data-dsh-ruinex] [data-composer-card] > [class*="_row"] [class*="_tools"] {
   flex: none;
 }
 
-body[data-dsh-deepclaude] [data-composer-card] > [class*="_row"] [class*="_modes"] {
+body[data-dsh-ruinex] [data-composer-card] > [class*="_row"] [class*="_modes"] {
   display: inline-flex;
 }
 
-body[data-dsh-deepclaude] [data-composer-card] > [class*="_row"] [class*="_trailing"] {
+body[data-dsh-ruinex] [data-composer-card] > [class*="_row"] [class*="_trailing"] {
   flex: 0 1 auto;
   margin-left: auto;
 }
 
-body[data-dsh-deepclaude] [data-composer-card] > [class*="_row"] [class*="_standardControls"] {
+body[data-dsh-ruinex] [data-composer-card] > [class*="_row"] [class*="_standardControls"] {
   flex: 1 1 auto;
   min-width: 0;
 }
 
-body[data-dsh-deepclaude] [data-dsc-context-seat] [data-composer-card] > [class*="_row"] [class*="_trailing"] {
+body[data-dsh-ruinex] [data-dsc-context-seat] [data-composer-card] > [class*="_row"] [class*="_trailing"] {
   margin-right: var(--dsc-context-reserve);
 }
 
 /* The model seat owns both values; a host that also publishes an effort seat
    must not draw the same control twice. */
-body[data-dsh-deepclaude] [data-composer-card]:has([data-dsc-model-host]) [data-slot="conversation.input.effort"] {
+body[data-dsh-ruinex] [data-composer-card]:has([data-dsc-model-host]) [data-slot="conversation.input.effort"] {
   display: none !important;
 }
 
 /* Host controls on the line share one 20px chip and one warm hover step. */
-body[data-dsh-deepclaude] [data-composer-card] > [class*="_row"] :is(
+body[data-dsh-ruinex] [data-composer-card] > [class*="_row"] :is(
   [class*="_tools"] > button:not([class*="_primary"]),
   [class*="_modes"] > button,
   [class*="_modes"] > * > button,
@@ -242,7 +242,7 @@ body[data-dsh-deepclaude] [data-composer-card] > [class*="_row"] :is(
   transition: background-color 120ms ease, color 120ms ease;
 }
 
-body[data-dsh-deepclaude] [data-composer-card] > [class*="_row"] :is(
+body[data-dsh-ruinex] [data-composer-card] > [class*="_row"] :is(
   [class*="_tools"] > button:not([class*="_primary"]),
   [class*="_modes"] > button,
   [class*="_modes"] > * > button,
@@ -253,7 +253,7 @@ body[data-dsh-deepclaude] [data-composer-card] > [class*="_row"] :is(
   color: var(--dsc-text);
 }
 
-body[data-dsh-deepclaude] [data-composer-card] > [class*="_row"] :is(
+body[data-dsh-ruinex] [data-composer-card] > [class*="_row"] :is(
   [class*="_tools"] > button:not([class*="_primary"]),
   [class*="_modes"] > button,
   [class*="_modes"] > * > button,
@@ -265,7 +265,7 @@ body[data-dsh-deepclaude] [data-composer-card] > [class*="_row"] :is(
 }
 
 /* The add control stays on the row, immediately before the permission seat. */
-body[data-dsh-deepclaude] [data-composer-card] > [class*="_row"] [class*="_tools"] > button[class*="_add"] {
+body[data-dsh-ruinex] [data-composer-card] > [class*="_row"] [class*="_tools"] > button[class*="_add"] {
   position: static;
   display: inline-flex;
   flex: none;
@@ -281,18 +281,18 @@ body[data-dsh-deepclaude] [data-composer-card] > [class*="_row"] [class*="_tools
   color: var(--dsc-text-secondary);
 }
 
-body[data-dsh-deepclaude] [data-composer-card] > [class*="_row"] button[class*="_add"]:hover:not(:disabled) {
+body[data-dsh-ruinex] [data-composer-card] > [class*="_row"] button[class*="_add"]:hover:not(:disabled) {
   background: var(--dsc-hover);
   color: var(--dsc-text);
 }
 
-body[data-dsh-deepclaude] [data-composer-card] > [class*="_row"] button[class*="_add"] svg {
+body[data-dsh-ruinex] [data-composer-card] > [class*="_row"] button[class*="_add"] svg {
   width: 14px;
   height: 14px;
 }
 
 /* Send / stop are return-style glyphs inside the input surface, never pills. */
-body[data-dsh-deepclaude] [data-composer-card] button[class*="_primary"] {
+body[data-dsh-ruinex] [data-composer-card] button[class*="_primary"] {
   position: absolute;
   right: var(--dsc-composer-padding-inline);
   bottom: calc(
@@ -318,21 +318,21 @@ body[data-dsh-deepclaude] [data-composer-card] button[class*="_primary"] {
   transition: background-color 120ms ease, color 120ms ease;
 }
 
-body[data-dsh-deepclaude] [data-composer-card] button[class*="_primary"]:hover:not(:disabled) {
+body[data-dsh-ruinex] [data-composer-card] button[class*="_primary"]:hover:not(:disabled) {
   background: var(--dsc-hover);
   color: var(--dsc-text);
 }
 
-body[data-dsh-deepclaude] [data-composer-card] button[class*="_primary"]:disabled {
+body[data-dsh-ruinex] [data-composer-card] button[class*="_primary"]:disabled {
   background: transparent;
   opacity: 0.35;
 }
 
-body[data-dsh-deepclaude] [data-composer-card] button[class*="_primary"] svg {
+body[data-dsh-ruinex] [data-composer-card] button[class*="_primary"] svg {
   display: none;
 }
 
-body[data-dsh-deepclaude] [data-composer-card] button[class*="_primary"]:not(:has(rect))::after {
+body[data-dsh-ruinex] [data-composer-card] button[class*="_primary"]:not(:has(rect))::after {
   content: "";
   width: 16px;
   height: 16px;
@@ -341,7 +341,7 @@ body[data-dsh-deepclaude] [data-composer-card] button[class*="_primary"]:not(:ha
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4.5V8A2 2 0 0 1 10 10H3.5M6.5 7L3.5 10L6.5 13'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
-body[data-dsh-deepclaude] [data-composer-card] button[class*="_primary"]:has(rect)::before {
+body[data-dsh-ruinex] [data-composer-card] button[class*="_primary"]:has(rect)::before {
   content: "";
   width: 16px;
   height: 16px;
@@ -351,7 +351,7 @@ body[data-dsh-deepclaude] [data-composer-card] button[class*="_primary"]:has(rec
   corner-shape: round;
 }
 
-body[data-dsh-deepclaude] [data-composer-card] button[class*="_primary"]:has(rect)::after {
+body[data-dsh-ruinex] [data-composer-card] button[class*="_primary"]:has(rect)::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -363,20 +363,20 @@ body[data-dsh-deepclaude] [data-composer-card] button[class*="_primary"]:has(rec
 }
 
 /* A draft entered during a running turn exposes both stop and send. */
-body[data-dsh-deepclaude] [data-composer-card] button[class*="_primary"]:has(+ button[class*="_primary"]) {
+body[data-dsh-ruinex] [data-composer-card] button[class*="_primary"]:has(+ button[class*="_primary"]) {
   right: calc(var(--dsc-composer-padding-inline) + var(--dsc-send-size) + 6px);
 }
 
-body[data-dsh-deepclaude] [data-composer-card]:has(button[class*="_primary"] + button[class*="_primary"]) [class*="_input"] {
+body[data-dsh-ruinex] [data-composer-card]:has(button[class*="_primary"] + button[class*="_primary"]) [class*="_input"] {
   padding-right: 60px;
 }
 
-body[data-dsh-deepclaude] [data-composer-card]:has(button[class*="_primary"] + button[class*="_primary"]) [class*="_placeholder"] {
+body[data-dsh-ruinex] [data-composer-card]:has(button[class*="_primary"] + button[class*="_primary"]) [class*="_placeholder"] {
   right: 60px;
 }
 
 /* Host statistics and context meter sit on the same line as the card controls. */
-body[data-dsh-deepclaude] [data-composer-dock] {
+body[data-dsh-ruinex] [data-composer-dock] {
   position: absolute;
   left: 50%;
   bottom: var(--dsc-composer-bottom-gap);
@@ -404,11 +404,11 @@ body[data-dsh-deepclaude] [data-composer-dock] {
   transition: opacity 100ms ease;
 }
 
-body[data-dsh-deepclaude] [data-dsc-layout-ready] [data-composer-dock] {
+body[data-dsh-ruinex] [data-dsc-layout-ready] [data-composer-dock] {
   opacity: 1;
 }
 
-body[data-dsh-deepclaude] [data-composer-dock] > :is(
+body[data-dsh-ruinex] [data-composer-dock] > :is(
   [data-dsc-dock-item],
   [data-dsc-dock-context],
   [data-slot="conversation.input.context"],
@@ -417,7 +417,7 @@ body[data-dsh-deepclaude] [data-composer-dock] > :is(
   pointer-events: auto;
 }
 
-body[data-dsh-deepclaude] [data-composer-dock] > [data-dsc-dock-item] {
+body[data-dsh-ruinex] [data-composer-dock] > [data-dsc-dock-item] {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -426,7 +426,7 @@ body[data-dsh-deepclaude] [data-composer-dock] > [data-dsc-dock-item] {
 }
 
 /* The context meter is the row's final seat, after the model/effort pair. */
-body[data-dsh-deepclaude] [data-composer-dock] > :is(
+body[data-dsh-ruinex] [data-composer-dock] > :is(
   [data-dsc-dock-context],
   [data-slot="conversation.input.context"],
   [data-dsc-context-host]
@@ -444,13 +444,13 @@ body[data-dsh-deepclaude] [data-composer-dock] > :is(
   transform: translateY(-50%);
 }
 
-body[data-dsh-deepclaude] [data-composer-dock] :is(span, button, [class*="_trigger"]) {
+body[data-dsh-ruinex] [data-composer-dock] :is(span, button, [class*="_trigger"]) {
   color: var(--dsc-text-secondary);
   font-size: 12px;
   line-height: 20px;
 }
 
-body[data-dsh-deepclaude] [data-composer-dock] :is(button, [class*="_trigger"]) {
+body[data-dsh-ruinex] [data-composer-dock] :is(button, [class*="_trigger"]) {
   box-sizing: border-box;
   height: var(--dsc-chip-height);
   padding: 0 6px;
@@ -458,11 +458,11 @@ body[data-dsh-deepclaude] [data-composer-dock] :is(button, [class*="_trigger"]) 
   transition: background-color 120ms ease;
 }
 
-body[data-dsh-deepclaude] [data-composer-dock] :is(button, [class*="_trigger"]):hover {
+body[data-dsh-ruinex] [data-composer-dock] :is(button, [class*="_trigger"]):hover {
   background: var(--dsc-hover);
 }
 
-body[data-dsh-deepclaude] [data-composer-dock] [class*="_trigger"] > span {
+body[data-dsh-ruinex] [data-composer-dock] [class*="_trigger"] > span {
   font-size: 0;
 }
 
@@ -477,7 +477,7 @@ body[data-dsh-deepclaude] [data-composer-dock] [class*="_trigger"] > span {
    land on its right edge. The clearance is subtracted rather than assumed, so a
    narrow window — where the host shrinks the card before the row — keeps the
    two boxes equal. */
-body[data-dsh-deepclaude] [data-slot="main.conversation"] [class*="_heroWorkspaceRow"] {
+body[data-dsh-ruinex] [data-slot="main.conversation"] [class*="_heroWorkspaceRow"] {
   box-sizing: border-box;
   align-items: center;
   gap: 2px;
@@ -491,11 +491,11 @@ body[data-dsh-deepclaude] [data-slot="main.conversation"] [class*="_heroWorkspac
 /* The row is a flex line of host seats, not a wrapping bar: a long workspace
    name gives way inside its own chip (the host ellipsises the label) instead of
    pushing the preset and the branch past the card's right edge. */
-body[data-dsh-deepclaude] [data-slot="main.conversation"] [class*="_heroWorkspaceRow"] > * {
+body[data-dsh-ruinex] [data-slot="main.conversation"] [class*="_heroWorkspaceRow"] > * {
   min-width: 0;
 }
 
-body[data-dsh-deepclaude] [data-slot="main.conversation"] [class*="_heroWorkspaceRow"] button {
+body[data-dsh-ruinex] [data-slot="main.conversation"] [class*="_heroWorkspaceRow"] button {
   box-sizing: border-box;
   height: var(--dsc-chip-height);
   min-height: var(--dsc-chip-height);
@@ -507,8 +507,8 @@ body[data-dsh-deepclaude] [data-slot="main.conversation"] [class*="_heroWorkspac
   font: 500 13px/20px var(--dsc-font-ui);
 }
 
-body[data-dsh-deepclaude] [data-slot="main.conversation"] [class*="_heroWorkspaceRow"] button:hover,
-body[data-dsh-deepclaude] [data-slot="main.conversation"] [class*="_heroWorkspaceRow"] button[aria-expanded="true"] {
+body[data-dsh-ruinex] [data-slot="main.conversation"] [class*="_heroWorkspaceRow"] button:hover,
+body[data-dsh-ruinex] [data-slot="main.conversation"] [class*="_heroWorkspaceRow"] button[aria-expanded="true"] {
   background: var(--dsc-hover);
   color: var(--dsc-text);
 }
@@ -519,16 +519,16 @@ body[data-dsh-deepclaude] [data-slot="main.conversation"] [class*="_heroWorkspac
    group on the bottom edge, which is the layout the reference gives a new
    session. The chain outlet renders the fallback through a display: contents
    wrapper, so the hero block is a direct flex item of the seat. */
-body[data-dsh-deepclaude] [data-phase="hero"] [data-conversation-scroll] {
+body[data-dsh-ruinex] [data-phase="hero"] [data-conversation-scroll] {
   justify-content: flex-start;
 }
 
-body[data-dsh-deepclaude] [data-phase="hero"] [data-composer-seat] {
+body[data-dsh-ruinex] [data-phase="hero"] [data-composer-seat] {
   flex: 1 1 auto;
   min-height: 0;
 }
 
-body[data-dsh-deepclaude] [data-phase="hero"] [class*="_composerHero"] {
+body[data-dsh-ruinex] [data-phase="hero"] [class*="_composerHero"] {
   flex: 1 1 auto;
   min-height: 0;
   justify-content: flex-end;
@@ -537,7 +537,7 @@ body[data-dsh-deepclaude] [data-phase="hero"] [class*="_composerHero"] {
 
 /* HeroShell is always the block's first child: size it to its greeting and let
    the auto margin above the Composer absorb the rest. */
-body[data-dsh-deepclaude] [data-phase="hero"] [class*="_composerHero"] > :first-child {
+body[data-dsh-ruinex] [data-phase="hero"] [class*="_composerHero"] > :first-child {
   box-sizing: border-box;
   height: auto;
   margin-bottom: auto;
@@ -554,41 +554,41 @@ body[data-dsh-deepclaude] [data-phase="hero"] [class*="_composerHero"] > :first-
 }
 
 @media (max-width: 980px) {
-  body[data-dsh-deepclaude] [data-composer-dock] > [data-dsc-dock-item] {
+  body[data-dsh-ruinex] [data-composer-dock] > [data-dsc-dock-item] {
     display: none;
   }
 
-  body[data-dsh-deepclaude] [data-composer-dock] [data-composer-stat] {
+  body[data-dsh-ruinex] [data-composer-dock] [data-composer-stat] {
     display: none !important;
   }
 }
 
 @container dsc-composer (max-width: 700px) {
-  body[data-dsh-deepclaude] [data-composer-dock] > [data-dsc-dock-item] {
+  body[data-dsh-ruinex] [data-composer-dock] > [data-dsc-dock-item] {
     display: none;
   }
 
-  body[data-dsh-deepclaude] [data-composer-dock] [data-composer-stat] {
+  body[data-dsh-ruinex] [data-composer-dock] [data-composer-stat] {
     display: none !important;
   }
 }
 
 @container dsc-composer (max-width: 420px) {
-  body[data-dsh-deepclaude] [data-slot="conversation.input.permission"] :is(
+  body[data-dsh-ruinex] [data-slot="conversation.input.permission"] :is(
     [class*="_triggerLabel"],
     [class*="_chevron"]
   ) {
     display: none;
   }
 
-  body[data-dsh-deepclaude] [data-slot="conversation.input.permission"] button {
+  body[data-dsh-ruinex] [data-slot="conversation.input.permission"] button {
     gap: 0;
     padding-inline: 5px;
   }
 }
 
 @container dsc-composer (max-width: 300px) {
-  body[data-dsh-deepclaude] [data-composer-dock] > :is(
+  body[data-dsh-ruinex] [data-composer-dock] > :is(
     [data-dsc-dock-context],
     [data-slot="conversation.input.context"],
     [data-dsc-context-host]
@@ -596,31 +596,31 @@ body[data-dsh-deepclaude] [data-phase="hero"] [class*="_composerHero"] > :first-
     display: none;
   }
 
-  body[data-dsh-deepclaude][data-dsc-context-seat] [data-composer-card] > [class*="_row"] [class*="_trailing"] {
+  body[data-dsh-ruinex][data-dsc-context-seat] [data-composer-card] > [class*="_row"] [class*="_trailing"] {
     margin-right: 0;
   }
 }
 
 @media (max-width: 760px) {
-  body[data-dsh-deepclaude] [data-composer-card] {
+  body[data-dsh-ruinex] [data-composer-card] {
     max-width: 100%;
   }
 
-  body[data-dsh-deepclaude] [data-composer-card] > [class*="_row"] {
+  body[data-dsh-ruinex] [data-composer-card] > [class*="_row"] {
     padding-inline: 2px;
   }
 
-  body[data-dsh-deepclaude] [data-composer-card] > [class*="_row"] [class*="_standardControls"] {
+  body[data-dsh-ruinex] [data-composer-card] > [class*="_row"] [class*="_standardControls"] {
     min-width: 0;
     flex-shrink: 1;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  body[data-dsh-deepclaude] [data-composer-card] > [class*="_scroll"],
-  body[data-dsh-deepclaude] [data-composer-card] button[class*="_primary"],
-  body[data-dsh-deepclaude] [data-composer-dock],
-  body[data-dsh-deepclaude] [data-composer-dock] :is(button, [class*="_trigger"]) {
+  body[data-dsh-ruinex] [data-composer-card] > [class*="_scroll"],
+  body[data-dsh-ruinex] [data-composer-card] button[class*="_primary"],
+  body[data-dsh-ruinex] [data-composer-dock],
+  body[data-dsh-ruinex] [data-composer-dock] :is(button, [class*="_trigger"]) {
     transition: none;
   }
 }

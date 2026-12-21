@@ -22,7 +22,7 @@ function rect(left: number, top: number, width: number, height: number): DOMRect
 
 function createWorkbenchDom() {
   const dom = new JSDOM(
-    `<!doctype html><html data-windows-titlebar="true" style="--dsh-windows-titlebar-height:40px"><head></head><body data-dsh-deepclaude="true">
+    `<!doctype html><html data-windows-titlebar="true" style="--dsh-windows-titlebar-height:40px"><head></head><body data-dsh-ruinex="true">
       <div data-windows-menu style="left:48px"></div>
       <div data-slot="root"><div class="mP3x-q_frame">
         <div class="mP3x-q_sidebarCol">

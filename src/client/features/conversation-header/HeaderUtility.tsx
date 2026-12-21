@@ -26,16 +26,16 @@ const COPY: Record<ThemeLanguage, {
   readonly openSettings: string
 }> = {
   zh: {
-    label: 'DeepClaude 插件状态',
-    title: 'DeepClaude',
+    label: 'Ruinex 插件状态',
+    title: 'Ruinex',
     toggleLabel: '启用插件',
     active: '已启用',
     paused: '已暂停',
     openSettings: '打开插件设置',
   },
   en: {
-    label: 'DeepClaude plugin status',
-    title: 'DeepClaude',
+    label: 'Ruinex plugin status',
+    title: 'Ruinex',
     toggleLabel: 'Enable plugin',
     active: 'Enabled',
     paused: 'Paused',

@@ -94,7 +94,7 @@ if (watch) {
     await buildContext.watch()
   }
   await copyStaticAssets()
-  console.log('dsh-deepclaude: watching client and host builds')
+  console.log('dsh-ruinex: watching client and host builds')
 } else {
   await Promise.all(configs.map(config => build(config)))
   await copyStaticAssets()

@@ -4,8 +4,8 @@ import { Context } from 'file:///D:/dsh/resources/app.asar/dsh/node_modules/@dee
 import * as persistence from 'file:///D:/dsh/resources/app.asar/dsh/node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/index.js'
 import { apply } from '../../lib/index.js'
 
-const home = 'D:\\dsh-deepclaude\\.scratch\\warm-home'
-const cachePath = join(home, 'cache', 'dsh-deepclaude', 'usage-v2.json')
+const home = 'D:\\dsh-ruinex\\.scratch\\warm-home'
+const cachePath = join(home, 'cache', 'dsh-ruinex', 'usage-v2.json')
 rmSync(home, { recursive: true, force: true })
 process.env.DSH_HOME = home
 
@@ -43,7 +43,7 @@ function host() {
 
 const first = host()
 const firstStart = performance.now()
-const firstResponse = await first.route.fetch(new Request('http://localhost/api/dsc-usage'))
+const firstResponse = await first.route.fetch(new Request('http://localhost/api/dsh-ruinex/usage'))
 const firstBody = await firstResponse.json()
 console.log(`cold ${(performance.now() - firstStart).toFixed(0)}ms tokens=${firstBody.totals.tokens} workspaces=${firstBody.workspaces.length}`)
 first.dispose()
@@ -51,7 +51,7 @@ console.log(`cache ${existsSync(cachePath) ? `${(statSync(cachePath).size / 1024
 
 const second = host()
 const secondStart = performance.now()
-const secondResponse = await second.route.fetch(new Request('http://localhost/api/dsc-usage'))
+const secondResponse = await second.route.fetch(new Request('http://localhost/api/dsh-ruinex/usage'))
 const secondBody = await secondResponse.json()
 console.log(`warm ${(performance.now() - secondStart).toFixed(0)}ms tokens=${secondBody.totals.tokens} pending=${secondBody.pending}`)
 second.dispose()

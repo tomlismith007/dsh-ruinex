@@ -28,7 +28,7 @@ const context = {
 }
 apply(context)
 const start = performance.now()
-const response = await route.fetch(new Request('http://localhost/api/dsc-usage'))
+const response = await route.fetch(new Request('http://localhost/api/dsh-ruinex/usage'))
 const body = await response.json()
 console.log(`real warm ${(performance.now() - start).toFixed(0)}ms tokens=${body.totals.tokens} pending=${body.pending}`)
 for (const disposer of disposers.splice(0).reverse()) disposer()

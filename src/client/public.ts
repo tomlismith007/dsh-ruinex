@@ -7,7 +7,7 @@
  * feature — or its own subset — against a document it owns:
  *
  * ```ts
- * import { activateTheme, FEATURES } from 'dsh-deepclaude/client-api'
+ * import { activateTheme, FEATURES } from 'dsh-ruinex/client-api'
  *
  * const detach = activateTheme({ effect() {} }, {
  *   document,
@@ -31,9 +31,9 @@ export { ALWAYS_ON_VISUAL_FEATURE_IDS, BASE_FEATURES, FEATURES, VISUAL_FEATURES 
 export { mountModelPicker } from './features/composer-model/external.ts'
 export type { ModelPickerMountOptions } from './features/composer-model/external.ts'
 export type {
-  DeepClaudeControlsApi,
-  DeepClaudeControlId,
-  DeepClaudeControlMountMap,
+  RuinexControlsApi,
+  RuinexControlId,
+  RuinexControlMountMap,
 } from './core/external-controls.ts'
 export type { HostServices } from './contracts/host.ts'
 export type { SettingsSnapshot } from './contracts/settings.ts'

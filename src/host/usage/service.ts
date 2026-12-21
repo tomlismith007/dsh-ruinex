@@ -418,7 +418,7 @@ export function resolveUsageCachePath(
     typeof configured === 'string' && configured.trim().length > 0
       ? resolve(expandHome(configured.trim(), home))
       : join(home, '.dsh')
-  return join(root, 'cache', 'dsh-deepclaude', `usage-v${USAGE_VERSION}.json`)
+  return join(root, 'cache', 'dsh-ruinex', `usage-v${USAGE_VERSION}.json`)
 }
 
 export interface UsageMountOptions {

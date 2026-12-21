@@ -30,7 +30,7 @@ const LAYOUT_STYLE = `
    Host anchors stamped onto data-slot="conversation.session.header" (including
    data-slot="conversation.session.header.utilities" and corner) keep every rule
    in Blink's O(1) attribute hash bucket instead of universal :has() selectors. */
-body[data-dsh-deepclaude] [data-slot="conversation.header"] > header {
+body[data-dsh-ruinex] [data-slot="conversation.header"] > header {
   display: flex;
   width: 100%;
   box-sizing: border-box;
@@ -41,29 +41,29 @@ body[data-dsh-deepclaude] [data-slot="conversation.header"] > header {
   border-bottom: 1px solid var(--dsc-border);
 }
 
-body[data-dsh-deepclaude] [data-dsc-conv-container] {
+body[data-dsh-ruinex] [data-dsc-conv-container] {
   container: dsc-conversation / inline-size;
 }
 
-body[data-dsh-deepclaude] [data-dsc-conv-leading] {
+body[data-dsh-ruinex] [data-dsc-conv-leading] {
   display: contents;
 }
 
-body[data-dsh-deepclaude] [data-dsc-conv-title-row] {
+body[data-dsh-ruinex] [data-dsc-conv-title-row] {
   display: contents;
 }
 
-body[data-dsh-deepclaude] [data-dsc-conv-title] {
+body[data-dsh-ruinex] [data-dsc-conv-title] {
   flex: 0 1 auto;
   min-width: 0;
 }
 
-body[data-dsh-deepclaude] [data-dsc-conv-utilities] {
+body[data-dsh-ruinex] [data-dsc-conv-utilities] {
   order: 3;
   margin-left: auto;
 }
 
-body[data-dsh-deepclaude] [data-dsc-conv-corner] {
+body[data-dsh-ruinex] [data-dsc-conv-corner] {
   order: 4;
   margin-left: 0;
   margin-right: 0;
@@ -72,11 +72,11 @@ body[data-dsh-deepclaude] [data-dsc-conv-corner] {
 /* The host hides the utilities and the tabs on a blank session, so the corner
    is the only cell in the title row. Restore the trailing pin while nothing
    precedes the corner. */
-body[data-dsh-deepclaude] [data-dsc-conv-corner="solo"] {
+body[data-dsh-ruinex] [data-dsc-conv-corner="solo"] {
   margin-left: auto;
 }
 
-body[data-dsh-deepclaude] [data-dsc-conv-tabs] {
+body[data-dsh-ruinex] [data-dsc-conv-tabs] {
   display: flex;
   order: 2;
   flex: 0 0 auto;
@@ -90,11 +90,11 @@ body[data-dsh-deepclaude] [data-dsc-conv-tabs] {
   scrollbar-width: none;
 }
 
-body[data-dsh-deepclaude] [data-dsc-conv-tabs] > [role="tablist"] {
+body[data-dsh-ruinex] [data-dsc-conv-tabs] > [role="tablist"] {
   gap: 16px;
 }
 
-body[data-dsh-deepclaude] [data-dsc-conv-tabs]::-webkit-scrollbar {
+body[data-dsh-ruinex] [data-dsc-conv-tabs]::-webkit-scrollbar {
   display: none;
 }
 
@@ -103,7 +103,7 @@ body[data-dsh-deepclaude] [data-dsc-conv-tabs]::-webkit-scrollbar {
    Conversation / Trajectory pair; below this width the host collapses to one
    tab rather than overflowing the header. */
 @container dsc-conversation (min-width: 900px) {
-  body[data-dsh-deepclaude] [data-dsc-conv-tabs] {
+  body[data-dsh-ruinex] [data-dsc-conv-tabs] {
     width: 320px;
     flex-basis: 320px;
   }
@@ -115,7 +115,7 @@ const UTILITY_STYLE = `
    anchor is display: contents, so its children are the corner's flex items.
    Pin the visual order instead of the append order: the host control keeps the
    trailing edge in both states. */
-body[data-dsh-deepclaude] [data-slot="conversation.session.header.corner"] > [data-dsc-header-host] {
+body[data-dsh-ruinex] [data-slot="conversation.session.header.corner"] > [data-dsc-header-host] {
   order: -2;
 }
 

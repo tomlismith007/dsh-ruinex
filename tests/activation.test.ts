@@ -52,14 +52,14 @@ test('activation publishes both root markers and teardown restores the stock doc
 
   apply(harness.ctx, { document, logger: harness.logger })
 
-  assert.equal(document.body.getAttribute('data-dsh-deepclaude'), 'true')
+  assert.equal(document.body.getAttribute('data-dsh-ruinex'), 'true')
   assert.equal(document.body.getAttribute('data-dsc-theme'), 'true')
   assert.equal(document.body.getAttribute('data-ds-dark-theme'), 'true')
   assert.equal(document.querySelector('#host'), hostNode)
 
   harness.dispose()
 
-  assert.equal(document.body.hasAttribute('data-dsh-deepclaude'), false)
+  assert.equal(document.body.hasAttribute('data-dsh-ruinex'), false)
   assert.equal(document.body.hasAttribute('data-dsc-theme'), false)
   assert.equal(document.body.getAttribute('data-ds-dark-theme'), 'true')
   assert.equal(document.querySelector('#host'), hostNode)
@@ -92,12 +92,12 @@ test('a failing feature does not prevent later features from installing and clea
 
   assert.deepEqual(events, ['failing', 'working'])
   assert.equal(harness.errors.length, 1)
-  assert.equal(document.body.getAttribute('data-dsh-deepclaude'), 'true')
+  assert.equal(document.body.getAttribute('data-dsh-ruinex'), 'true')
 
   dispose()
 
   assert.deepEqual(events, ['failing', 'working', 'working:stop'])
-  assert.equal(document.body.hasAttribute('data-dsh-deepclaude'), false)
+  assert.equal(document.body.hasAttribute('data-dsh-ruinex'), false)
 })
 
 test('feature cleanup runs before the root markers are removed', () => {
@@ -110,7 +110,7 @@ test('feature cleanup runs before the root markers are removed', () => {
       id: 'cleanup-order',
       install(env) {
         env.cleanup.add(() => {
-          markerDuringCleanup = document.body.hasAttribute('data-dsh-deepclaude')
+          markerDuringCleanup = document.body.hasAttribute('data-dsh-ruinex')
         })
       },
     }],
@@ -120,7 +120,7 @@ test('feature cleanup runs before the root markers are removed', () => {
   dispose()
 
   assert.equal(markerDuringCleanup, true)
-  assert.equal(document.body.hasAttribute('data-dsh-deepclaude'), false)
+  assert.equal(document.body.hasAttribute('data-dsh-ruinex'), false)
 })
 
 test('overlapping activations keep the root markers until the last teardown', () => {
@@ -129,11 +129,11 @@ test('overlapping activations keep the root markers until the last teardown', ()
   const first = activateTheme(harness.ctx, { document, logger: harness.logger })
   const second = activateTheme(harness.ctx, { document, logger: harness.logger })
 
-  assert.equal(document.body.getAttribute('data-dsh-deepclaude'), 'true')
+  assert.equal(document.body.getAttribute('data-dsh-ruinex'), 'true')
   first()
-  assert.equal(document.body.getAttribute('data-dsh-deepclaude'), 'true')
+  assert.equal(document.body.getAttribute('data-dsh-ruinex'), 'true')
   second()
-  assert.equal(document.body.hasAttribute('data-dsh-deepclaude'), false)
+  assert.equal(document.body.hasAttribute('data-dsh-ruinex'), false)
 })
 
 test('a settings change swaps only the features that changed', () => {
@@ -159,7 +159,7 @@ test('a settings change swaps only the features that changed', () => {
   controller.dispose()
 
   assert.deepEqual(events, ['install:a', 'install:b', 'dispose:a', 'install:c', 'dispose:c', 'dispose:b'])
-  assert.equal(document.body.hasAttribute('data-dsh-deepclaude'), false)
+  assert.equal(document.body.hasAttribute('data-dsh-ruinex'), false)
 })
 
 test('a failed install is retried the next time it is selected', () => {
@@ -192,13 +192,13 @@ test('feature swaps keep the document markers until the controller is disposed',
   const controller = createThemeController(harness.ctx, { document, logger: harness.logger })
 
   controller.setFeatures([{ id: 'one', install() {} }])
-  assert.equal(document.body.getAttribute('data-dsh-deepclaude'), 'true')
+  assert.equal(document.body.getAttribute('data-dsh-ruinex'), 'true')
 
   controller.setFeatures([])
-  assert.equal(document.body.getAttribute('data-dsh-deepclaude'), 'true')
+  assert.equal(document.body.getAttribute('data-dsh-ruinex'), 'true')
 
   controller.dispose()
-  assert.equal(document.body.hasAttribute('data-dsh-deepclaude'), false)
+  assert.equal(document.body.hasAttribute('data-dsh-ruinex'), false)
 })
 
 test('apply treats registry base features as the lifetime layer', () => {
@@ -252,7 +252,7 @@ test('optional services resolve lazily without being injected', () => {
   assert.deepEqual(seen, [true, false])
   assert.ok(calls.includes('configForms'))
   assert.ok(calls.includes('slots'))
-  assert.equal(document.body.getAttribute('data-dsh-deepclaude'), 'true')
+  assert.equal(document.body.getAttribute('data-dsh-ruinex'), 'true')
   harness.dispose()
 })
 
@@ -375,7 +375,7 @@ test('apply ignores a DSH 0.2.3+ synced-config Proxy passed as its second argume
   try {
     apply(ctx, syncedConfig)
 
-    assert.equal(document.body.getAttribute('data-dsh-deepclaude'), 'true')
+    assert.equal(document.body.getAttribute('data-dsh-ruinex'), 'true')
     assert.equal(document.body.getAttribute('data-dsc-theme'), 'true')
     assert.ok(document.querySelector('style[data-dsc-base-tokens]'))
     assert.ok(document.querySelector('style[data-dsc-theme-tokens]'))
@@ -387,7 +387,7 @@ test('apply ignores a DSH 0.2.3+ synced-config Proxy passed as its second argume
     else Object.defineProperty(globalThis, 'document', previousDocument)
   }
 
-  assert.equal(document.body.hasAttribute('data-dsh-deepclaude'), false)
+  assert.equal(document.body.hasAttribute('data-dsh-ruinex'), false)
   assert.equal(document.body.hasAttribute('data-dsc-theme'), false)
 })
 
@@ -414,7 +414,7 @@ test('apply ignores a plain host config object whose features field is a boolean
       features: { 'sidebar-settings-gear': true, 'header-band': true },
     })
 
-    assert.equal(document.body.getAttribute('data-dsh-deepclaude'), 'true')
+    assert.equal(document.body.getAttribute('data-dsh-ruinex'), 'true')
     assert.ok(document.querySelector('style[data-dsc-base-tokens]'))
     assert.deepEqual(harness.errors, [])
   } finally {
@@ -424,7 +424,7 @@ test('apply ignores a plain host config object whose features field is a boolean
   }
 })
 
-test('apply registers the DeepClaude settings section and reconciles toggles when configForms arrives late', () => {
+test('apply registers the Ruinex settings section and reconciles toggles when configForms arrives late', () => {
   const document = createDocument()
   const harness = createHarness()
   const registeredSections: string[] = []
@@ -505,10 +505,10 @@ test('apply registers the DeepClaude settings section and reconciles toggles whe
     subscribe: () => () => {},
     set: () => true,
   }
-  configForms = { get: id => id === 'ui-skin-deepclaude' ? form : undefined }
+  configForms = { get: id => id === 'ui-skin-ruinex' ? form : undefined }
   ;(deliverConfigForms as () => void)()
 
-  assert.deepEqual(registeredSections, ['dsh-deepclaude'])
+  assert.deepEqual(registeredSections, ['dsh-ruinex'])
   assert.deepEqual(featureEvents, ['install:sidebar-settings-gear', 'dispose:sidebar-settings-gear'])
   assert.deepEqual(harness.errors, [])
 
@@ -551,7 +551,7 @@ test('apply survives Cordis 4.2 uninjected property traps on ctx and remote.sess
     on: () => () => {},
     get(name: string) {
       if (name === 'slots') return slots
-      if (name === 'configForms') return { get: (id: string) => id === 'ui-skin-deepclaude' ? form : undefined }
+      if (name === 'configForms') return { get: (id: string) => id === 'ui-skin-ruinex' ? form : undefined }
       if (name === 'remote') return remote
       return undefined
     },
@@ -573,7 +573,7 @@ test('apply survives Cordis 4.2 uninjected property traps on ctx and remote.sess
   })
 
   assert.ok(document.querySelector('style[data-dsc-settings-style]'))
-  assert.deepEqual(registeredSections, ['dsh-deepclaude'])
+  assert.deepEqual(registeredSections, ['dsh-ruinex'])
   assert.deepEqual(harness.errors, [])
 
   harness.dispose()

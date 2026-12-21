@@ -5,7 +5,7 @@
  * stash without importing the feature that owns it.
  */
 
-export const DRAFT_MEMORY_DB = 'dsh-deepclaude.composer-memory'
+export const DRAFT_MEMORY_DB = 'dsh-ruinex.composer-memory'
 export const DRAFT_MEMORY_VERSION = 1
 export const DRAFT_MEMORY_STORE = 'stashes'
 export const DRAFT_MEMORY_UPDATED_AT_INDEX = 'updatedAt'

@@ -258,7 +258,7 @@ function persisted(events: readonly unknown[]) {
       return opened
     },
     list: async () => [
-      { header: { id: 'session-1', cwd: 'D:\\dsh-deepclaude\\' }, revision: 'rev-1', sizeBytes: 512 },
+      { header: { id: 'session-1', cwd: 'D:\\dsh-ruinex\\' }, revision: 'rev-1', sizeBytes: 512 },
     ],
     open: async () => {
       opened += 1
@@ -307,7 +307,7 @@ test('the route folds a stored log into the snapshot the card draws', async () =
   assert.equal(body.totals.prompts, 1)
   assert.equal(body.totals.sessions, 1)
   assert.deepEqual(body.days, [[day, 15]])
-  assert.deepEqual(body.workspaces, [{ name: 'dsh-deepclaude', tokens: 15 }])
+  assert.deepEqual(body.workspaces, [{ name: 'dsh-ruinex', tokens: 15 }])
 
   /* A second poll reads the log it already folded, not the log again. */
   await route.fetch(new Request(`http://localhost${USAGE_PATH}`))
@@ -324,7 +324,7 @@ test('a cold pass folds each changed session once and settles pending at zero', 
   const store = {
     list: async () =>
       ids.map((id, index) => ({
-        header: { id, cwd: 'D:\\dsh-deepclaude\\' },
+        header: { id, cwd: 'D:\\dsh-ruinex\\' },
         revision: `rev-${index + 1}`,
         sizeBytes: 512,
       })),
@@ -399,7 +399,7 @@ test('a warm start answers from the fold cache before it refolds', async () => {
     let opened = 0
     const secondStore = {
       list: async () => [
-        { header: { id: 'session-1', cwd: 'D:\\dsh-deepclaude\\' }, revision: 'rev-1', sizeBytes: 512 },
+        { header: { id: 'session-1', cwd: 'D:\\dsh-ruinex\\' }, revision: 'rev-1', sizeBytes: 512 },
       ],
       open: async () => {
         opened += 1
@@ -426,7 +426,7 @@ test('a warm start answers from the fold cache before it refolds', async () => {
 
 test('the fold cache resolves the harness home when DSH_HOME is absent', () => {
   const home = join(tmpdir(), 'dsc-home')
-  const cacheOf = (root: string): string => join(root, 'cache', 'dsh-deepclaude', `usage-v${USAGE_VERSION}.json`)
+  const cacheOf = (root: string): string => join(root, 'cache', 'dsh-ruinex', `usage-v${USAGE_VERSION}.json`)
 
   /* The Desktop case: the host never exports DSH_HOME, so the cache must fall
      back to the harness default instead of being disabled. */
@@ -618,7 +618,7 @@ test('a hidden document makes no request and a visible one polls again', async (
 
 test('the card draws 26 weeks, two rings and seven bars from the host snapshot', () => {
   const snapshot: UsageSnapshot = buildSnapshot(
-    [session([[dayAt(0), 1_000, 1], [dayAt(1), 250, 1]], { workspace: 'dsh-deepclaude' })],
+    [session([[dayAt(0), 1_000, 1], [dayAt(1), 250, 1]], { workspace: 'dsh-ruinex' })],
     { now: NOON, pending: 2 },
   )
   const markup = renderToStaticMarkup(createElement(UsageHeatmap, { snapshot, language: 'zh', now: NOON }))
@@ -669,7 +669,7 @@ test('the card names the recount that recovered an invalid fold offset', () => {
 
 test('the card arms one reveal on the first snapshot and none while waiting', () => {
   const snapshot: UsageSnapshot = buildSnapshot(
-    [session([[dayAt(0), 1_000, 1], [dayAt(1), 250, 1]], { workspace: 'dsh-deepclaude' })],
+    [session([[dayAt(0), 1_000, 1], [dayAt(1), 250, 1]], { workspace: 'dsh-ruinex' })],
     { now: NOON, pending: 2 },
   )
   const markup = renderToStaticMarkup(createElement(UsageHeatmap, { snapshot, language: 'zh', now: NOON }))

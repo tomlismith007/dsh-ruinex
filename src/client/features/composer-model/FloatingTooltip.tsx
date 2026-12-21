@@ -13,8 +13,8 @@ export interface FloatingTooltipProps {
 }
 
 /**
- * Host-style portalled tooltip matching `dsh-claude-style`'s `primitives.Tooltip`
- * placement and z-index layer above floating picker popovers.
+ * Host-style portalled tooltip with floating placement and a z-index layer
+ * above floating picker popovers.
  */
 export function FloatingTooltip({
   label,

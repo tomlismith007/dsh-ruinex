@@ -5,13 +5,13 @@ export const DEFAULT_RADIUS = 8
 
 /**
  * The only source of theme color literals. The variable sheet stays installed
- * while the theme is disabled so the DeepClaude settings page keeps its palette;
+ * while the theme is disabled so the Ruinex settings page keeps its palette;
  * the shell sheet is the visual layer and is removed on disable.
  */
 export const TOKEN_VARIABLES_CSS = `
 @font-face {
   font-family: 'JetBrains Mono';
-  src: url('/api/dsh-deepclaude/fonts/JetBrainsMonoVariable.woff2') format('woff2');
+  src: url('/api/dsh-ruinex/fonts/JetBrainsMonoVariable.woff2') format('woff2');
   font-weight: 100 800;
   font-style: normal;
   font-display: swap;
@@ -19,15 +19,15 @@ export const TOKEN_VARIABLES_CSS = `
 
 @font-face {
   font-family: 'JetBrains Mono';
-  src: url('/api/dsh-deepclaude/fonts/JetBrainsMonoItalicVariable.woff2') format('woff2');
+  src: url('/api/dsh-ruinex/fonts/JetBrainsMonoItalicVariable.woff2') format('woff2');
   font-weight: 100 800;
   font-style: italic;
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'DeepClaude Inter';
-  src: url('/api/dsh-deepclaude/fonts/InterVariable.woff2') format('woff2');
+  font-family: 'Ruinex Inter';
+  src: url('/api/dsh-ruinex/fonts/InterVariable.woff2') format('woff2');
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
@@ -35,8 +35,8 @@ export const TOKEN_VARIABLES_CSS = `
 }
 
 @font-face {
-  font-family: 'DeepClaude Noto Serif';
-  src: url('/api/dsh-deepclaude/fonts/NotoSerifVariable.woff2') format('woff2');
+  font-family: 'Ruinex Noto Serif';
+  src: url('/api/dsh-ruinex/fonts/NotoSerifVariable.woff2') format('woff2');
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
@@ -44,15 +44,15 @@ export const TOKEN_VARIABLES_CSS = `
 }
 
 @font-face {
-  font-family: 'DeepClaude Symbols';
-  src: url('/api/dsh-deepclaude/fonts/JetBrainsMonoVariable.woff2') format('woff2');
+  font-family: 'Ruinex Symbols';
+  src: url('/api/dsh-ruinex/fonts/JetBrainsMonoVariable.woff2') format('woff2');
   font-weight: 100 800;
   font-style: normal;
   font-display: swap;
   unicode-range: U+00A7, U+2190-21FF, U+2200-22FF;
 }
 
-body[data-dsh-deepclaude] {
+body[data-dsh-ruinex] {
   --dsc-accent: #4d6bfe;
   --dsc-deepseek-blue: #4d6bfe;
   --dsc-canvas: #eeeef1;
@@ -115,7 +115,7 @@ body[data-dsh-deepclaude] {
   --dsc-shadow-popover: 0 12px 32px rgb(31 30 27 / 16%), 0 2px 6px rgb(31 30 27 / 5%);
   --dsc-danger: #b8564f;
   --dsc-focus: #4d6bfe;
-  --dsc-font-ui: 'DeepClaude Inter', 'DeepClaude Symbols', -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  --dsc-font-ui: 'Ruinex Inter', 'Ruinex Symbols', -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
   --dsc-font-code: 'JetBrains Mono', ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "PingFang SC", "Microsoft YaHei UI", monospace;
   --dsc-radius: 8px;
   --dsc-shell-top: 4px;
@@ -204,12 +204,12 @@ body[data-dsh-deepclaude] {
   --dsc-chart-cache: #b9b7b1;
 }
 
-body[data-dsh-deepclaude] :focus-visible {
+body[data-dsh-ruinex] :focus-visible {
   outline: 2px solid var(--dsc-focus);
   outline-offset: 2px;
 }
 
-body[data-dsh-deepclaude][data-ds-dark-theme] {
+body[data-dsh-ruinex][data-ds-dark-theme] {
   --dsc-accent: #7a98ff;
   --dsc-canvas: #0e0e10;
   --dsc-sidebar: #0e0e10;
@@ -302,7 +302,7 @@ body[data-dsh-deepclaude][data-ds-dark-theme] {
 `
 
 export const SHELL_CSS = `
-body[data-dsh-deepclaude] {
+body[data-dsh-ruinex] {
   background: var(--dsc-canvas);
   color: var(--dsc-text);
   font-family: var(--dsc-font-ui);
@@ -318,16 +318,16 @@ body[data-dsh-deepclaude] {
  * frame and onto the left sidebar column alone, so the sidebar keeps its native
  * toggle and [data-windows-menu] clearance while both cards reach y = 4px.
  */
-body[data-dsh-deepclaude] [data-slot="root"] > div {
+body[data-dsh-ruinex] [data-slot="root"] > div {
   background: var(--dsc-canvas) !important;
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="root"] > div {
   padding-top: 0 !important;
   --dsh-windows-content-radius: 0px;
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div::before {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="root"] > div::before {
   content: none !important;
   display: none !important;
   background: transparent !important;
@@ -336,19 +336,19 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div::
   z-index: -1;
 }
 
-body[data-dsh-deepclaude] [data-slot="root"] > div > [class*="_sidebarCol"] {
+body[data-dsh-ruinex] [data-slot="root"] > div > [class*="_sidebarCol"] {
   --dsw-specific-sidebar-fill: var(--dsc-sidebar);
   background: var(--dsc-sidebar);
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div > [class*="_sidebarCol"] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="root"] > div > [class*="_sidebarCol"] {
   position: relative;
   padding-top: var(--dsc-wco-height, var(--dsh-windows-titlebar-height, 40px));
 }
 
 /* Keep the empty top-left sidebar strip beside [data-windows-menu] draggable
    without letting the outer frame's full-width ::before cover the cards. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div:not([data-sidebar-collapsed]):not([data-sidebar-drawer]) > [class*="_sidebarCol"]::before {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="root"] > div:not([data-sidebar-collapsed]):not([data-sidebar-drawer]) > [class*="_sidebarCol"]::before {
   content: "";
   position: absolute;
   top: 0;
@@ -358,7 +358,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div:n
   -webkit-app-region: drag;
 }
 
-body[data-dsh-deepclaude] [data-slot="root"] > div > [class*="_centerCol"] {
+body[data-dsh-ruinex] [data-slot="root"] > div > [class*="_centerCol"] {
   position: relative;
   box-sizing: border-box;
   background: var(--dsc-canvas) !important;
@@ -367,11 +367,11 @@ body[data-dsh-deepclaude] [data-slot="root"] > div > [class*="_centerCol"] {
   padding: var(--dsc-shell-top, 4px) var(--dsc-shell-gutter, 6px) var(--dsc-shell-bottom, 6px) 0;
 }
 
-body[data-dsh-deepclaude] [data-slot="root"] > div:is([data-sidebar-collapsed], [data-sidebar-drawer]) > [class*="_centerCol"] {
+body[data-dsh-ruinex] [data-slot="root"] > div:is([data-sidebar-collapsed], [data-sidebar-drawer]) > [class*="_centerCol"] {
   padding-left: var(--dsc-shell-gutter, 6px);
 }
 
-body[data-dsh-deepclaude] [data-slot="root"] > div > [class*="_centerCol"] > [class*="_mainPanel"] {
+body[data-dsh-ruinex] [data-slot="root"] > div > [class*="_centerCol"] > [class*="_mainPanel"] {
   box-sizing: border-box;
   background: var(--dsc-workbench);
   border: 1px solid var(--dsc-panel-border);
@@ -381,12 +381,12 @@ body[data-dsh-deepclaude] [data-slot="root"] > div > [class*="_centerCol"] > [cl
   container: dsc-center-card / inline-size;
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-slot="root"] > div > [class*="_centerCol"] > [class*="_mainPanel"][data-global-panel] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="root"] > div > [class*="_centerCol"] > [class*="_mainPanel"][data-global-panel] {
   padding-top: var(--dsc-header-height, 32px);
 }
 
-body[data-dsh-deepclaude] [data-slot="main"],
-body[data-dsh-deepclaude] [data-slot="main.conversation"] {
+body[data-dsh-ruinex] [data-slot="main"],
+body[data-dsh-ruinex] [data-slot="main.conversation"] {
   background: var(--dsc-workbench);
   color: var(--dsc-text);
 }
@@ -399,7 +399,7 @@ body[data-dsh-deepclaude] [data-slot="main.conversation"] {
  * paint and hit testing while the host's marker is present; visibility keeps
  * the conversation's layout and scroll state for the return.
  */
-body[data-dsh-deepclaude] [data-rightbar-fullscreen]:has([data-sidebar-right-panel][data-sidebar-right-open]) > [class*="_centerCol"] {
+body[data-dsh-ruinex] [data-rightbar-fullscreen]:has([data-sidebar-right-panel][data-sidebar-right-open]) > [class*="_centerCol"] {
   visibility: hidden;
   pointer-events: none;
 }
@@ -410,7 +410,7 @@ body[data-dsh-deepclaude] [data-rightbar-fullscreen]:has([data-sidebar-right-pan
  * outer frame and left sidebar (--dsc-canvas / --dsc-sidebar), so paired cards
  * read at the same crisp elevation across blank and active sessions.
  */
-body[data-dsh-deepclaude] [data-slot="main.conversation"] > [class*="_root"] {
+body[data-dsh-ruinex] [data-slot="main.conversation"] > [class*="_root"] {
   background: var(--dsc-workbench);
 }
 
@@ -421,29 +421,29 @@ body[data-dsh-deepclaude] [data-slot="main.conversation"] > [class*="_root"] {
  * behind it. End that same fade on the fill the page actually uses: same 36px
  * ramp, same geometry, only the colour follows the workbench.
  */
-body[data-dsh-deepclaude] [data-slot="main.conversation"] [data-phase="active"] [data-composer-seat],
-body[data-dsh-deepclaude] [data-slot="main.conversation"] [data-content-phase="active"] [data-composer-seat] {
+body[data-dsh-ruinex] [data-slot="main.conversation"] [data-phase="active"] [data-composer-seat],
+body[data-dsh-ruinex] [data-slot="main.conversation"] [data-content-phase="active"] [data-composer-seat] {
   background: linear-gradient(180deg, transparent 0px, var(--dsc-workbench) 36px);
 }
 
-body[data-dsh-deepclaude] [data-slot="conversation.header"],
-body[data-dsh-deepclaude] [data-slot="conversation.session.header"] {
+body[data-dsh-ruinex] [data-slot="conversation.header"],
+body[data-dsh-ruinex] [data-slot="conversation.session.header"] {
   border-bottom: 1px solid var(--dsc-border);
 }
 
 /* A host component's own display rule must not defeat the hidden native seat. */
-body[data-dsh-deepclaude] [data-slot^="conversation.input."] > [hidden] {
+body[data-dsh-ruinex] [data-slot^="conversation.input."] > [hidden] {
   display: none !important;
 }
 
-body[data-dsh-deepclaude] [data-slot="conversation.header"] [aria-selected="true"],
-body[data-dsh-deepclaude] [data-slot="conversation.session.header"] [aria-selected="true"] {
+body[data-dsh-ruinex] [data-slot="conversation.header"] [aria-selected="true"],
+body[data-dsh-ruinex] [data-slot="conversation.session.header"] [aria-selected="true"] {
   color: var(--dsc-accent);
   border-color: var(--dsc-accent);
 }
 
-body[data-dsh-deepclaude] [data-slot="rightbar"],
-body[data-dsh-deepclaude] [data-slot="shell.bottom"] {
+body[data-dsh-ruinex] [data-slot="rightbar"],
+body[data-dsh-ruinex] [data-slot="shell.bottom"] {
   background: var(--dsc-sidebar);
   border-color: var(--dsc-border);
 }

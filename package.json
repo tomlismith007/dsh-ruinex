@@ -1,15 +1,15 @@
 {
-  "name": "dsh-deepclaude",
+  "name": "dsh-ruinex",
   "version": "0.1.0",
-  "description": "DeepSeek-branded Claude-Code-style workbench theme for DSH Desktop",
+  "description": "Ruinex workbench UI layer for DSH Desktop, evolving toward multi-agent orchestration",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/tomlismith007/dsh-deepclaude.git"
+    "url": "git+https://github.com/tomlismith007/dsh-ruinex.git"
   },
-  "homepage": "https://github.com/tomlismith007/dsh-deepclaude#readme",
+  "homepage": "https://github.com/tomlismith007/dsh-ruinex#readme",
   "bugs": {
-    "url": "https://github.com/tomlismith007/dsh-deepclaude/issues"
+    "url": "https://github.com/tomlismith007/dsh-ruinex/issues"
   },
   "type": "module",
   "main": "./lib/index.js",

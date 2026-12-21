@@ -93,7 +93,7 @@ test('built client bundle registers the public activation entry', { skip: !exist
   })
 
   assert.ok(loaded)
-  assert.equal(loaded.id, 'dsh-deepclaude')
+  assert.equal(loaded.id, 'dsh-ruinex')
   const factory = loaded.factory
   if (factory === undefined) throw new Error('client bundle did not expose a factory')
 
@@ -120,7 +120,7 @@ test('built client bundle registers the public activation entry', { skip: !exist
 
   module.apply(ctx, { document, host: {}, logger })
 
-  assert.equal(document.body.getAttribute('data-dsh-deepclaude'), 'true')
+  assert.equal(document.body.getAttribute('data-dsh-ruinex'), 'true')
   assert.ok(document.querySelector('style[data-dsc-base-tokens]'))
   assert.deepEqual([...module.inject], ['slots', 'theme', 'locale'])
   assert.deepEqual(manifest.dsh?.client?.inject, [...module.inject])
@@ -131,7 +131,7 @@ test('built client bundle registers the public activation entry', { skip: !exist
   assert.deepEqual(errors, [], 'features must install without runtime errors')
 
   for (const disposer of disposers.splice(0).reverse()) disposer()
-  assert.equal(document.body.hasAttribute('data-dsh-deepclaude'), false)
+  assert.equal(document.body.hasAttribute('data-dsh-ruinex'), false)
   assert.equal(document.body.hasAttribute('data-dsc-theme'), false)
 
   // DSH 0.2.3+ passes a SyncedConfigActivation Proxy whose `get` trap returns a
@@ -179,12 +179,12 @@ test('built client bundle registers the public activation entry', { skip: !exist
 
   module.apply(syncedCtx, syncedConfig)
 
-  assert.equal(document.body.getAttribute('data-dsh-deepclaude'), 'true')
+  assert.equal(document.body.getAttribute('data-dsh-ruinex'), 'true')
   assert.ok(document.querySelector('style[data-dsc-base-tokens]'))
   assert.ok(document.querySelector('style[data-dsc-theme-tokens]'))
   assert.deepEqual(errors, [], 'synced-config activation must install without runtime errors')
 
   for (const disposer of disposers.splice(0).reverse()) disposer()
-  assert.equal(document.body.hasAttribute('data-dsh-deepclaude'), false)
+  assert.equal(document.body.hasAttribute('data-dsh-ruinex'), false)
   assert.equal(document.body.hasAttribute('data-dsc-theme'), false)
 })

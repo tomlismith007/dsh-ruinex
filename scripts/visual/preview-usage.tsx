@@ -20,7 +20,7 @@ const snapshot: UsageSnapshot = {
   version: 2,
   days: days.map(([day, tokens]) => [day, tokens]),
   workspaces: [
-    { name: 'dsh-deepclaude', tokens: 271_550_073 },
+    { name: 'dsh-ruinex', tokens: 271_550_073 },
     { name: 'Memoria', tokens: 231_812_370 },
     { name: 'test', tokens: 74_425_377 },
     { name: 'harness_loop', tokens: 57_726_618 },
@@ -63,7 +63,7 @@ body {
 .preview { width: ${padded ? 800 : width}px; margin: ${padded ? '0 auto' : '0'}; }
 .preview-head { margin: 0 0 ${padded ? 14 : 10}px ${padded ? 2 : 1}px; color: ${dark ? '#a8a8a8' : '#6b6b6b'}; font-size: ${padded ? 12 : 11}px; }
 </style></head>
-<body data-dsh-deepclaude${dark ? ' data-ds-dark-theme' : ''}>
+<body data-dsh-ruinex${dark ? ' data-ds-dark-theme' : ''}>
   <div class="preview">
     <div class="preview-head">Usage card · ${width}px ${padded ? 'Composer column' : 'column'}${dark ? ' · dark' : padded ? ' · light' : ''}</div>
     <div data-dsc-usage-seat>${card}</div>

@@ -1,6 +1,6 @@
-# dsh-deepclaude
+# dsh-ruinex
 
-DeepSeek-branded DSH Desktop theme plugin: a workbench layer on host slots and compat probes. Local-only planning and reference docs live under `docs/` (gitignored).
+Ruinex DSH Desktop workbench plugin: a DeepSeek-branded workbench UI layer on host slots and compat probes, evolving toward multi-agent orchestration. Local-only planning and reference docs live under `docs/` (gitignored).
 
 ## Agent skills
 

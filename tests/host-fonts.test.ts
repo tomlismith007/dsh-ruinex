@@ -65,7 +65,7 @@ test('font routes stay absent when connection is missing and return 404 when fon
   mountFonts(noConnection.context as unknown as Parameters<typeof mountFonts>[0])
   assert.equal(noConnection.routes.length, 0)
 
-  const emptyDir = mkdtempSync(join(tmpdir(), 'dsh-deepclaude-fonts-'))
+  const emptyDir = mkdtempSync(join(tmpdir(), 'dsh-ruinex-fonts-'))
   try {
     const host = createHost({})
     mountFonts(host.context as unknown as Parameters<typeof mountFonts>[0], { fontsDir: emptyDir })

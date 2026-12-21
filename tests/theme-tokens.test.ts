@@ -64,18 +64,18 @@ test('theme tokens mount under the root markers and are removed on teardown', ()
   assert.match(style.textContent ?? '', /--dsc-segment-ink:\s*#b0b0ba/i)
   assert.match(style.textContent ?? '', /--dsc-segment-ink-active:\s*#111114/i)
   assert.match(style.textContent ?? '', /--dsc-segment-ink-active:\s*#ffffff/i)
-  assert.match(style.textContent ?? '', /body\[data-dsh-deepclaude\]/)
+  assert.match(style.textContent ?? '', /body\[data-dsh-ruinex\]/)
   assert.match(style.textContent ?? '', /data-ds-dark-theme/)
   assert.match(composerStyle.textContent ?? '', /\[data-composer-card\]/)
   assert.match(composerStyle.textContent ?? '', /button\[class\*="_primary"\]/)
   assert.match(style.textContent ?? '', /data-slot\^="conversation\.input\."/)
-  assert.equal(document.body.getAttribute('data-dsh-deepclaude'), 'true')
+  assert.equal(document.body.getAttribute('data-dsh-ruinex'), 'true')
 
   harness.dispose()
 
   assert.equal(document.querySelector('style[data-dsc-theme-tokens]'), null)
   assert.equal(document.querySelector('style[data-dsc-composer-style]'), null)
-  assert.equal(document.body.hasAttribute('data-dsh-deepclaude'), false)
+  assert.equal(document.body.hasAttribute('data-dsh-ruinex'), false)
 })
 
 test('the transcript column keeps the host measure and the Composer follows it', () => {
@@ -243,11 +243,11 @@ test('the centre workbench card uses the card surface while the sidebar stays on
   // rises as a rounded card on --dsc-surface and the sidebar stays flat on --dsc-sidebar.
   assert.match(
     css,
-    /html\[data-windows-titlebar\] body\[data-dsh-deepclaude\] \[data-slot="root"\] > div \{\s*padding-top: 0 !important;/,
+    /html\[data-windows-titlebar\] body\[data-dsh-ruinex\] \[data-slot="root"\] > div \{\s*padding-top: 0 !important;/,
   )
   assert.match(
     css,
-    /html\[data-windows-titlebar\] body\[data-dsh-deepclaude\] \[data-slot="root"\] > div > \[class\*="_sidebarCol"\] \{[^}]*padding-top: var\(--dsc-wco-height, var\(--dsh-windows-titlebar-height, 40px\)\);/,
+    /html\[data-windows-titlebar\] body\[data-dsh-ruinex\] \[data-slot="root"\] > div > \[class\*="_sidebarCol"\] \{[^}]*padding-top: var\(--dsc-wco-height, var\(--dsh-windows-titlebar-height, 40px\)\);/,
   )
   assert.match(
     css,
@@ -351,9 +351,9 @@ test('webfonts register from host static routes with clean fallback stacks', () 
   apply(harness.ctx, { document, logger: harness.logger })
 
   const tokensCss = document.querySelector('style[data-dsc-theme-tokens]')?.textContent ?? ''
-  assert.match(tokensCss, /@font-face\s*\{[^}]*font-family:\s*'DeepClaude Inter'/u)
-  assert.match(tokensCss, /@font-face\s*\{[^}]*font-family:\s*'DeepClaude Noto Serif'/u)
-  assert.match(tokensCss, /url\('\/api\/dsh-deepclaude\/fonts\/InterVariable\.woff2'\)/u)
+  assert.match(tokensCss, /@font-face\s*\{[^}]*font-family:\s*'Ruinex Inter'/u)
+  assert.match(tokensCss, /@font-face\s*\{[^}]*font-family:\s*'Ruinex Noto Serif'/u)
+  assert.match(tokensCss, /url\('\/api\/dsh-ruinex\/fonts\/InterVariable\.woff2'\)/u)
   assert.match(tokensCss, /--dsc-tx-warn:/u)
   assert.match(tokensCss, /--dsc-tx-warn-bg:/u)
 

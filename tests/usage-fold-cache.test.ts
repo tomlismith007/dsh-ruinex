@@ -72,7 +72,7 @@ function mutablePersisted(log: MutableLog) {
   const recorded = recordingPort<SessionPersistence>({
     list: async () => [
       {
-        header: { id: 'session-1', cwd: 'D:\\dsh-deepclaude\\' },
+        header: { id: 'session-1', cwd: 'D:\\dsh-ruinex\\' },
         revision: log.revision,
         sizeBytes: log.sizeBytes,
       },
@@ -156,7 +156,7 @@ function cacheSession(day: string, revision: string, size?: number) {
           outputTokens: 0,
           days: { [day]: { tokens: 20, prompts: 1 } },
         },
-        workspace: 'dsh-deepclaude',
+        workspace: 'dsh-ruinex',
       },
     },
   }

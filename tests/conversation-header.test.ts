@@ -181,7 +181,7 @@ test('header utility shows official DeepSeek whale in blue and toggles plugin en
   const utility = document.querySelector<HTMLButtonElement>('[data-dsc-header-utility] button')
   assert.ok(utility)
   assert.equal(utility.textContent, '', 'the emblem is drawn, not written')
-  assert.equal(utility.getAttribute('aria-label'), 'DeepClaude plugin status')
+  assert.equal(utility.getAttribute('aria-label'), 'Ruinex plugin status')
   assert.equal(utility.getAttribute('data-active'), 'true')
   const whale = utility.querySelector('svg')
   assert.ok(whale, 'the utility button carries the official DeepSeek whale')
@@ -204,7 +204,7 @@ test('header utility shows official DeepSeek whale in blue and toggles plugin en
   assert.equal(utility.getAttribute('aria-expanded'), 'true')
   const popover = document.querySelector('[role="dialog"]')
   assert.ok(popover)
-  assert.match(popover.textContent ?? '', /DeepClaude/)
+  assert.match(popover.textContent ?? '', /Ruinex/)
   assert.match(popover.textContent ?? '', /Enabled/)
   assert.match(popover.textContent ?? '', /Enable plugin/)
   assert.match(popover.textContent ?? '', /Open plugin settings/)
@@ -270,7 +270,7 @@ test('the utility follows the host language', async () => {
 
   const utility = document.querySelector<HTMLButtonElement>('[data-dsc-header-utility] button')
   assert.ok(utility)
-  assert.equal(utility.getAttribute('aria-label'), 'DeepClaude 插件状态')
+  assert.equal(utility.getAttribute('aria-label'), 'Ruinex 插件状态')
 
   await act(async () => utility.click())
   const popover = document.querySelector('[role="dialog"]')
@@ -431,7 +431,7 @@ test('a blank session pins the header corner to the trailing edge', async () => 
 
   act(() => dispose?.())
   assert.equal(document.querySelector('[data-dsc-header-host]'), null)
-  assert.equal(document.body.hasAttribute('data-dsh-deepclaude'), false)
+  assert.equal(document.body.hasAttribute('data-dsh-ruinex'), false)
 })
 
 test('an active session keeps the utilities auto margin and the corner layout', async () => {

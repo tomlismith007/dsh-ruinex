@@ -1,6 +1,6 @@
-# dsh-deepclaude
+# dsh-ruinex
 
-面向 DSH Desktop 的 DeepSeek 品牌化 Claude Code 风格工作台主题插件。它在不替换宿主 React 节点、不移动宿主 DOM 父级、也不接管宿主插件契约的前提下，为桌面端提供三栏卡片壳层、左侧栏工作台、Windows 顶栏合并、输入区增强控制面、空白页用量卡片与精简设置区。
+面向 DSH Desktop 的 Ruinex 工作台与 UI 增强插件（后续面向多 Agent 编排演进）。它在不替换宿主 React 节点、不移动宿主 DOM 父级、也不接管宿主插件契约的前提下，为桌面端提供三栏卡片壳层、左侧栏工作台、Windows 顶栏合并、输入区增强控制面、空白页用量卡片与精简设置区。
 
 ## 核心特性
 
@@ -9,24 +9,24 @@
 - **对话区**——保持宿主原生消息、Markdown、代码块、表格与流式输出不变；在页头提供 DeepSeek 蓝鲸开关（一键切换插件启用状态并打开设置），并在宿主运行行上叠加生成中引导语与宿主用时提示。
 - **输入区**——输入框卡片与附件栏共用一体化表面，空白会话输入区底对齐；内置两级模型选择器（官方/账号领衔、快捷供应商、全目录搜索、厂商锁标、模型描述、四种排序与自定义顺序编辑器、峰谷费率徽标及 Agent Teams 开关）、推理强度滑杆、权限选择卡、上下文用量环，以及基于本机 IndexedDB 的新会话草稿记忆胶囊。
 - **右侧工作台**——为原生 DockKit 右侧栏提供顶部延伸的圆角卡片外框并与 Windows 标题栏对齐，不注册自定义标签页或文件查看器，保持宿主及第三方右侧栏插件的原生行为。
-- **空白页用量卡片**——在空白会话页展示全历史工作区与输入/输出环形图、26 周每日热力图和近 7 天柱图，由宿主路由 `GET /api/dsc-usage` 与本机折叠缓存驱动，并在点击空白页鲸鱼动画时自动让位。
+- **空白页用量卡片**——在空白会话页展示全历史工作区与输入/输出环形图、26 周每日热力图和近 7 天柱图，由宿主路由 `GET /api/dsh-ruinex/usage` 与本机折叠缓存驱动，并在点击空白页鲸鱼动画时自动让位。
 - **精简设置**——直接挂载在宿主设置表单中：顶部提供插件总开关，下设「左侧栏」「对话区」「输入区」「工作台」「数据与隐私」五个分区共 13 项功能开关及模型选择器偏好，所有配置通过宿主表单持久化。
 
-主题激活时在 `document.body` 上写入 `data-dsh-deepclaude` 与 `data-dsc-theme`，卸载时完整清理所有自有节点、样式与监听器；全程遵循宿主的 `data-ds-dark-theme`，不覆写 `color-scheme`。
+主题激活时在 `document.body` 上写入 `data-dsh-ruinex` 与 `data-dsc-theme`，卸载时完整清理所有自有节点、样式与监听器；全程遵循宿主的 `data-ds-dark-theme`，不覆写 `color-scheme`。
 
 ## 安装与启用
 
 请先完全退出 DSH Desktop（包含 Windows 系统托盘进程），再通过 DSH CLI 安装：
 
 ```sh
-dsh plugin --profile desktop add dsh-deepclaude
+dsh plugin --profile desktop add dsh-ruinex
 ```
 
 如未全局注册 `dsh` 命令，可使用已安装应用的 `resources/runtime/cli/bin/dsh`（Windows 为 `dsh.cmd`）。更新与卸载命令：
 
 ```sh
-dsh plugin --profile desktop add dsh-deepclaude@latest
-dsh plugin --profile desktop remove dsh-deepclaude
+dsh plugin --profile desktop add dsh-ruinex@latest
+dsh plugin --profile desktop remove dsh-ruinex
 ```
 
 本地开发构建并链接到桌面端 profile：
@@ -34,8 +34,10 @@ dsh plugin --profile desktop remove dsh-deepclaude
 ```sh
 npm ci
 npm run build
-dsh plugin --profile desktop add "D:/dsh-deepclaude"
+dsh plugin --profile desktop add "D:/dsh-ruinex"
 ```
+
+> **从 `dsh-deepclaude` 迁移（破坏性更名）**：插件包名、Cordis 配置 ID（`ui-skin-deepclaude` → `ui-skin-ruinex`）及本机草稿库（`dsh-ruinex.composer-memory`）已切换。旧用户请先完全退出 DSH Desktop，执行 `dsh plugin --profile desktop remove dsh-deepclaude`，再执行 `dsh plugin --profile desktop add dsh-ruinex` 并重新确认插件设置；用量与峰谷费率缓存会在 `cache/dsh-ruinex/` 下自动重建。
 
 包通过 DSH 模块加载器暴露 `lib/client.js`，并在 `cordis.patch.yml` 中声明 bundle patch；`package.json` 声明 `engines.dsh` 为 `>=0.2.1-rc.5 <0.4.0-0`。客户端 fiber 仅静态注入 `slots`、`theme`、`locale` 三项必需服务，其余宿主服务按需惰性解析并在缺失时回退至宿主原生表面。
 
@@ -49,7 +51,7 @@ dsh plugin --profile desktop add "D:/dsh-deepclaude"
 除宿主加载入口 `./client` 外，包还导出 `./client-api`（ESM，CSS 已内联，React 为外部依赖）：
 
 ```ts
-import { activateTheme, FEATURES } from 'dsh-deepclaude/client-api'
+import { activateTheme, FEATURES } from 'dsh-ruinex/client-api'
 
 const detach = activateTheme({ effect() {} }, {
   document,
@@ -58,7 +60,7 @@ const detach = activateTheme({ effect() {} }, {
 // detach() 会完整移除该功能与根标记
 ```
 
-独立插件也可通过 `window.__DSH_DEEPCLAUDE_CONTROLS__.mount('model-picker', { slot, directory })` 或 `dsh-deepclaude/client-api` 导出的 `mountModelPicker` 在自有座位挂载同一套两级模型选择器。
+独立插件也可通过 `window.__DSH_RUINEX_CONTROLS__.mount('model-picker', { slot, directory })` 或 `dsh-ruinex/client-api` 导出的 `mountModelPicker` 在自有座位挂载同一套两级模型选择器。
 
 ## 开发与质量门禁
 

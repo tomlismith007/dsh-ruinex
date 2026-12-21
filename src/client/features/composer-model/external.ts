@@ -17,7 +17,7 @@ export function mountModelPicker(options: ModelPickerMountOptions, settings?: Se
   const document = options.slot.ownerDocument
   const styles = mountStyle(document, 'data-dsc-model-style', modelCss)
   const container = document.createElement('span')
-  container.setAttribute('data-dsh-deepclaude-external-control', 'model-picker')
+  container.setAttribute('data-dsh-ruinex-external-control', 'model-picker')
   options.slot.appendChild(container)
   const ports = createComposerPortsForDirectory(options.directory)
   const root = createRoot(container)

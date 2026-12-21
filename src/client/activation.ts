@@ -1,7 +1,7 @@
 import { CleanupScope } from './core/cleanup.ts'
 import type { Disposer } from './core/cleanup.ts'
 import type { HostServices } from './contracts/host.ts'
-import { DEEPCLAUDE_MARKER_ATTR, PACKAGE_NAME, THEME_MARKER_ATTR } from '../shared/constants.ts'
+import { RUINEX_MARKER_ATTR, PACKAGE_NAME, THEME_MARKER_ATTR } from '../shared/constants.ts'
 
 export interface ThemeLogger {
   error(message: string, error: unknown): void
@@ -94,7 +94,7 @@ function acquireMarkers(document: Document, body: HTMLElement): Disposer {
   if (lease === undefined) {
     lease = { count: 0 }
     markerLeases.set(document, lease)
-    body.setAttribute(DEEPCLAUDE_MARKER_ATTR, 'true')
+    body.setAttribute(RUINEX_MARKER_ATTR, 'true')
     body.setAttribute(THEME_MARKER_ATTR, 'true')
   }
   lease.count += 1
@@ -105,7 +105,7 @@ function acquireMarkers(document: Document, body: HTMLElement): Disposer {
     lease.count -= 1
     if (lease.count > 0) return
     markerLeases.delete(document)
-    body.removeAttribute(DEEPCLAUDE_MARKER_ATTR)
+    body.removeAttribute(RUINEX_MARKER_ATTR)
     body.removeAttribute(THEME_MARKER_ATTR)
   }
 }

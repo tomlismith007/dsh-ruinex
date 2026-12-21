@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const MODEL_COPY_PATH = '/api/dsh-deepclaude/model-descriptions.json'
+export const MODEL_COPY_PATH = '/api/dsh-ruinex/model-descriptions.json'
 
 interface HostContext {
   get(name: string): unknown
@@ -63,6 +63,6 @@ export function mountModelCopy(ctx: HostContext, options: { readonly copyPath?: 
       return () => {
         if (typeof release === 'function') void (release as () => unknown)()
       }
-    }, 'dsh-deepclaude: model copy route')
+    }, 'dsh-ruinex: model copy route')
   })
 }

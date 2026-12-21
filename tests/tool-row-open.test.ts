@@ -31,7 +31,7 @@ function flush(): Promise<void> {
   return new Promise(resolve => { setTimeout(resolve, 0) })
 }
 
-const FLOW = `<!doctype html><html lang="zh-CN"><head></head><body data-dsh-deepclaude></body></html>`
+const FLOW = `<!doctype html><html lang="zh-CN"><head></head><body data-dsh-ruinex></body></html>`
 
 /**
  * One host tool row. The host owns the disclosure: pressing its control toggles

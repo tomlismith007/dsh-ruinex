@@ -149,7 +149,7 @@ test('no settings host leaves the host settings surface untouched', () => {
 
   assert.equal(document.querySelector('[data-dsc-settings]'), null)
   assert.equal(document.querySelector('style[data-dsc-settings-style]'), null)
-  assert.equal(document.body.getAttribute('data-dsh-deepclaude'), 'true')
+  assert.equal(document.body.getAttribute('data-dsh-ruinex'), 'true')
   harness.dispose()
 })
 
@@ -635,9 +635,9 @@ test('registers a theme-owned settings section instead of the shared host slot',
   })
 
   assert.equal(registrations.length, 1)
-  assert.equal(registrations[0]?.id, 'dsh-deepclaude')
+  assert.equal(registrations[0]?.id, 'dsh-ruinex')
   assert.equal(registrations[0]?.order, 20)
-  assert.equal(registrations[0]?.label(), 'DeepClaude')
+  assert.equal(registrations[0]?.label(), 'Ruinex')
   assert.equal(surfaceMounted, false)
 
   const host = document.createElement('div')

@@ -1,6 +1,6 @@
 import type { HostModelDirectory } from '../contracts/composer-model.ts'
 
-export interface DeepClaudeControlMountMap {
+export interface RuinexControlMountMap {
   'model-picker': {
     readonly slot: HTMLElement
     readonly directory: HostModelDirectory
@@ -8,32 +8,32 @@ export interface DeepClaudeControlMountMap {
   }
 }
 
-export type DeepClaudeControlId = Extract<keyof DeepClaudeControlMountMap, string>
+export type RuinexControlId = Extract<keyof RuinexControlMountMap, string>
 
-export type DeepClaudeControlMounters = {
-  readonly [Id in DeepClaudeControlId]: (options: DeepClaudeControlMountMap[Id]) => () => void
+export type RuinexControlMounters = {
+  readonly [Id in RuinexControlId]: (options: RuinexControlMountMap[Id]) => () => void
 }
 
-export interface DeepClaudeControlsApi {
-  has(id: string): id is DeepClaudeControlId
-  mount<Id extends DeepClaudeControlId>(id: Id, options: DeepClaudeControlMountMap[Id]): () => void
+export interface RuinexControlsApi {
+  has(id: string): id is RuinexControlId
+  mount<Id extends RuinexControlId>(id: Id, options: RuinexControlMountMap[Id]): () => void
 }
 
 declare global {
   interface Window {
-    __DSH_DEEPCLAUDE_CONTROLS__?: DeepClaudeControlsApi
+    __DSH_RUINEX_CONTROLS__?: RuinexControlsApi
   }
 }
 
-export function installExternalControls(controls: DeepClaudeControlMounters): () => void {
-  const previous = window.__DSH_DEEPCLAUDE_CONTROLS__
+export function installExternalControls(controls: RuinexControlMounters): () => void {
+  const previous = window.__DSH_RUINEX_CONTROLS__
   const active = new Set<() => void>()
-  const has = (id: string): id is DeepClaudeControlId => Object.prototype.hasOwnProperty.call(controls, id)
-  const api: DeepClaudeControlsApi = {
+  const has = (id: string): id is RuinexControlId => Object.prototype.hasOwnProperty.call(controls, id)
+  const api: RuinexControlsApi = {
     has,
     mount(id, options) {
-      if (!has(id)) throw new Error(`dsh-deepclaude: unknown external control "${id}"`)
-      const mount = controls[id] as (options: DeepClaudeControlMountMap[DeepClaudeControlId]) => () => void
+      if (!has(id)) throw new Error(`dsh-ruinex: unknown external control "${id}"`)
+      const mount = controls[id] as (options: RuinexControlMountMap[RuinexControlId]) => () => void
       const stop = mount(options)
       let disposed = false
       const teardown = () => {
@@ -46,11 +46,11 @@ export function installExternalControls(controls: DeepClaudeControlMounters): ()
       return teardown
     },
   }
-  window.__DSH_DEEPCLAUDE_CONTROLS__ = api
+  window.__DSH_RUINEX_CONTROLS__ = api
   return () => {
     for (const teardown of [...active]) teardown()
-    if (window.__DSH_DEEPCLAUDE_CONTROLS__ !== api) return
-    if (previous === undefined) delete window.__DSH_DEEPCLAUDE_CONTROLS__
-    else window.__DSH_DEEPCLAUDE_CONTROLS__ = previous
+    if (window.__DSH_RUINEX_CONTROLS__ !== api) return
+    if (previous === undefined) delete window.__DSH_RUINEX_CONTROLS__
+    else window.__DSH_RUINEX_CONTROLS__ = previous
   }
 }

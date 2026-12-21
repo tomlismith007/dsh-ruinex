@@ -21,7 +21,7 @@ export const SIDEBAR_STYLE_ATTRIBUTE = 'data-dsc-sidebar-style'
  * host's collapsed icon rail keeps its own geometry.
  */
 export const SIDEBAR_CSS = `
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) {
   --dsh-sidebar-inline-padding: 10px;
   --dsh-sidebar-row-padding: 8px;
   --dsh-sidebar-paint-inset: 0px;
@@ -30,14 +30,14 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_c
 
 /* Fixed New Session anchor: clear host _newSessionRow horizontal paint inset
    and bottom margin so the raised button aligns flush with the rows below it. */
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_newSessionRow"] {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_newSessionRow"] {
   margin: 0 0 8px;
   padding: 0;
   gap: 4px;
   align-items: center;
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) :is([class$="_newSession"], [class*="_newSession "]) {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) :is([class$="_newSession"], [class*="_newSession "]) {
   box-sizing: border-box;
   height: 34px;
   min-height: 34px;
@@ -55,15 +55,15 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_c
   transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_newSessionRow"] :is([class$="_newSession"], [class*="_newSession "]) {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_newSessionRow"] :is([class$="_newSession"], [class*="_newSession "]) {
   margin: 0;
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) :is([class$="_newSession"], [class*="_newSession "]):hover {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) :is([class$="_newSession"], [class*="_newSession "]):hover {
   border-color: var(--dsc-border-strong);
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_newSessionContent"] {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_newSessionContent"] {
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -71,7 +71,7 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_c
   width: 100%;
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_newSessionContent"] > svg {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_newSessionContent"] > svg {
   width: 16px;
   height: 16px;
   flex: none;
@@ -81,13 +81,13 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_c
 /* Fixed-top scroll topology: collapse the host's ghost grid tracks and constrain
    Track 4 (_regionArea) to minmax(0, 1fr) with outer overflow-y hidden, so the
    global nav and Workspaces header stay pinned while _listArea scrolls sessions. */
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_scrollRegion"] {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_scrollRegion"] {
   min-height: 0;
   margin-top: 0;
   overflow: hidden;
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_scrollArea"] {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_scrollArea"] {
   height: 100%;
   min-height: 0;
   grid-template-rows: 0 max-content 0 minmax(0, 1fr);
@@ -95,27 +95,27 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_c
   overflow-y: hidden;
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_regionArea"] {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_regionArea"] {
   min-height: 0;
   height: 100%;
   padding-inline: 0;
   overflow: hidden;
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_listArea"] {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_listArea"] {
   min-height: 0;
   padding-inline: 0;
   overflow-x: hidden;
   overflow-y: auto;
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_treeBody"] {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_treeBody"] {
   padding-inline: 0;
 }
 
 /* Navigation rows: compact 30px rhythm with 2px pitch and one hairline separating
    fixed global tool entries from the Workspaces section below. */
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelList"] {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelList"] {
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -125,14 +125,14 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_c
 }
 
 /* Collapse empty slot anchors inside _panelList so they never add a phantom gap. */
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelList"] > :empty {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelList"] > :empty {
   display: none;
 }
 
 /* Normalize both _panelEntry wrappers and the standalone More launcher wrapper
    (whether div or span, direct or one level nested) so every row shares the exact
    same 30px pitch, 0 border/margin, and 8px icon axis. */
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelEntry"] {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelEntry"] {
   display: flex;
   align-items: center;
   margin: 0;
@@ -142,8 +142,8 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_c
   transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelList"] > :is(div, span):not([class*="_panelEntry"]),
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelList"] > :is(div, span):not([class*="_panelEntry"]) > :is(div, span) {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelList"] > :is(div, span):not([class*="_panelEntry"]),
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelList"] > :is(div, span):not([class*="_panelEntry"]) > :is(div, span) {
   display: flex;
   align-items: center;
   width: 100%;
@@ -152,8 +152,8 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_c
   border: 0;
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelRow"],
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) button[class*="_panelRow"][aria-haspopup="menu"] {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelRow"],
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) button[class*="_panelRow"][aria-haspopup="menu"] {
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -173,7 +173,7 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_c
   transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelRow"] [class*="_panelGlyph"] {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelRow"] [class*="_panelGlyph"] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -182,7 +182,7 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_c
   flex: none;
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelRow"] svg {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelRow"] svg {
   width: 16px;
   height: 16px;
   flex: none;
@@ -190,36 +190,36 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_c
   transition: color 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelEntry"] [class*="_panelRow"] {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelEntry"] [class*="_panelRow"] {
   background: transparent;
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelEntry"]:hover,
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelRow"]:hover {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelEntry"]:hover,
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelRow"]:hover {
   background: var(--dsc-hover);
   color: var(--dsc-text);
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelEntry"]:hover [class*="_panelRow"] {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelEntry"]:hover [class*="_panelRow"] {
   background: transparent;
   color: var(--dsc-text);
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelEntry"]:hover svg,
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelRow"]:hover svg,
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelActive"] svg,
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelEntryActive"] svg {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelEntry"]:hover svg,
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelRow"]:hover svg,
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelActive"] svg,
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelEntryActive"] svg {
   color: var(--dsc-text);
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelActive"],
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelEntryActive"] {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelActive"],
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelEntryActive"] {
   background: var(--dsc-selected);
   color: var(--dsc-text);
   font-weight: 500;
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelEntryActive"] [class*="_panelRow"] {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_panelEntryActive"] [class*="_panelRow"] {
   background: transparent;
   color: var(--dsc-text);
   font-weight: 500;
@@ -227,7 +227,7 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_c
 
 /* Fixed Workspaces section header: sits above _listArea on the exact 8px left
    axis with uniform 24px action targets. */
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_sectionHeader"] {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_sectionHeader"] {
   position: sticky;
   top: 0;
   z-index: 2;
@@ -244,7 +244,7 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_c
   letter-spacing: 0;
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_sectionHeader"] button {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_sectionHeader"] button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -256,35 +256,35 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_c
   transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_sectionHeader"] button svg {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_sectionHeader"] button svg {
   width: 15px;
   height: 15px;
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_sectionHeader"] button:hover {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_sectionHeader"] button:hover {
   background: var(--dsc-hover);
   color: var(--dsc-text);
 }
 
 /* Workspace groups: 30px folders aligned to the same 8px icon axis + tight 2px
    row rhythm so the centered 1px vertical hierarchy guide renders unbroken. */
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_groupSection"] {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_groupSection"] {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_groupSection"] > :is(div, button, a) {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_groupSection"] > :is(div, button, a) {
   margin-top: 0;
   margin-bottom: 0;
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_groupSection"] + [class*="_groupSection"] {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_groupSection"] + [class*="_groupSection"] {
   margin-top: 10px;
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_projectRow"] {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_projectRow"] {
   box-sizing: border-box;
   height: 30px;
   min-height: 30px;
@@ -297,7 +297,7 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_c
   transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_projectRow"] [class*="_folder"] {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_projectRow"] [class*="_folder"] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -306,29 +306,29 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_c
   flex: none;
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_projectRow"] [class*="_folder"] svg {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_projectRow"] [class*="_folder"] svg {
   width: 16px;
   height: 16px;
 }
 
 /* Host shows a hover chevron while hiding the folder; keep the folder steady
    and suppress the chevron so hovering never shifts the workspace title. */
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_projectRow"] [class*="_chevron"] {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_projectRow"] [class*="_chevron"] {
   display: none;
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_projectRow"]:hover {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_projectRow"]:hover {
   background: var(--dsc-hover);
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_projectRow"] [class*="_title"] {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_projectRow"] [class*="_title"] {
   font-size: 13px;
   font-weight: 600;
   line-height: 20px;
   letter-spacing: 0;
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_sessionRow"] {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_sessionRow"] {
   position: relative;
   box-sizing: border-box;
   height: 30px;
@@ -343,7 +343,7 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_c
 
 /* 1px vertical hierarchy guide centered under the 16px folder icon (8px + 8px).
    With 2px row gap, top/bottom -1px joins adjacent segments into one unbroken line. */
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_groupSection"] [class*="_sessionRow"]::before {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_groupSection"] [class*="_sessionRow"]::before {
   content: "";
   position: absolute;
   top: -1px;
@@ -354,19 +354,19 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_c
   pointer-events: none;
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_sessionRow"]:hover {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_sessionRow"]:hover {
   background: var(--dsc-hover);
   color: var(--dsc-text);
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_sessionRow"] [class*="_title"] {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_sessionRow"] [class*="_title"] {
   font-size: 13px;
   font-weight: 400;
   line-height: 20px;
   letter-spacing: 0;
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_sessionRow"] [class*="_time"] {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_sessionRow"] [class*="_time"] {
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   color: var(--dsc-muted);
@@ -374,16 +374,16 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_c
 
 /* Active session: neutral step + signature 2px DeepSeek blue vertical anchor
    centered directly over the 1px hierarchy guide. */
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_sessionRow"][class*="_selected"] {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_sessionRow"][class*="_selected"] {
   background: var(--dsc-selected);
   color: var(--dsc-text);
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_sessionRow"][class*="_selected"] [class*="_title"] {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_sessionRow"][class*="_selected"] [class*="_title"] {
   font-weight: 500;
 }
 
-body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_sessionRow"][class*="_selected"]::after {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_sessionRow"][class*="_selected"]::after {
   content: "";
   position: absolute;
   left: calc(15px + var(--dsh-workspace-indent, 0px));
@@ -397,7 +397,7 @@ body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_c
 }
 
 @media (prefers-reduced-motion: reduce) {
-  body[data-dsh-deepclaude] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) :is(
+  body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) :is(
     [class$="_newSession"],
     [class*="_newSession "],
     [class*="_panelEntry"],

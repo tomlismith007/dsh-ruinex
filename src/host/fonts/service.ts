@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const FONT_ROUTE_PREFIX = '/api/dsh-deepclaude/fonts'
+export const FONT_ROUTE_PREFIX = '/api/dsh-ruinex/fonts'
 
 export const SHIPPED_FONTS = [
   'InterVariable.woff2',
@@ -83,6 +83,6 @@ export function mountFonts(ctx: HostContext, options: { readonly fontsDir?: stri
           if (typeof release === 'function') void (release as () => unknown)()
         }
       }
-    }, 'dsh-deepclaude: font routes')
+    }, 'dsh-ruinex: font routes')
   })
 }

@@ -75,7 +75,7 @@ function flush(): Promise<void> {
   return new Promise(resolve => { setTimeout(resolve, 0) })
 }
 
-const FLOW = `<!doctype html><html lang="zh-CN"><head></head><body data-dsh-deepclaude>
+const FLOW = `<!doctype html><html lang="zh-CN"><head></head><body data-dsh-ruinex>
   <main data-slot="main.conversation">
     <div data-slot="conversation.chat.flow" id="flow">
       <div data-chat-flow-kind="assistant-step" data-chat-turn="turn-1"></div>

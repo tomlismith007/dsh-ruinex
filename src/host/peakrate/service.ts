@@ -6,12 +6,12 @@ import { PACKAGE_NAME } from '../../shared/constants.ts'
 import type { PeakCatalog, RateProfile } from '../../shared/peakrate.ts'
 import { parseCatalog } from './catalog.ts'
 
-export const PEAKRATE_PATH = '/api/dsh-deepclaude/peakrate'
+export const PEAKRATE_PATH = '/api/dsh-ruinex/peakrate'
 export const PEAKRATE_REFRESH_MS = 24 * 60 * 60 * 1000
 export const PEAKRATE_RETRY_MS = 5 * 60 * 1000
 export const PEAKRATE_CATALOG_URLS = [
-  'https://cdn.jsdelivr.net/gh/tomlismith007/dsh-deepclaude@main/src/host/peakrate/data/peakrate-catalog.json',
-  'https://raw.githubusercontent.com/tomlismith007/dsh-deepclaude/main/src/host/peakrate/data/peakrate-catalog.json',
+  'https://cdn.jsdelivr.net/gh/tomlismith007/dsh-ruinex@main/src/host/peakrate/data/peakrate-catalog.json',
+  'https://raw.githubusercontent.com/tomlismith007/dsh-ruinex/main/src/host/peakrate/data/peakrate-catalog.json',
 ]
 
 const FETCH_TIMEOUT_MS = 10_000
@@ -70,7 +70,7 @@ function resolveCachePath(override?: string | null) {
   if (override === null) return null
   if (override !== undefined) return override
   const root = process.env.DSH_HOME ?? join(homedir(), '.dsh')
-  return join(root, 'cache', 'dsh-deepclaude', 'peakrate-v1.json')
+  return join(root, 'cache', 'dsh-ruinex', 'peakrate-v1.json')
 }
 
 export function mountPeakrate(ctx: HostContext, options: PeakRateMountOptions = {}): void {
@@ -206,6 +206,6 @@ export function mountPeakrate(ctx: HostContext, options: PeakRateMountOptions = 
         disposed = true
         if (typeof release === 'function') void (release as () => unknown)()
       }
-    }, 'dsh-deepclaude: peak rate route')
+    }, 'dsh-ruinex: peak rate route')
   })
 }

@@ -23,8 +23,8 @@ function reducedMotionOf(element: HTMLElement | null) {
 
 /**
  * Swap trigger text vertically through a blur while smoothly interpolating box
- * width via an invisible grid sizer, matching `dsh-claude-style`'s swapping-text
- * motion without duplicating textContent for assistive tech or tests.
+ * width via an invisible grid sizer, avoiding duplicated textContent for
+ * assistive tech or tests.
  */
 export function SwappingLabel({ text, className, loading = false }: SwappingLabelProps) {
   const rootRef = useRef<HTMLSpanElement>(null)

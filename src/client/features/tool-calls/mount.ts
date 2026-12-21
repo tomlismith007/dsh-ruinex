@@ -2,8 +2,8 @@
  * Tool calls: the host's own rows, with the fish named on the running one.
  *
  * DSH seats every call as its own flow row and, while a turn works, keeps one
- * running row at the turn's tail. `dsh-claude-style` leaves both surfaces to the
- * host; this feature keeps only the additions a DeepSeek build does not have of
+ * running row at the turn's tail. This feature leaves both host surfaces intact
+ * and keeps only the additions a DeepSeek build does not have of
  * its own — the running line's phrase, and a running row opened on the call it
  * is executing. The row, its whale, its live region and its clock stay the
  * host's nodes, and no call row is marked, folded or repainted (ADR 0023).

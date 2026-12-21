@@ -10,7 +10,7 @@ class OptionBoundary extends Component<{ readonly id: string; readonly children?
   }
 
   override componentDidCatch(error: unknown) {
-    console.warn(`dsh-deepclaude: model menu option "${this.props.id}" failed to render:`, error)
+    console.warn(`dsh-ruinex: model menu option "${this.props.id}" failed to render:`, error)
   }
 
   override render() {

@@ -1,6 +1,6 @@
-# dsh-deepclaude Glossary
+# dsh-ruinex Glossary
 
-Project language for the `dsh-deepclaude` effort. This is a glossary, not a spec; decisions, requirements, and implementation details live elsewhere.
+Project language for the `dsh-ruinex` effort. This is a glossary, not a spec; decisions, requirements, and implementation details live elsewhere.
 
 ## Scope
 
@@ -27,7 +27,7 @@ DSH Desktop itself (the macOS/Windows application) and its UI runtime.
 _Avoid_: "the app" when the host is meant.
 
 **主题插件 (Theme plugin)**:
-`dsh-deepclaude`, the plugin this repository will build. It adds a DeepSeek-branded workbench layer; it is not the host.
+`dsh-ruinex`, the plugin this repository will build. It adds a DeepSeek-branded workbench layer; it is not the host.
 _Avoid_: "theme" alone.
 
 **第三方插件 (Third-party plugin)**:
@@ -83,7 +83,7 @@ The theme-owned blank-session token card under the greeting: two whole-history d
 _Avoid_: "usage heatmap" when the whole card is meant.
 
 **草稿记忆 (Draft memory)**:
-The theme-owned snapshot of the New Session composer (text and attached files) kept in `dsh-deepclaude.composer-memory` IndexedDB and offered back through one chip when the page returns under a different blank session. It replays only through the composer's own input surfaces and never writes host session state.
+The theme-owned snapshot of the New Session composer (text and attached files) kept in `dsh-ruinex.composer-memory` IndexedDB and offered back through one chip when the page returns under a different blank session. It replays only through the composer's own input surfaces and never writes host session state.
 _Avoid_: "draft history" or "composer cache" when the remembered New Session snapshot is meant.
 
 **模型选择器 (Model picker)**:
@@ -162,11 +162,11 @@ read/close ordering remains observable.
 _Avoid_: "mock" when the real in-memory behaviour is still exercised.
 
 **根标记 (Root marker)**:
-The document attributes that identify the theme as installed: `data-dsh-deepclaude` and `data-dsc-theme`.
+The document attributes that identify the theme as installed: `data-dsh-ruinex` and `data-dsc-theme`.
 _Avoid_: "theme class".
 
 **折叠缓存 (Fold cache)**:
-The host-half per-session usage cache at the harness home's `cache/dsh-deepclaude/usage-v2.json` (`$DSH_HOME` when set, otherwise `~/.dsh`), keyed by session id and storing revision, log size, consumed offset, folded usage, and workspace. An offset is trusted only with the revision and size it was cut from; changed or shrinking logs refold from zero.
+The host-half per-session usage cache at the harness home's `cache/dsh-ruinex/usage-v2.json` (`$DSH_HOME` when set, otherwise `~/.dsh`), keyed by session id and storing revision, log size, consumed offset, folded usage, and workspace. An offset is trusted only with the revision and size it was cut from; changed or shrinking logs refold from zero.
 _Avoid_: "snapshot cache" (the cache stores folds, not whole snapshots).
 **工作步骤 (Work steps)**:
 The process rows a turn produces — thoughts, notes, tool calls, records — gathered by the host into one process group above the answer. The theme folds that group once the turn settles.

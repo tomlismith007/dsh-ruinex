@@ -40,7 +40,7 @@
    The host's corner-shape.css applies `superellipse(1.5)` via `*, ::before,
    ::after`, which squares off pill caps and circles unless each full-round
    surface pairs `corner-shape: round` with its radius. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs]::before {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-dsc-header-band] [data-dsc-header-band-tabs]::before {
   content: "";
   position: absolute;
   inset-block: 0;
@@ -59,7 +59,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [da
 /* Left half: layout only. 26px total capsule height (2px track padding + 22px
    inner pills) sits comfortably centred inside the 30px top-wrapped card header
    row (y = 7..33px -> centre y = 20.0px, flush with native — □ ×). */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > [role="tablist"] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-dsc-header-band] [data-dsc-header-band-tabs] > [role="tablist"] {
   display: flex;
   flex: none;
   flex-wrap: nowrap;
@@ -75,7 +75,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [da
 
 /* A view pill. The host keeps role, aria state, click handler, tooltip and
    keyboard order; only the box the theme paints is replaced. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > [role="tablist"] > [role="tab"] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-dsc-header-band] [data-dsc-header-band-tabs] > [role="tablist"] > [role="tab"] {
   position: relative;
   display: inline-flex;
   flex: none;
@@ -99,7 +99,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [da
 
 /* The host already caps its label at 88px; pin the same contract value here so
    the capsule does not depend on a host class name for it. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > [role="tablist"] > [role="tab"] > span {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-dsc-header-band] [data-dsc-header-band-tabs] > [role="tablist"] > [role="tab"] > span {
   max-width: 88px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -107,19 +107,19 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [da
 }
 
 /* The filled pill replaces the host underline; nothing may paint below it. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > [role="tablist"] > [role="tab"]::after {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-dsc-header-band] [data-dsc-header-band-tabs] > [role="tablist"] > [role="tab"]::after {
   content: none;
   display: none;
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > [role="tablist"] > [role="tab"][aria-selected="true"] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-dsc-header-band] [data-dsc-header-band-tabs] > [role="tablist"] > [role="tab"][aria-selected="true"] {
   background: var(--dsc-segment-pill);
   color: var(--dsc-segment-ink-active);
   box-shadow: 0 1px 2px var(--dsc-shadow-soft);
 }
 
 /* Hover is the step between the track and the selected pill. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > [role="tablist"] > [role="tab"]:not([aria-selected="true"]):hover {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-dsc-header-band] [data-dsc-header-band-tabs] > [role="tablist"] > [role="tab"]:not([aria-selected="true"]):hover {
   background: var(--dsc-segment-hover);
 }
 
@@ -127,7 +127,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [da
    carry a surface of its own; clear its box, background, radius and shadow so
    it cannot cut the track's right end cap. Uses the stamped attribute anchor
    rather than a universal `:not(...)` selector to stay in Blink's fast bucket. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] > [data-dsc-header-band-more] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-dsc-header-band] [data-dsc-header-band-tabs] > [data-dsc-header-band-more] {
   display: flex;
   flex: none;
   align-items: center;
@@ -144,7 +144,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [da
 
 /* Every nested wrapper on the `...` side is surface-free; the button is the
    only element allowed a fill (its own hover/expanded state). */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-more] > :is(div, span) {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-dsc-header-band] [data-dsc-header-band-more] > :is(div, span) {
   background: transparent !important;
   background-image: none !important;
   border: 0 !important;
@@ -154,10 +154,10 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [da
 
 /* Pseudo-elements are not elements: clear host ::before/::after surfaces on the
    `...` wrapper and its direct wrapper elements while keeping the button intact. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-more]::before,
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-more]::after,
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-more] > :is(div, span)::before,
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-more] > :is(div, span)::after {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-dsc-header-band] [data-dsc-header-band-more]::before,
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-dsc-header-band] [data-dsc-header-band-more]::after,
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-dsc-header-band] [data-dsc-header-band-more] > :is(div, span)::before,
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-dsc-header-band] [data-dsc-header-band-more] > :is(div, span)::after {
   content: none !important;
   background: transparent !important;
   background-image: none !important;
@@ -170,7 +170,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [da
    host paints the icon with the primary colour when the active view is folded
    into the menu, and that cue has to survive. The box stays fixed because the
    icon is, so the pill's rhythm cannot drift with the label font. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-more] button[aria-haspopup="menu"] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-dsc-header-band] [data-dsc-header-band-more] button[aria-haspopup="menu"] {
   position: relative;
   display: inline-flex;
   flex: none;
@@ -191,14 +191,14 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [da
 }
 
 /* Open and hover share the middle fill, matching an unselected view pill. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-more] button[aria-haspopup="menu"]:hover,
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-more] button[aria-haspopup="menu"][aria-expanded="true"] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-dsc-header-band] [data-dsc-header-band-more] button[aria-haspopup="menu"]:hover,
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-dsc-header-band] [data-dsc-header-band-more] button[aria-haspopup="menu"][aria-expanded="true"] {
   background: var(--dsc-segment-hover);
 }
 
 /* The global ring sits 2px outside; pull it inside so it stays visible within
    the track instead of clipping at the caption band. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] :is([role="tab"], button[aria-haspopup="menu"]):focus-visible {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-dsc-header-band] [data-dsc-header-band-tabs] :is([role="tab"], button[aria-haspopup="menu"]):focus-visible {
   outline: 2px solid var(--dsc-focus);
   outline-offset: -2px;
 }
@@ -206,7 +206,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [da
 /* The capsule adds no motion of its own; this only clears any the host carries
    under the same preference. */
 @media (prefers-reduced-motion: reduce) {
-  html[data-windows-titlebar] body[data-dsh-deepclaude] [data-dsc-header-band] [data-dsc-header-band-tabs] :is([role="tab"], button[aria-haspopup="menu"]) {
+  html[data-windows-titlebar] body[data-dsh-ruinex] [data-dsc-header-band] [data-dsc-header-band-tabs] :is([role="tab"], button[aria-haspopup="menu"]) {
     transition: none;
   }
 }

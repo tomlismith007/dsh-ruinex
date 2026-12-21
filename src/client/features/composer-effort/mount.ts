@@ -57,7 +57,7 @@ const STYLE = `
   background: transparent;
 }
 
-body[data-dsh-deepclaude] [data-dsc-model-host] .dsc-effort-trigger {
+body[data-dsh-ruinex] [data-dsc-model-host] .dsc-effort-trigger {
   color: var(--dsc-effort-tier-text);
 }
 

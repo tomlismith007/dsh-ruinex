@@ -8,7 +8,7 @@ import { rightPanelFeature } from '../src/client/features/right-panel/mount.ts'
 const logger: ThemeLogger = { error() {} }
 
 function panelDocument() {
-  return new JSDOM(`<!doctype html><html lang="en" data-windows-titlebar><head></head><body data-dsh-deepclaude="true">
+  return new JSDOM(`<!doctype html><html lang="en" data-windows-titlebar><head></head><body data-dsh-ruinex="true">
     <div data-slot="root">
       <div>
         <div class="host_centerCol"></div>
@@ -22,7 +22,7 @@ function panelDocument() {
                 </div>
                 <div data-dockkit-content="files">
                   <div data-files-root>
-                    <div class="header"><span data-files-path>D:\\dsh-deepclaude</span></div>
+                    <div class="header"><span data-files-path>D:\\dsh-ruinex</span></div>
                   </div>
                 </div>
               </section>
@@ -58,7 +58,7 @@ test('right panel mounts only the top-wrapped card shell and cleans up on teardo
 
   // Windows top titlebar strip alignment, concentric 24px/7px tabs (4px inset, 2px gap, transparent inactive),
   // WCO trailing clearance, fullscreen leading clearance, and narrow wrap.
-  assert.match(css, /html\[data-windows-titlebar\] body\[data-dsh-deepclaude\] \[data-sidebar-right-panel\] \[data-dockkit-strip\] \{[^}]*height: var\(--dsc-header-height, 32px\);[^}]*padding: 0 var\(--dsc-wco-inset, 136px\) var\(--dsc-header-bottom-pad, 0px\) 4px;[^}]*gap: 2px;[^}]*-webkit-app-region: drag;/s)
+  assert.match(css, /html\[data-windows-titlebar\] body\[data-dsh-ruinex\] \[data-sidebar-right-panel\] \[data-dockkit-strip\] \{[^}]*height: var\(--dsc-header-height, 32px\);[^}]*padding: 0 var\(--dsc-wco-inset, 136px\) var\(--dsc-header-bottom-pad, 0px\) 4px;[^}]*gap: 2px;[^}]*-webkit-app-region: drag;/s)
   assert.match(css, /\[data-dockkit-strip\] \[data-dockkit-tab\] \{[^}]*height: 24px;[^}]*border-radius: 7px;[^}]*background: transparent;/s)
   assert.match(css, /\[data-dockkit-tab\]:has\(button, \[role="button"\], \[data-dockkit-tab-close\]\) \{\s*padding-inline-end: 24px;/)
   assert.match(css, /\[data-dockkit-strip\] :has\(\[data-dockkit-tab\]\):not\(\[data-dockkit-strip-chrome\]\) \{\s*gap: 2px;/)

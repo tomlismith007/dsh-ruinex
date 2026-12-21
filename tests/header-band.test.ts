@@ -124,7 +124,7 @@ function createDocument(options: {
   const menuRight = options.menuRight ?? 116
   const dom = new JSDOM(
     `<!doctype html><html ${windows ? 'data-windows-titlebar style="--dsh-windows-titlebar-height:40px"' : ''}>`
-      + `<head></head><body data-dsh-deepclaude>${hostMarkup(tabs, blank)}</body></html>`,
+      + `<head></head><body data-dsh-ruinex>${hostMarkup(tabs, blank)}</body></html>`,
     { url: 'http://localhost/' },
   )
   Object.defineProperty(dom.window, 'innerWidth', { configurable: true, value: width })

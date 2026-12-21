@@ -14,7 +14,7 @@ export function createSidebarFooterActionsPort(context: RuntimeHostContext): Sid
         name: 'sidebar.footer.action',
         id: options.id,
         order: options.order ?? 10,
-        locale: options.locale ?? 'dsh-deepclaude',
+        locale: options.locale ?? 'dsh-ruinex',
       }, options.component as unknown as (props: SidebarFooterActionProps) => unknown)))
     },
   }

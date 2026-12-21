@@ -22,10 +22,10 @@ export const settingsFeature: ThemeFeature = {
         ...(env.host.composerModel === undefined ? {} : { model: env.host.composerModel }),
       })
       const unregister = section.register({
-        id: 'dsh-deepclaude',
+        id: 'dsh-ruinex',
         order: 20,
-        label: () => 'DeepClaude',
-        locale: 'dsh-deepclaude',
+        label: () => 'Ruinex',
+        locale: 'dsh-ruinex',
         component: SettingsSection,
       })
       env.cleanup.add(() => {

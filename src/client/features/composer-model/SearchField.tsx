@@ -53,9 +53,9 @@ function easeSettleAt(progress: number) {
 }
 
 /**
- * Catalog search input with `dsh-claude-style`'s dissolve-and-glow clear
- * animation: cleared words drop through a soft blur while a canvas-measured
- * per-word radial wash ignites along the field floor.
+ * Catalog search input with a dissolve-and-glow clear animation: cleared words
+ * drop through a soft blur while a canvas-measured per-word radial wash ignites
+ * along the field floor.
  */
 export const SearchField = forwardRef<SearchFieldHandle, SearchFieldProps>(function SearchField(
   {

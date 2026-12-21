@@ -5,7 +5,7 @@
  * state lives in this module.
  */
 
-export const SETTINGS_ENTRY = 'ui-skin-deepclaude'
+export const SETTINGS_ENTRY = 'ui-skin-ruinex'
 
 export interface ConfigFormPort {
   getSnapshot(): { readonly value?: unknown }

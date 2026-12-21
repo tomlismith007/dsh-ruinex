@@ -2,7 +2,7 @@ import { currentRate, forgetRates } from './rate-schedule.ts'
 import { matchProfile } from './rate-match.ts'
 import type { RateProfile, RateState } from '../../../shared/peakrate.ts'
 
-export const PEAKRATE_ROUTE = '/api/dsh-deepclaude/peakrate'
+export const PEAKRATE_ROUTE = '/api/dsh-ruinex/peakrate'
 
 let profiles: readonly RateProfile[] = []
 let generation = 0

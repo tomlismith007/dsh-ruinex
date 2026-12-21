@@ -11,7 +11,7 @@ import { mountWhaleYield } from './whale-yield.ts'
 
 /**
  * The blank session's usage heatmap: the card the seat adapter keeps under the
- * greeting, fed by the host's `/api/dsc-usage` snapshot.
+ * greeting, fed by the host's `/api/dsh-ruinex/usage` snapshot.
  *
  * The card exists only while the hero does; leaving it stops the poll, and the
  * last snapshot stays in hand so returning to a blank session paints the card

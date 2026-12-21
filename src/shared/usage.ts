@@ -6,7 +6,7 @@
  */
 
 /** Exact route the host half registers on the authenticated fetch registry. */
-export const USAGE_PATH = '/api/dsc-usage'
+export const USAGE_PATH = '/api/dsh-ruinex/usage'
 
 /** Wire version. A browser that reads another number ignores the body. */
 export const USAGE_VERSION = 2
@@ -25,7 +25,7 @@ export type UsageDay = readonly [day: string, tokens: number]
 
 /** Tokens one workspace contributed over the whole history. */
 export interface UsageWorkspace {
-  /** The workspace folder name, e.g. `dsh-deepclaude`; never empty. */
+  /** The workspace folder name, e.g. `dsh-ruinex`; never empty. */
   readonly name: string
   /** Cache-inclusive tokens, so the workspaces sum towards {@link UsageTotals.tokens}. */
   readonly tokens: number

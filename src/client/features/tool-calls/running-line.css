@@ -27,7 +27,7 @@ html[data-dsc-running-active] [class*="_runningContent"] > [class*="_runningText
 }
 
 /* The line's own label: the activity phrase with a quiet ink shimmer matching
-   dsh-claude-style's chat-wait hierarchy. */
+   the chat-wait hierarchy. */
 [data-dsc-running-phrase]::before {
   content: attr(data-dsc-running-phrase);
   order: 1;

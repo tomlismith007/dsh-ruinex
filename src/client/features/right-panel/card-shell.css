@@ -10,30 +10,30 @@
  * document surface completely host-native.
  */
 
-body[data-dsh-deepclaude] [class*="_rightbarCol"] {
+body[data-dsh-ruinex] [class*="_rightbarCol"] {
   background: var(--dsc-rp-canvas);
 }
 
 /* When the right panel is open, its leading inset supplies the single uniform
    inter-card gutter (--dsc-shell-gutter). */
-body[data-dsh-deepclaude] [data-slot="root"] > div:has([data-sidebar-right-panel][data-sidebar-right-open]) > [class*="_centerCol"] {
+body[data-dsh-ruinex] [data-slot="root"] > div:has([data-sidebar-right-panel][data-sidebar-right-open]) > [class*="_centerCol"] {
   padding-right: 0;
 }
 
-body[data-dsh-deepclaude] [data-sidebar-right-panel] {
+body[data-dsh-ruinex] [data-sidebar-right-panel] {
   box-sizing: border-box;
   padding: var(--dsc-shell-top, 4px) var(--dsc-rp-right-panel-inset) var(--dsc-shell-bottom, 6px) var(--dsc-rp-right-panel-inset);
 }
 
 /* Extend the host resize handle hit band to the card's visible leading border. */
-body[data-dsh-deepclaude] [data-side="rightbar"] {
+body[data-dsh-ruinex] [data-side="rightbar"] {
   width: calc(4px + var(--dsc-rp-right-panel-inset, 8px) + 1px);
   margin-left: -4px;
   z-index: calc(var(--dsh-dockkit-float-layer, 60) + 2);
   cursor: col-resize;
 }
 
-body[data-dsh-deepclaude] [data-sidebar-right-panel][data-sidebar-right-open] [data-dockkit-surface] {
+body[data-dsh-ruinex] [data-sidebar-right-panel][data-sidebar-right-open] [data-dockkit-surface] {
   background: var(--dsc-rp-card);
   border: 1px solid var(--dsc-rp-right-panel-border);
   border-radius: var(--dsc-rp-right-panel-radius);
@@ -42,12 +42,12 @@ body[data-dsh-deepclaude] [data-sidebar-right-panel][data-sidebar-right-open] [d
   container: dsc-right-card / inline-size;
 }
 
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-pane],
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-empty] {
+body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-pane],
+body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-empty] {
   background: transparent;
 }
 
-body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-column="0"] > [data-dockkit-pane] {
+body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-column="0"] > [data-dockkit-pane] {
   border-left: 0;
 }
 
@@ -56,7 +56,7 @@ body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-column="0"] >
    and wraps cleanly on narrow panels so controls never collide with WCO.
    4px leading inset pairs with 24px/7px tabs for strict concentricity with the
    11px inner card corner (12px radius - 1px border). */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-strip] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] {
   box-sizing: border-box;
   min-height: var(--dsc-header-height, 32px);
   height: var(--dsc-header-height, 32px);
@@ -67,19 +67,19 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel]
   -webkit-app-region: drag;
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-strip] :has([data-dockkit-tab]):not([data-dockkit-strip-chrome]) {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] :has([data-dockkit-tab]):not([data-dockkit-strip-chrome]) {
   gap: 2px;
 }
 
 /* When the host inserts a spacer/drop-slot element between sibling tabs,
    collapse the container gap to 0 and size the inter-tab spacer to 2px so
    adjacent tabs sit exactly 2px apart instead of gap + spacer + gap. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-strip]:has(> [data-dockkit-tab] + :not([data-dockkit-tab]) + [data-dockkit-tab]),
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-strip] div:has(> [data-dockkit-tab] + :not([data-dockkit-tab]) + [data-dockkit-tab]) {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip]:has(> [data-dockkit-tab] + :not([data-dockkit-tab]) + [data-dockkit-tab]),
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] div:has(> [data-dockkit-tab] + :not([data-dockkit-tab]) + [data-dockkit-tab]) {
   gap: 0;
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-tab] + div:not([data-dockkit-tab]):not([data-dockkit-add-tab]):not([data-dockkit-split-button]):not([data-dockkit-strip-chrome]):not([role="button"]):has(+ [data-dockkit-tab]) {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-tab] + div:not([data-dockkit-tab]):not([data-dockkit-add-tab]):not([data-dockkit-split-button]):not([data-dockkit-strip-chrome]):not([role="button"]):has(+ [data-dockkit-tab]) {
   width: 2px;
   min-width: 2px;
   max-width: 2px;
@@ -88,15 +88,15 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel]
   padding: 0;
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-strip]:has(> [data-dockkit-tab] + :not([data-dockkit-tab]) + [data-dockkit-tab]) [data-dockkit-add-tab],
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-strip] div:has(> [data-dockkit-tab] + :not([data-dockkit-tab]) + [data-dockkit-tab]) [data-dockkit-add-tab] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip]:has(> [data-dockkit-tab] + :not([data-dockkit-tab]) + [data-dockkit-tab]) [data-dockkit-add-tab],
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] div:has(> [data-dockkit-tab] + :not([data-dockkit-tab]) + [data-dockkit-tab]) [data-dockkit-add-tab] {
   margin-inline-start: 2px;
 }
 
 /* Single-tab wrapper (when the host wraps each tab + close button in a slot):
    drop host min-width/margins so adjacent tabs stay 2px apart, never touching
    the outer tabs track or right-side chrome. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-strip] > div div:has(> [data-dockkit-tab]):not([role="tablist"]):not([data-dockkit-strip-chrome]):not(:has(> [data-dockkit-tab] ~ [data-dockkit-tab])):not(:has([data-dockkit-add-tab])) {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] > div div:has(> [data-dockkit-tab]):not([role="tablist"]):not([data-dockkit-strip-chrome]):not(:has(> [data-dockkit-tab] ~ [data-dockkit-tab])):not(:has([data-dockkit-add-tab])) {
   position: relative;
   min-width: 0;
   width: auto;
@@ -109,7 +109,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel]
 /* Concentric 24px tabs inside the 32px strip: 4px inset + 7px radius matches
    the centre card's top-right corner control. Inactive tabs stay transparent
    at rest and step up on hover; active tabs take a quiet neutral fill. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-tab] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-tab] {
   position: relative;
   box-sizing: border-box;
   height: 24px;
@@ -133,27 +133,27 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel]
 /* Reserve 24px on the trailing end (4px text gap + 16px close button + 4px
    inset) whenever a tab carries a close button — either inside the tab or as a
    sibling in its wrapper — so an absolutely positioned × never overlaps text. */
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-tab]:has(button, [role="button"], [data-dockkit-tab-close]) {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-tab]:has(button, [role="button"], [data-dockkit-tab-close]) {
   padding-inline-end: 24px;
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-strip] :has(> [data-dockkit-tab]):not([role="tablist"]):not(:has(> [data-dockkit-tab] ~ [data-dockkit-tab])):has(> :is(button, [role="button"], [data-dockkit-tab-close]):not([data-dockkit-tab]):not([data-dockkit-add-tab]):not([data-dockkit-split-button])) > [data-dockkit-tab] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] :has(> [data-dockkit-tab]):not([role="tablist"]):not(:has(> [data-dockkit-tab] ~ [data-dockkit-tab])):has(> :is(button, [role="button"], [data-dockkit-tab-close]):not([data-dockkit-tab]):not([data-dockkit-add-tab]):not([data-dockkit-split-button])) > [data-dockkit-tab] {
   padding-inline-end: 24px;
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-tab]:hover,
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-strip] :has(> [data-dockkit-tab]):not([role="tablist"]):not(:has(> [data-dockkit-tab] ~ [data-dockkit-tab])):hover > [data-dockkit-tab] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-tab]:hover,
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] :has(> [data-dockkit-tab]):not([role="tablist"]):not(:has(> [data-dockkit-tab] ~ [data-dockkit-tab])):hover > [data-dockkit-tab] {
   background: var(--dsc-rp-tab-hover);
   color: var(--dsc-text);
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-tab]:is([aria-selected="true"], [data-active="true"], [data-active=""], [data-state="active"]) {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-tab]:is([aria-selected="true"], [data-active="true"], [data-active=""], [data-state="active"]) {
   background: var(--dsc-rp-tab-active);
   color: var(--dsc-text);
   font-weight: 500;
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-tab-title] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-tab-title] {
   min-width: 0;
   gap: 6px;
   overflow: hidden;
@@ -163,8 +163,8 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel]
   mask-image: none;
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-tab] :is(button, [role="button"], [data-dockkit-tab-close]):not(:has([data-dockkit-tab-title])),
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-strip] :has(> [data-dockkit-tab]):not([role="tablist"]):not(:has(> [data-dockkit-tab] ~ [data-dockkit-tab])) > :is(button, [role="button"], [data-dockkit-tab-close]):not([data-dockkit-tab]):not([data-dockkit-add-tab]):not([data-dockkit-split-button]) {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-tab] :is(button, [role="button"], [data-dockkit-tab-close]):not(:has([data-dockkit-tab-title])),
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] :has(> [data-dockkit-tab]):not([role="tablist"]):not(:has(> [data-dockkit-tab] ~ [data-dockkit-tab])) > :is(button, [role="button"], [data-dockkit-tab-close]):not([data-dockkit-tab]):not([data-dockkit-add-tab]):not([data-dockkit-split-button]) {
   box-sizing: border-box;
   width: 16px;
   height: 16px;
@@ -176,21 +176,21 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel]
   transition: background-color 120ms ease, opacity 120ms ease, color 120ms ease;
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-tab] > :is(button, [role="button"], [data-dockkit-tab-close]):not(:has([data-dockkit-tab-title])),
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-strip] :has(> [data-dockkit-tab]):not([role="tablist"]):not(:has(> [data-dockkit-tab] ~ [data-dockkit-tab])) > :is(button, [role="button"], [data-dockkit-tab-close]):not([data-dockkit-tab]):not([data-dockkit-add-tab]):not([data-dockkit-split-button]) {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-tab] > :is(button, [role="button"], [data-dockkit-tab-close]):not(:has([data-dockkit-tab-title])),
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] :has(> [data-dockkit-tab]):not([role="tablist"]):not(:has(> [data-dockkit-tab] ~ [data-dockkit-tab])) > :is(button, [role="button"], [data-dockkit-tab-close]):not([data-dockkit-tab]):not([data-dockkit-add-tab]):not([data-dockkit-split-button]) {
   position: absolute;
   top: 50%;
   inset-inline-end: 4px;
   transform: translateY(-50%);
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-tab] :is(button, [role="button"], [data-dockkit-tab-close]):not(:has([data-dockkit-tab-title])):hover,
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-strip] :has(> [data-dockkit-tab]):not([role="tablist"]):not(:has(> [data-dockkit-tab] ~ [data-dockkit-tab])) > :is(button, [role="button"], [data-dockkit-tab-close]):not([data-dockkit-tab]):not([data-dockkit-add-tab]):not([data-dockkit-split-button]):hover {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-tab] :is(button, [role="button"], [data-dockkit-tab-close]):not(:has([data-dockkit-tab-title])):hover,
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] :has(> [data-dockkit-tab]):not([role="tablist"]):not(:has(> [data-dockkit-tab] ~ [data-dockkit-tab])) > :is(button, [role="button"], [data-dockkit-tab-close]):not([data-dockkit-tab]):not([data-dockkit-add-tab]):not([data-dockkit-split-button]):hover {
   background: var(--dsc-rp-tab-close-hover);
   color: var(--dsc-text);
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-strip] :is(
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] :is(
   [data-dockkit-add-tab],
   [data-dockkit-split-button],
   [data-dockkit-strip-chrome] button
@@ -205,11 +205,11 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel]
   transition: background-color 120ms ease, color 120ms ease;
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-add-tab] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-add-tab] {
   margin: 0;
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-strip] :is(
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] :is(
   [data-dockkit-add-tab],
   [data-dockkit-split-button],
   [data-dockkit-strip-chrome] button
@@ -218,12 +218,12 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel]
   color: var(--dsc-text);
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-strip-chrome] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-strip-chrome] {
   gap: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-strip] :is(
+  html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] :is(
     [data-dockkit-tab],
     [data-dockkit-tab] button,
     [data-dockkit-tab] [data-dockkit-tab-close],
@@ -235,12 +235,12 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel]
   }
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel="fullscreen"] [data-dockkit-strip],
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-rightbar-fullscreen] [data-sidebar-right-panel] [data-dockkit-strip] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel="fullscreen"] [data-dockkit-strip],
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-rightbar-fullscreen] [data-sidebar-right-panel] [data-dockkit-strip] {
   padding-inline-start: calc(var(--dsc-windows-menu-right, 156px) + 4px);
 }
 
-html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-strip] :is(
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] :is(
   button,
   a,
   input,
@@ -258,14 +258,14 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel]
    rows — Row 1 keeps global chrome aligned on y = 20px clear of — □ ×, and
    Row 2 gives the document tabs 100% of the card width. */
 @container dsc-right-card (max-width: 399px) {
-  html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-strip] {
+  html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] {
     height: auto;
     flex-wrap: wrap;
     align-items: center;
     padding: 0;
   }
 
-  html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-strip-chrome] {
+  html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-strip-chrome] {
     order: -1;
     flex: 1 0 100%;
     box-sizing: border-box;
@@ -278,7 +278,7 @@ html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel]
     -webkit-app-region: drag;
   }
 
-  html[data-windows-titlebar] body[data-dsh-deepclaude] [data-sidebar-right-panel] [data-dockkit-strip] > div:not([data-dockkit-strip-chrome]) {
+  html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] > div:not([data-dockkit-strip-chrome]) {
     min-height: 32px;
     padding-inline: 4px;
     gap: 2px;

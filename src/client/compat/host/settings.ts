@@ -132,14 +132,14 @@ function createManagedSettingsPort(form: ConfigFormPort): ManagedSettingsPort {
       try {
         listener()
       } catch (failure) {
-        console.error('dsh-deepclaude: settings listener failed', failure)
+        console.error('dsh-ruinex: settings listener failed', failure)
       }
     }
   }
   const report = (failure: unknown) => {
     if (reported) return
     reported = true
-    console.error('dsh-deepclaude: settings write failed', failure)
+    console.error('dsh-ruinex: settings write failed', failure)
   }
   const commit = (next: SettingsSnapshot) => {
     if (sameSettings(current, next)) return
@@ -338,7 +338,7 @@ export function createDeferredSettingsPorts(
       try {
         listener()
       } catch (failure) {
-        console.error('dsh-deepclaude: settings listener failed', failure)
+        console.error('dsh-ruinex: settings listener failed', failure)
       }
     }
   }
@@ -348,7 +348,7 @@ export function createDeferredSettingsPorts(
       try {
         listener(ready)
       } catch (failure) {
-        console.error('dsh-deepclaude: settings availability listener failed', failure)
+        console.error('dsh-ruinex: settings availability listener failed', failure)
       }
     }
   }
@@ -393,7 +393,7 @@ export function createDeferredSettingsPorts(
         }
         const effect = (scope as unknown as { effect?: (run: () => () => void, label?: string) => unknown }).effect
         if (typeof effect === 'function') {
-          effect.call(scope, () => teardown, 'dsh-deepclaude: deferred settings')
+          effect.call(scope, () => teardown, 'dsh-ruinex: deferred settings')
         }
         return teardown
       }))
@@ -486,7 +486,7 @@ export function createSettingsSectionPort(context: RuntimeHostContext): Settings
         id: options.id,
         order: options.order ?? 20,
         label: options.label,
-        locale: options.locale ?? 'dsh-deepclaude',
+        locale: options.locale ?? 'dsh-ruinex',
       }, options.component)))
     },
   }
@@ -544,7 +544,7 @@ export function createSettingsSurface(document: Document): SettingsSurfacePort {
       if (visibleSettingsHost(document) === null) {
         if (!reported) {
           reported = true
-          console.error('dsh-deepclaude: settings fallback has no visible host')
+          console.error('dsh-ruinex: settings fallback has no visible host')
         }
         return () => {}
       }

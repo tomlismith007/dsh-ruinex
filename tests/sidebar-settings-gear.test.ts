@@ -187,9 +187,9 @@ test('the account card registers one footer entry, maps contact, and opens setti
   const registration = fake.registrations[0]
   assert.ok(registration)
   assert.equal(registration.options['name'], 'sidebar.footer.action')
-  assert.equal(registration.options['id'], 'dsh-deepclaude-settings-gear')
+  assert.equal(registration.options['id'], 'dsh-ruinex-settings-gear')
   assert.equal(registration.options['order'], 10)
-  assert.equal(registration.options['locale'], 'dsh-deepclaude')
+  assert.equal(registration.options['locale'], 'dsh-ruinex')
   assert.deepEqual(fake.injected, ['sidebar.footer.action'])
 
   const trigger = document.querySelector<HTMLButtonElement>('button[data-signed-out]')

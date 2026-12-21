@@ -35,8 +35,8 @@ export function ThemeSettings({ port, document, draftMemory, model }: ThemeSetti
   const language = useSyncExternalStore(locale.subscribe, locale.getSnapshot, locale.getSnapshot)
   const zh = language === 'zh'
   const copy = zh ? {
-    section: 'DeepClaude 主题设置',
-    title: 'DeepClaude',
+    section: 'Ruinex 主题设置',
+    title: 'Ruinex',
     enabled: '启用主题',
     active: '已启用',
     inactive: '已暂停',
@@ -59,8 +59,8 @@ export function ThemeSettings({ port, document, draftMemory, model }: ThemeSetti
     themeLabel: '主题',
     featuresLabel: '功能开关',
   } : {
-    section: 'DeepClaude theme settings',
-    title: 'DeepClaude',
+    section: 'Ruinex theme settings',
+    title: 'Ruinex',
     enabled: 'Enable theme',
     active: 'Active',
     inactive: 'Paused',
