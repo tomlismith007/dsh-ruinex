@@ -531,7 +531,7 @@ body[data-dsh-ruinex] [data-phase="hero"] [data-composer-seat] {
 body[data-dsh-ruinex] [data-phase="hero"] [class*="_composerHero"] {
   flex: 1 1 auto;
   min-height: 0;
-  justify-content: flex-end;
+  justify-content: flex-start;
   padding-bottom: 0;
 }
 

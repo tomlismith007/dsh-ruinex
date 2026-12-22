@@ -121,7 +121,11 @@ test('left sidebar mounts Scheme B stylesheet without motion observers and can b
   assert.match(sidebarCss, /:is\(\[class\$="_newSession"\], \[class\*="_newSession "\]\) \{[^}]*height:\s*34px;[^}]*background:\s*var\(--dsc-btn-surface\);/)
   assert.match(sidebarCss, /\[class\*="_scrollRegion"\] \{[^}]*margin-top:\s*0;[^}]*overflow:\s*hidden;/)
   assert.match(sidebarCss, /\[class\*="_scrollArea"\] \{[^}]*grid-template-rows:\s*0 max-content 0 minmax\(0, 1fr\);[^}]*overflow-y:\s*hidden;/)
-  assert.match(sidebarCss, /\[class\*="_listArea"\] \{[^}]*overflow-y:\s*auto;/)
+  assert.match(
+    sidebarCss,
+    /\[class\*="_regionArea"\] \[class\*="_root"\]:has\(\[class\*="_listArea"\]\) \{[^}]*flex:\s*1 1 0;[^}]*height:\s*100%;[^}]*max-height:\s*100%;[^}]*min-height:\s*0;/,
+  )
+  assert.match(sidebarCss, /\[class\*="_listArea"\] \{[^}]*box-sizing:\s*border-box;[^}]*padding-bottom:\s*12px;[^}]*overflow-y:\s*auto;/)
   assert.match(sidebarCss, /\[class\*="_panelRow"\][^\{]*\{[^}]*height:\s*30px;[^}]*border:\s*0;/)
   assert.match(sidebarCss, /\[class\*="_sectionHeader"\] \{[^}]*position:\s*sticky;[^}]*top:\s*0;[^}]*background:\s*var\(--dsc-sidebar\);/)
   assert.match(sidebarCss, /\[class\*="_projectRow"\] \{[^}]*height:\s*30px;/)
@@ -188,7 +192,10 @@ test('a blank session gives its height to the hero block and pins the Composer t
   // The host centres the hero block; the theme hands the free height to it instead.
   assert.match(css, /\[data-phase="hero"\] \[data-conversation-scroll\] \{\s*justify-content: flex-start;/)
   assert.match(css, /\[data-phase="hero"\] \[data-composer-seat\] \{\s*flex: 1 1 auto;/)
-  assert.match(css, /\[data-phase="hero"\] \[class\*="_composerHero"\] \{\s*flex: 1 1 auto;/)
+  assert.match(
+    css,
+    /\[data-phase="hero"\] \[class\*="_composerHero"\] \{[^}]*flex: 1 1 auto;[^}]*justify-content: flex-start;/,
+  )
   // HeroShell keeps its own height and the auto margin absorbs the slack above the Composer.
   assert.match(
     css,

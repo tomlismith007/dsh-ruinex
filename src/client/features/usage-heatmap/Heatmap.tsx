@@ -8,7 +8,7 @@ import type { UsageCopy } from './copy.ts'
 import { UsageDistribution } from './Distribution.tsx'
 import { formatCount, formatDay, formatMonth, formatTokens, levelOf } from './format.ts'
 import { QUICK_REVEAL_MS, REVEAL_MS, RevealText, useRevealText } from './Reveal.tsx'
-import { UsageWeekChart } from './WeekChart.tsx'
+import { UsageWeekChart, weekView } from './WeekChart.tsx'
 
 /** Days per column; the card reads weeks like the calendar it draws. */
 const DAYS_PER_WEEK = 7
@@ -138,6 +138,15 @@ export function UsageHeatmap({ snapshot, language, now }: UsageHeatmapProps) {
     : pending
       ? 'counting'
       : recovery !== null ? 'recovered' : 'ready'
+  const weekTotal = useMemo(
+    () => (waiting ? 0 : weekView(snapshot.days, now, language).total),
+    [snapshot, now, language, waiting],
+  )
+  const compactSubtitle = copy.compactWeekSubtitle(
+    waiting ? '—' : formatTokens(total),
+    waiting ? '—' : formatCount(activeDays),
+    waiting ? '—' : formatCount(streak),
+  )
 
   const showTooltip = (event: ReactPointerEvent<HTMLSpanElement>, cell: HeatCell) => {
     const box = plot.current
@@ -162,6 +171,36 @@ export function UsageHeatmap({ snapshot, language, now }: UsageHeatmapProps) {
       aria-label={copy.distributionTitle}
       aria-busy={pending}
     >
+      <div className="dsc-usage-summary">
+        <div className="dsc-usage-summary-kpis">
+          <span className="dsc-usage-summary-kpi">
+            <span className="dsc-usage-summary-label">{copy.compactTotalLabel}</span>
+            <span className="dsc-usage-summary-value">{waiting ? '—' : formatTokens(total)}</span>
+          </span>
+          <span className="dsc-usage-summary-sep" aria-hidden="true" />
+          <span className="dsc-usage-summary-kpi">
+            <span className="dsc-usage-summary-label">{copy.compactWeekLabel}</span>
+            <span className="dsc-usage-summary-value">{waiting ? '—' : formatTokens(weekTotal)}</span>
+          </span>
+          <span className="dsc-usage-summary-meta">
+            <span>
+              {copy.activeDays}{' '}
+              <b>{waiting ? '—' : formatCount(activeDays)}</b>
+              {waiting ? '' : copy.dayUnit}
+            </span>
+            <span>
+              {copy.streak}{' '}
+              <b>{waiting ? '—' : formatCount(streak)}</b>
+              {waiting ? '' : copy.dayUnit}
+            </span>
+          </span>
+        </div>
+        {pending ? (
+          <span className="dsc-usage-pending">{copy.pending}</span>
+        ) : recovery !== null ? (
+          <span className="dsc-usage-pending" data-recovery={recovery}>{copy.recovered}</span>
+        ) : null}
+      </div>
       <div className="dsc-usage-board">
         <div className="dsc-usage-main">
           <UsageHead
@@ -288,6 +327,9 @@ export function UsageHeatmap({ snapshot, language, now }: UsageHeatmapProps) {
           language={language}
           now={now}
           waiting={waiting}
+          compactSubtitle={compactSubtitle}
+          pending={pending}
+          recovery={recovery}
         />
       </div>
     </section>

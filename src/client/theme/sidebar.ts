@@ -102,9 +102,18 @@ body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_colla
   overflow: hidden;
 }
 
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_regionArea"] [class*="_root"]:has([class*="_listArea"]) {
+  flex: 1 1 0;
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+}
+
 body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_listArea"] {
+  box-sizing: border-box;
   min-height: 0;
   padding-inline: 0;
+  padding-bottom: 12px;
   overflow-x: hidden;
   overflow-y: auto;
 }

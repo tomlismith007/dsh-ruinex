@@ -4,7 +4,7 @@
  * in both readings or in neither.
  */
 import { localDayKey, shiftDayKey, weekdayOf } from '../../../shared/usage.ts'
-import type { UsageDay, UsageSnapshot } from '../../../shared/usage.ts'
+import type { UsageDay, UsageRecoveryReason, UsageSnapshot } from '../../../shared/usage.ts'
 import type { ThemeLanguage } from '../../core/locale.ts'
 import type { UsageCopy } from './copy.ts'
 import { copyOf } from './copy.ts'
@@ -108,10 +108,22 @@ export interface UsageWeekChartProps {
   readonly language: ThemeLanguage
   readonly now: number
   readonly waiting: boolean
+  readonly compactSubtitle?: string
+  readonly pending?: boolean
+  readonly recovery?: UsageRecoveryReason | null
 }
 
 /** Seven bars with a hover/focus reading at the bar top and the daily labels below. */
-export function UsageWeekChart({ snapshot, copy, language, now, waiting }: UsageWeekChartProps) {
+export function UsageWeekChart({
+  snapshot,
+  copy,
+  language,
+  now,
+  waiting,
+  compactSubtitle,
+  pending = false,
+  recovery = null,
+}: UsageWeekChartProps) {
   const view = weekView(snapshot?.days ?? [], now, language)
   const first = view.bars[0]?.day ?? localDayKey(now)
   const last = view.bars[6]?.day ?? localDayKey(now)
@@ -123,13 +135,21 @@ export function UsageWeekChart({ snapshot, copy, language, now, waiting }: Usage
       <header className="dsc-usage-side-head">
         <div className="dsc-usage-heading">
           <span className="dsc-usage-title">{copy.weekTitle}</span>
-          <span className="dsc-usage-subtitle">{copy.weekSubtitle(range)}</span>
+          <span className="dsc-usage-subtitle dsc-usage-subtitle-full">{copy.weekSubtitle(range)}</span>
+          {compactSubtitle === undefined ? null : (
+            <span className="dsc-usage-subtitle dsc-usage-subtitle-compact">{compactSubtitle}</span>
+          )}
         </div>
         <div className="dsc-usage-total">
           <span className="dsc-usage-total-value">
             {waiting ? '—' : <RevealText value={view.total} active delay={80} duration={QUICK_REVEAL_MS} />}
           </span>
           <span className="dsc-usage-total-unit">{copy.weekTotalUnit}</span>
+          {pending ? (
+            <span className="dsc-usage-pending dsc-usage-side-status">{copy.pending}</span>
+          ) : recovery !== null ? (
+            <span className="dsc-usage-pending dsc-usage-side-status" data-recovery={recovery}>{copy.recovered}</span>
+          ) : null}
         </div>
       </header>
       <div className="dsc-usage-chart">

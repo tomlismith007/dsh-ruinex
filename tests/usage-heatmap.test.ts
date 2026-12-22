@@ -9,7 +9,12 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { JSDOM } from 'jsdom'
 import { apply } from '../src/client/index.ts'
 import type { ThemeHostContext, ThemeLogger } from '../src/client/activation.ts'
-import { mountUsageSeat, USAGE_SEAT_ATTR } from '../src/client/features/usage-heatmap/usage-seat.ts'
+import {
+  mountUsageSeat,
+  USAGE_HEIGHT_ATTR,
+  USAGE_SEAT_ATTR,
+  usageHeightTier,
+} from '../src/client/features/usage-heatmap/usage-seat.ts'
 import { mountWhaleYield, WHALE_YIELD_ATTR } from '../src/client/features/usage-heatmap/whale-yield.ts'
 import { CleanupScope } from '../src/client/core/cleanup.ts'
 import { usageHeatmapFeature } from '../src/client/features/usage-heatmap/mount.ts'
@@ -637,6 +642,8 @@ test('the card draws 26 weeks, two rings and seven bars from the host snapshot',
   assert.match(markup, /按工作区/)
   assert.match(markup, /输入 \/ 输出/)
   assert.match(markup, /近 7 天 Token/)
+  assert.match(markup, /累计 1\.3k · 活跃 2 天 · 连续 2 天/)
+  assert.match(markup, /class="dsc-usage-summary"/)
   assert.match(markup, /Token 热力图/)
   assert.match(markup, /统计中/)
   assert.match(markup, /今天/)
@@ -646,6 +653,7 @@ test('the card draws 26 weeks, two rings and seven bars from the host snapshot',
   )
   assert.match(waiting, /data-state="waiting"/)
   assert.match(waiting, /Token distribution/)
+  assert.match(waiting, /Total — · —d active · —d streak/)
   assert.match(waiting, /Token heatmap/)
   assert.doesNotMatch(waiting, /class="dsc-usage-bar-tip"/)
   const waitingAxis = waiting.match(/class="dsc-usage-axis"[\s\S]*?<\/div>/)?.[0] ?? ''
@@ -799,7 +807,7 @@ test('the theme mounts the card stylesheet and leaves the hero alone without a h
   // so the card cannot drift to a centred width of its own.
   assert.match(
     style.textContent ?? '',
-    /\[data-dsc-usage-seat\] \{[^}]*width: min\(var\(--dsc-composer-width\), calc\(100% \+ 16px\)\);[^}]*align-self: center;/,
+    /\[data-dsc-usage-seat\] \{[^}]*width: min\(var\(--dsc-composer-width\), calc\(100% \+ 16px\)\);[^}]*align-self: center;[^}]*container-type: inline-size;/,
   )
   assert.match(style.textContent ?? '', /\.dsc-usage \{[^}]*width: 100%;[^}]*box-shadow: var\(--dsc-usage-shadow\);/)
   assert.match(
@@ -808,15 +816,28 @@ test('the theme mounts the card stylesheet and leaves the hero alone without a h
   )
   assert.match(
     style.textContent ?? '',
-    /@container \(max-width: 640px\) \{[\s\S]*?\.dsc-usage-board \{[^}]*grid-template-columns: minmax\(0, 1fr\);/,
-  )
-  assert.doesNotMatch(
-    style.textContent ?? '',
-    /@container \(max-width: 640px\) \{[^@]*\.dsc-usage-rings/,
+    /\.dsc-usage-grid \{[^}]*grid-template-columns: auto repeat\(var\(--dsc-usage-weeks\), minmax\(0, var\(--dsc-usage-cell\)\)\);/,
   )
   assert.match(
     style.textContent ?? '',
-    /@container \(max-width: 420px\) \{[\s\S]*?\.dsc-usage-rings \{[^}]*grid-template-columns: minmax\(0, 1fr\);[\s\S]*?\.dsc-usage-cache-note \{[^}]*grid-column: 1;/,
+    /@container \(max-width: 640px\) \{[\s\S]*?\.dsc-usage-board \{[^}]*grid-template-columns: minmax\(0, 1fr\);[\s\S]*?\.dsc-usage-main \{[^}]*display: none;[\s\S]*?\.dsc-usage-subtitle-compact \{[^}]*display: block;/,
+  )
+  assert.match(
+    style.textContent ?? '',
+    /@container \(max-width: 560px\) \{[\s\S]*?\.dsc-usage \{[^}]*padding: 11px 12px 10px;/,
+  )
+  assert.doesNotMatch(style.textContent ?? '', /@media \(max-width: 560px\)/)
+  assert.match(
+    style.textContent ?? '',
+    /\[data-dsc-usage-seat\]\[data-dsc-usage-height="compact"\] \.dsc-usage-main,[\s\S]*?display: none;/,
+  )
+  assert.match(
+    style.textContent ?? '',
+    /\[data-dsc-usage-seat\]\[data-dsc-usage-height="summary"\] \.dsc-usage-board \{[^}]*display: none;[\s\S]*?\[data-dsc-usage-seat\]\[data-dsc-usage-height="summary"\] \.dsc-usage-summary \{[^}]*display: flex;/,
+  )
+  assert.match(
+    style.textContent ?? '',
+    /@container \(max-width: 330px\) \{[\s\S]*?\.dsc-usage-board \{[^}]*display: none;[\s\S]*?\.dsc-usage-summary \{[^}]*display: flex;/,
   )
   assert.match(style.textContent ?? '', /\.dsc-usage-ring \{[^}]*clip-path: circle\(50%\);/)
   assert.match(style.textContent ?? '', /\.dsc-usage-bar-tip \{[^}]*opacity: 0;/)
@@ -999,4 +1020,93 @@ test('levelOf keeps a quiet day empty and the busiest day on the top step', () =
   assert.equal(formatTokens(963_600), '963.6k')
   assert.equal(formatTokens(1_200_000), '1.2M')
   assert.equal(formatTokens(1_800_000_000), '1.8B')
+})
+
+test('usage seat tracks free hero height into full, compact, tight and summary tiers', async () => {
+  assert.equal(usageHeightTier(420), 'full')
+  assert.equal(usageHeightTier(320), 'compact')
+  assert.equal(usageHeightTier(230), 'tight')
+  assert.equal(usageHeightTier(180), 'summary')
+
+  const dom = new JSDOM(
+    `<!doctype html><html><body>
+      <div data-conversation-scroll="">
+        <div data-composer-seat="">
+          <div class="an3WzG_composerHero">
+            <div class="WOwLGG_root">
+              <div class="WOwLGG_stack">
+                <div class="WOwLGG_headline">Hello</div>
+                <div class="WOwLGG_body"></div>
+              </div>
+            </div>
+            <div class="an3WzG_heroWorkspaceRow"></div>
+            <div data-composer-card=""></div>
+          </div>
+        </div>
+      </div>
+    </body></html>`,
+    { url: 'http://localhost/', pretendToBeVisual: true },
+  )
+  const { document } = dom.window
+  const scroll = document.querySelector<HTMLElement>('[data-conversation-scroll]')!
+  const headline = document.querySelector<HTMLElement>('.WOwLGG_headline')!
+  const workspaceRow = document.querySelector<HTMLElement>('.an3WzG_heroWorkspaceRow')!
+  const composerCard = document.querySelector<HTMLElement>('[data-composer-card]')!
+
+  let scrollHeight = 640
+  const pinHeight = (el: HTMLElement, read: () => number) => {
+    el.getBoundingClientRect = () => ({
+      width: 770,
+      height: read(),
+      top: 0,
+      left: 0,
+      right: 770,
+      bottom: read(),
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    })
+  }
+  pinHeight(scroll, () => scrollHeight)
+  pinHeight(headline, () => 28)
+  pinHeight(workspaceRow, () => 24)
+  pinHeight(composerCard, () => 110)
+
+  const callbacks: (() => void)[] = []
+  ;(dom.window as unknown as { ResizeObserver?: unknown }).ResizeObserver = class {
+    constructor(cb: () => void) {
+      callbacks.push(cb)
+    }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+
+  let seat: HTMLElement | null = null
+  const dispose = mountUsageSeat(document, { onSeat(next) { seat = next } }, () => {})
+  assert.ok(seat)
+  const mountedSeat = seat as HTMLElement
+  // 640 - (24 + 110) - (28 + 26) = 452 -> full
+  assert.equal(mountedSeat.getAttribute(USAGE_HEIGHT_ATTR), 'full')
+
+  // 500 - 134 - 54 = 312 -> compact (single 7-day bar chart)
+  scrollHeight = 500
+  for (const cb of callbacks) cb()
+  await new Promise(resolve => setTimeout(resolve, 30))
+  assert.equal(mountedSeat.getAttribute(USAGE_HEIGHT_ATTR), 'compact')
+
+  // 420 - 134 - 54 = 232 -> tight (tighter 7-day bar chart)
+  scrollHeight = 420
+  for (const cb of callbacks) cb()
+  await new Promise(resolve => setTimeout(resolve, 30))
+  assert.equal(mountedSeat.getAttribute(USAGE_HEIGHT_ATTR), 'tight')
+
+  // 360 - 134 - 54 = 172 -> summary strip
+  scrollHeight = 360
+  for (const cb of callbacks) cb()
+  await new Promise(resolve => setTimeout(resolve, 30))
+  assert.equal(mountedSeat.getAttribute(USAGE_HEIGHT_ATTR), 'summary')
+
+  dispose()
+  assert.equal(mountedSeat.hasAttribute(USAGE_HEIGHT_ATTR), false)
 })

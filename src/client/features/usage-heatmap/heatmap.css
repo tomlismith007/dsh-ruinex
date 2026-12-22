@@ -32,6 +32,7 @@
      is deliberately 8px wider than the stack on each side. */
   align-self: center;
   margin: 10px 0 0;
+  container-type: inline-size;
 }
 
 .dsc-usage {
@@ -39,15 +40,74 @@
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px 18px 14px;
+  gap: 10px;
+  padding: 14px 16px 12px;
   border: 1px solid var(--dsc-border);
   border-radius: var(--dsc-panel-radius);
   background: var(--dsc-surface);
   box-shadow: var(--dsc-usage-shadow);
   color: var(--dsc-text);
   font-family: var(--dsc-font-ui);
-  container-type: inline-size;
+}
+
+/* Single-row summary strip shown only when the window is too short or narrow for a chart. */
+.dsc-usage-summary {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.dsc-usage-summary-kpis {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.dsc-usage-summary-kpi {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.dsc-usage-summary-label {
+  color: var(--dsc-muted);
+  font-size: 11px;
+  line-height: 15px;
+}
+
+.dsc-usage-summary-value {
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+}
+
+.dsc-usage-summary-sep {
+  width: 1px;
+  height: 11px;
+  flex: none;
+  background: var(--dsc-border);
+}
+
+.dsc-usage-summary-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--dsc-muted);
+  font-size: 11px;
+  line-height: 15px;
+  white-space: nowrap;
+}
+
+.dsc-usage-summary-meta b {
+  color: var(--dsc-text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .dsc-usage-board {
@@ -60,9 +120,9 @@
 .dsc-usage-main {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
-  padding-right: 18px;
+  padding-right: 16px;
 }
 
 /* Header: the reading's name and window on the left, its tokens on the right. */
@@ -92,6 +152,11 @@
   color: var(--dsc-muted);
   font-size: 11px;
   line-height: 15px;
+}
+
+.dsc-usage-subtitle-compact,
+.dsc-usage-side-status {
+  display: none;
 }
 
 .dsc-usage-total {
@@ -356,10 +421,11 @@
 
 .dsc-usage-grid {
   display: grid;
-  grid-template-columns: auto repeat(var(--dsc-usage-weeks), minmax(0, 1fr));
+  grid-template-columns: auto repeat(var(--dsc-usage-weeks), minmax(0, var(--dsc-usage-cell)));
   grid-template-rows: 13px repeat(7, auto);
   gap: var(--dsc-usage-gap);
   align-items: center;
+  justify-content: space-between;
 }
 
 .dsc-usage-month {
@@ -501,9 +567,9 @@
 .dsc-usage-side {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
-  padding-left: 18px;
+  padding-left: 16px;
   border-left: 1px solid var(--dsc-border);
 }
 
@@ -521,7 +587,7 @@
   grid-template-columns: 36px minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   gap: 0 8px;
-  min-height: 190px;
+  min-height: 156px;
 }
 
 .dsc-usage-axis {
@@ -712,13 +778,14 @@
 
 /* Before the first answer the card holds its box and says nothing about the numbers. */
 
-.dsc-usage[data-state="waiting"] .dsc-usage-total-value {
+.dsc-usage[data-state="waiting"] .dsc-usage-total-value,
+.dsc-usage[data-state="waiting"] .dsc-usage-summary-value {
   color: var(--dsc-text-placeholder);
 }
 
-/* Below the two-column width the seven-day chart moves under the distribution so
-   the two rings keep the full card width and stay side by side instead of
-   stacking while the chart still sits beside them. */
+/* Below the two-column width, drop to a single 7-day bar chart instead of
+   stacking all three visualizations vertically. Cumulative tokens, active days
+   and streak fold into the compact subtitle so no key figure is lost. */
 
 @container (max-width: 640px) {
   .dsc-usage-board {
@@ -726,46 +793,32 @@
   }
 
   .dsc-usage-main {
-    padding-right: 0;
+    display: none;
   }
 
   .dsc-usage-side {
-    margin-top: 14px;
-    padding: 14px 0 0;
+    padding-left: 0;
     border-left: 0;
-    border-top: 1px solid var(--dsc-border);
+    gap: 8px;
+  }
+
+  .dsc-usage-subtitle-full {
+    display: none;
+  }
+
+  .dsc-usage-subtitle-compact {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dsc-usage-side-status {
+    display: inline;
   }
 
   .dsc-usage-chart {
-    min-height: 170px;
-  }
-}
-
-/* Narrow single-column cards: shrink the rings slightly so two rings + keys
-   still fit comfortably side by side down to 420px. */
-@container (max-width: 480px) {
-  .dsc-usage-ring-body {
-    grid-template-columns: 64px minmax(0, 1fr);
-  }
-
-  .dsc-usage-ring {
-    width: 64px;
-    height: 64px;
-  }
-}
-
-/* Only stack the two rings when a single full-width row can no longer fit both
-   rings beside their keys. `grid-column: 1` on the cache note is load-bearing:
-   leaving it in column 2 creates an implicit second column and the two ring
-   groups stay side by side. */
-@container (max-width: 420px) {
-  .dsc-usage-rings {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: 12px;
-  }
-
-  .dsc-usage-cache-note {
-    grid-column: 1;
+    min-height: 118px;
   }
 }
 
@@ -782,15 +835,152 @@
   }
 }
 
+@container (max-width: 560px) {
+  .dsc-usage {
+    padding: 11px 12px 10px;
+  }
+}
+
+@container (max-width: 480px) {
+  .dsc-usage-summary-meta {
+    display: none;
+  }
+}
+
 @container (max-width: 360px) {
   .dsc-usage-legend {
     display: none;
   }
 }
 
-@media (max-width: 560px) {
+/* Height-aware compaction driven by the seat's measured free hero height,
+   with viewport-height fallbacks before ResizeObserver runs. */
+[data-dsc-usage-seat][data-dsc-usage-height="compact"] .dsc-usage,
+[data-dsc-usage-seat][data-dsc-usage-height="tight"] .dsc-usage {
+  padding: 11px 14px 10px;
+  gap: 8px;
+}
+
+[data-dsc-usage-seat][data-dsc-usage-height="compact"] .dsc-usage-board,
+[data-dsc-usage-seat][data-dsc-usage-height="tight"] .dsc-usage-board {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+[data-dsc-usage-seat][data-dsc-usage-height="compact"] .dsc-usage-main,
+[data-dsc-usage-seat][data-dsc-usage-height="tight"] .dsc-usage-main {
+  display: none;
+}
+
+[data-dsc-usage-seat][data-dsc-usage-height="compact"] .dsc-usage-side,
+[data-dsc-usage-seat][data-dsc-usage-height="tight"] .dsc-usage-side {
+  padding-left: 0;
+  border-left: 0;
+  gap: 8px;
+}
+
+[data-dsc-usage-seat][data-dsc-usage-height="compact"] .dsc-usage-subtitle-full,
+[data-dsc-usage-seat][data-dsc-usage-height="tight"] .dsc-usage-subtitle-full {
+  display: none;
+}
+
+[data-dsc-usage-seat][data-dsc-usage-height="compact"] .dsc-usage-subtitle-compact,
+[data-dsc-usage-seat][data-dsc-usage-height="tight"] .dsc-usage-subtitle-compact {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-dsc-usage-seat][data-dsc-usage-height="compact"] .dsc-usage-side-status,
+[data-dsc-usage-seat][data-dsc-usage-height="tight"] .dsc-usage-side-status {
+  display: inline;
+}
+
+[data-dsc-usage-seat][data-dsc-usage-height="compact"] .dsc-usage-chart {
+  min-height: 118px;
+}
+
+[data-dsc-usage-seat][data-dsc-usage-height="tight"] .dsc-usage-chart {
+  min-height: 94px;
+}
+
+[data-dsc-usage-seat][data-dsc-usage-height="summary"] .dsc-usage {
+  padding: 9px 13px;
+  gap: 0;
+}
+
+[data-dsc-usage-seat][data-dsc-usage-height="summary"] .dsc-usage-board {
+  display: none;
+}
+
+[data-dsc-usage-seat][data-dsc-usage-height="summary"] .dsc-usage-summary {
+  display: flex;
+}
+
+@container (max-width: 330px) {
   .dsc-usage {
-    padding: 12px 12px 10px;
+    padding: 9px 12px;
+    gap: 0;
+  }
+
+  .dsc-usage-board {
+    display: none;
+  }
+
+  .dsc-usage-summary {
+    display: flex;
+  }
+}
+
+@media (max-height: 540px) {
+  [data-dsc-usage-seat]:not([data-dsc-usage-height]) .dsc-usage {
+    padding: 11px 14px 10px;
+    gap: 8px;
+  }
+
+  [data-dsc-usage-seat]:not([data-dsc-usage-height]) .dsc-usage-board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  [data-dsc-usage-seat]:not([data-dsc-usage-height]) .dsc-usage-main {
+    display: none;
+  }
+
+  [data-dsc-usage-seat]:not([data-dsc-usage-height]) .dsc-usage-side {
+    padding-left: 0;
+    border-left: 0;
+    gap: 8px;
+  }
+
+  [data-dsc-usage-seat]:not([data-dsc-usage-height]) .dsc-usage-subtitle-full {
+    display: none;
+  }
+
+  [data-dsc-usage-seat]:not([data-dsc-usage-height]) .dsc-usage-subtitle-compact {
+    display: block;
+  }
+
+  [data-dsc-usage-seat]:not([data-dsc-usage-height]) .dsc-usage-side-status {
+    display: inline;
+  }
+
+  [data-dsc-usage-seat]:not([data-dsc-usage-height]) .dsc-usage-chart {
+    min-height: 112px;
+  }
+}
+
+@media (max-height: 400px) {
+  [data-dsc-usage-seat]:not([data-dsc-usage-height]) .dsc-usage {
+    padding: 9px 13px;
+    gap: 0;
+  }
+
+  [data-dsc-usage-seat]:not([data-dsc-usage-height]) .dsc-usage-board {
+    display: none;
+  }
+
+  [data-dsc-usage-seat]:not([data-dsc-usage-height]) .dsc-usage-summary {
+    display: flex;
   }
 }
 

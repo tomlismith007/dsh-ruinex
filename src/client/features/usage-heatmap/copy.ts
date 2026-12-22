@@ -26,6 +26,9 @@ export interface UsageCopy {
   readonly weekTitle: string
   readonly weekTotalUnit: string
   readonly weekSubtitle: (range: string) => string
+  readonly compactTotalLabel: string
+  readonly compactWeekLabel: string
+  readonly compactWeekSubtitle: (total: string, activeDays: string, streak: string) => string
   readonly average: string
   readonly peak: string
   readonly usefulDays: string
@@ -66,6 +69,9 @@ export function copyOf(language: ThemeLanguage): UsageCopy {
       weekTitle: '近 7 天 Token',
       weekTotalUnit: '近 7 天合计',
       weekSubtitle: range => `${range} · 按日统计`,
+      compactTotalLabel: '累计',
+      compactWeekLabel: '近 7 天',
+      compactWeekSubtitle: (total, activeDays, streak) => `累计 ${total} · 活跃 ${activeDays} 天 · 连续 ${streak} 天`,
       average: '日均',
       peak: '峰值',
       usefulDays: '有用量',
@@ -101,6 +107,9 @@ export function copyOf(language: ThemeLanguage): UsageCopy {
     weekTitle: 'Last 7 days',
     weekTotalUnit: '7-day total',
     weekSubtitle: range => `${range} · daily`,
+    compactTotalLabel: 'Total',
+    compactWeekLabel: 'Last 7d',
+    compactWeekSubtitle: (total, activeDays, streak) => `Total ${total} · ${activeDays}d active · ${streak}d streak`,
     average: 'Daily avg',
     peak: 'Peak',
     usefulDays: 'Active',
