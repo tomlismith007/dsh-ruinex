@@ -22,6 +22,7 @@ import { createUsageSource } from '../src/client/features/usage-heatmap/source.t
 import { copyOf } from '../src/client/features/usage-heatmap/copy.ts'
 import { ioSlices, ringGradient, wholePercents, workspaceSlices } from '../src/client/features/usage-heatmap/Distribution.tsx'
 import { UsageHeatmap } from '../src/client/features/usage-heatmap/Heatmap.tsx'
+import { PULSE_DAYS, pulseView } from '../src/client/features/usage-heatmap/NarrowCard.tsx'
 import { weekView } from '../src/client/features/usage-heatmap/WeekChart.tsx'
 import { formatTokens, levelOf } from '../src/client/features/usage-heatmap/format.ts'
 import { EMPTY_SESSION_USAGE, foldEvents, rawTokens } from '../src/host/usage/fold.ts'
@@ -631,8 +632,16 @@ test('the card draws 26 weeks, two rings and seven bars from the host snapshot',
   assert.equal(markup.match(/class="dsc-usage-cell"/g)?.length, USAGE_WEEKS * 7)
   assert.equal(markup.match(/class="dsc-usage-ring"/g)?.length, 2)
   assert.equal(markup.match(/class="dsc-usage-bar"/g)?.length, 7)
+  assert.equal(markup.match(/class="dsc-usage-pulse-bar"/g)?.length, PULSE_DAYS)
   assert.equal(markup.match(/class="dsc-usage-bar-tip"/g)?.length, 7)
   assert.equal(markup.match(/role="group"/g)?.length, 7)
+  const narrowMarkup = markup.match(/class="dsc-usage-narrow"[\s\S]*?<div class="dsc-usage-board"/)?.[0] ?? ''
+  assert.match(narrowMarkup, /Token 用量/)
+  assert.match(narrowMarkup, /近 28 天/)
+  assert.match(narrowMarkup, /输入 \/ 输出/)
+  assert.match(narrowMarkup, /缓存读取/)
+  assert.doesNotMatch(narrowMarkup, /按工作区/)
+  assert.doesNotMatch(narrowMarkup, /dsh-ruinex/)
   assert.doesNotMatch(markup, /class="dsc-usage-values"/)
   assert.match(markup, /data-state="counting"/)
   assert.match(markup, /1\.3k/)
@@ -721,6 +730,26 @@ test('the rings fold long workspaces into other and keep cache out of input and 
   assert.match(ringGradient(io), /conic-gradient/)
   assert.match(ringGradient(io), /var\(--dsc-chart-1\)/)
   assert.deepEqual(wholePercents([1, 1, 1]), [34, 33, 33])
+})
+
+test('the pulse view builds 28 days, classifies peak tiers and keeps 7-day totals honest', () => {
+  const days: UsageDay[] = [
+    [dayAt(20), 200],
+    [dayAt(14), 100],
+    [dayAt(10), 40],
+  ]
+  const view = pulseView(days, NOON, 'zh')
+
+  assert.equal(view.bars.length, PULSE_DAYS)
+  assert.equal(view.total, 340)
+  assert.equal(view.weekTotal, 0)
+  assert.equal(view.peakDay, dayAt(20))
+  assert.equal(view.peakTokens, 200)
+  assert.equal(view.bars[PULSE_DAYS - 1]?.today, true)
+  assert.equal(view.bars[PULSE_DAYS - 1]?.tier, 'zero')
+  assert.equal(view.bars.find(bar => bar.day === dayAt(20))?.tier, 'peak')
+  assert.equal(view.bars.find(bar => bar.day === dayAt(14))?.tier, 'mid')
+  assert.equal(view.bars.find(bar => bar.day === dayAt(10))?.tier, 'base')
 })
 
 test('the week view fills quiet days, finds the peak and rounds the axis', () => {
@@ -820,11 +849,11 @@ test('the theme mounts the card stylesheet and leaves the hero alone without a h
   )
   assert.match(
     style.textContent ?? '',
-    /@container \(max-width: 640px\) \{[\s\S]*?\.dsc-usage-board \{[^}]*grid-template-columns: minmax\(0, 1fr\);[\s\S]*?\.dsc-usage-main \{[^}]*display: none;[\s\S]*?\.dsc-usage-subtitle-compact \{[^}]*display: block;/,
+    /@container \(max-width: 640px\) \{[\s\S]*?width: min\(100%, clamp\(256px, 60cqi, 344px\)\);[\s\S]*?\.dsc-usage-board \{[^}]*display: none;[\s\S]*?\.dsc-usage-narrow \{[^}]*display: flex;/,
   )
   assert.match(
     style.textContent ?? '',
-    /@container \(max-width: 560px\) \{[\s\S]*?\.dsc-usage \{[^}]*padding: 11px 12px 10px;/,
+    /\.dsc-usage-pulse-bars \{[^}]*grid-template-columns: repeat\(28, minmax\(0, 1fr\)\);[^}]*gap: 2px;/,
   )
   assert.doesNotMatch(style.textContent ?? '', /@media \(max-width: 560px\)/)
   assert.match(
@@ -833,11 +862,11 @@ test('the theme mounts the card stylesheet and leaves the hero alone without a h
   )
   assert.match(
     style.textContent ?? '',
-    /\[data-dsc-usage-seat\]\[data-dsc-usage-height="summary"\] \.dsc-usage-board \{[^}]*display: none;[\s\S]*?\[data-dsc-usage-seat\]\[data-dsc-usage-height="summary"\] \.dsc-usage-summary \{[^}]*display: flex;/,
+    /\[data-dsc-usage-seat\]\[data-dsc-usage-height="summary"\] \.dsc-usage-board \{[^}]*display: none;[\s\S]*?\[data-dsc-usage-seat\]\[data-dsc-usage-height="summary"\] \.dsc-usage-narrow \{[^}]*display: none;[\s\S]*?\[data-dsc-usage-seat\]\[data-dsc-usage-height="summary"\] \.dsc-usage-summary \{[^}]*display: flex;/,
   )
   assert.match(
     style.textContent ?? '',
-    /@container \(max-width: 330px\) \{[\s\S]*?\.dsc-usage-board \{[^}]*display: none;[\s\S]*?\.dsc-usage-summary \{[^}]*display: flex;/,
+    /@container \(max-width: 330px\) \{[\s\S]*?\.dsc-usage-board \{[^}]*display: none;[\s\S]*?\.dsc-usage-narrow \{[^}]*display: none;[\s\S]*?\.dsc-usage-summary \{[^}]*display: flex;/,
   )
   assert.match(style.textContent ?? '', /\.dsc-usage-ring \{[^}]*clip-path: circle\(50%\);/)
   assert.match(style.textContent ?? '', /\.dsc-usage-bar-tip \{[^}]*opacity: 0;/)

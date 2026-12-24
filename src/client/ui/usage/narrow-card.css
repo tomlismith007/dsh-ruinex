@@ -1,0 +1,265 @@
+/*
+ * Shared narrow ledger styles for UsageNarrowCard: used both inside the
+ * blank-session usage card (below the 640px container breakpoint) and inside
+ * the header whale status popover.
+ */
+
+.dsc-usage-pending {
+  color: var(--dsc-accent);
+  font-size: 10px;
+  line-height: 14px;
+}
+
+.dsc-usage-narrow {
+  display: none;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dsc-usage-narrow-band {
+  padding: 12px 16px;
+  min-width: 0;
+}
+
+.dsc-usage-narrow-band + .dsc-usage-narrow-band {
+  border-top: 1px solid var(--dsc-hairline);
+}
+
+.dsc-usage-narrow-head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.dsc-usage-narrow-head-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dsc-usage-narrow-title-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dsc-usage-narrow-title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--dsc-text);
+  white-space: nowrap;
+}
+
+.dsc-usage-narrow-total {
+  font-size: 19px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 22px;
+  color: var(--dsc-text);
+  flex: none;
+  white-space: nowrap;
+}
+
+.dsc-usage-narrow[data-state="waiting"] .dsc-usage-narrow-total {
+  color: var(--dsc-text-placeholder);
+}
+
+.dsc-usage-narrow-sub {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--dsc-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dsc-usage-narrow-pulse {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dsc-usage-pulse-bars {
+  position: relative;
+  height: 44px;
+  display: grid;
+  grid-template-columns: repeat(28, minmax(0, 1fr));
+  gap: 2px;
+  align-items: end;
+}
+
+.dsc-usage-pulse-bars::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(to bottom, var(--dsc-hairline) 1px, transparent 1px);
+  background-size: 100% 22px;
+  pointer-events: none;
+}
+
+.dsc-usage-pulse-hit {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  outline: none;
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.dsc-usage-pulse-hit:focus-visible {
+  outline: 2px solid var(--dsc-accent);
+  outline-offset: 1px;
+}
+
+.dsc-usage-pulse-bar {
+  width: 100%;
+  min-height: 2px;
+  transform-origin: bottom;
+  border-radius: 2px 2px 1px 1px;
+  background: var(--dsc-pulse-base);
+  transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dsc-usage-pulse-bar[data-tier="zero"] {
+  background: var(--dsc-pulse-zero);
+  border-radius: 1px;
+}
+
+.dsc-usage-pulse-bar[data-tier="mid"] {
+  background: var(--dsc-pulse-mid);
+}
+
+.dsc-usage-pulse-bar[data-tier="peak"] {
+  background: var(--dsc-pulse-peak);
+}
+
+.dsc-usage-pulse-bars:hover .dsc-usage-pulse-hit:not(:hover) .dsc-usage-pulse-bar {
+  opacity: 0.52;
+}
+
+.dsc-usage-pulse-hit:hover .dsc-usage-pulse-bar,
+.dsc-usage-pulse-hit:focus-visible .dsc-usage-pulse-bar {
+  opacity: 1;
+  background: var(--dsc-accent);
+}
+
+.dsc-usage-pulse-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 16px;
+  min-width: 0;
+}
+
+.dsc-usage-pulse-caption {
+  color: var(--dsc-muted);
+  white-space: nowrap;
+  flex: none;
+}
+
+.dsc-usage-pulse-readout {
+  color: var(--dsc-text-secondary);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dsc-usage-pulse-readout strong {
+  color: var(--dsc-accent-ink);
+  font-weight: 600;
+}
+
+body[data-dsh-ruinex][data-ds-dark-theme] .dsc-usage-pulse-readout strong {
+  color: var(--dsc-accent);
+}
+
+.dsc-usage-narrow-rows {
+  padding: 8px 16px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dsc-usage-narrow-row {
+  min-height: 32px;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px;
+  margin: 0 -6px;
+  border-radius: 8px;
+  transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dsc-usage-narrow-row:hover {
+  background: var(--dsc-hover);
+}
+
+.dsc-usage-narrow-icon {
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--dsc-muted);
+}
+
+.dsc-usage-narrow-icon svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+.dsc-usage-narrow-label {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--dsc-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dsc-usage-narrow-val {
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  color: var(--dsc-text);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.dsc-usage-narrow-val-muted {
+  color: var(--dsc-muted);
+  font-weight: 400;
+}
+
+@keyframes dsc-usage-bar-rise {
+  from {
+    transform: scaleY(0);
+  }
+
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dsc-usage-narrow:not([data-state="waiting"]) .dsc-usage-pulse-bar {
+    animation: dsc-usage-bar-rise 440ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}

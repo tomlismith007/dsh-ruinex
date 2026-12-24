@@ -7,6 +7,7 @@ import { copyOf } from './copy.ts'
 import type { UsageCopy } from './copy.ts'
 import { UsageDistribution } from './Distribution.tsx'
 import { formatCount, formatDay, formatMonth, formatTokens, levelOf } from './format.ts'
+import { UsageNarrowCard } from './NarrowCard.tsx'
 import { QUICK_REVEAL_MS, REVEAL_MS, RevealText, useRevealText } from './Reveal.tsx'
 import { UsageWeekChart, weekView } from './WeekChart.tsx'
 
@@ -201,6 +202,15 @@ export function UsageHeatmap({ snapshot, language, now }: UsageHeatmapProps) {
           <span className="dsc-usage-pending" data-recovery={recovery}>{copy.recovered}</span>
         ) : null}
       </div>
+      <UsageNarrowCard
+        snapshot={snapshot}
+        copy={copy}
+        language={language}
+        now={now}
+        waiting={waiting}
+        pending={pending}
+        recovery={recovery}
+      />
       <div className="dsc-usage-board">
         <div className="dsc-usage-main">
           <UsageHead

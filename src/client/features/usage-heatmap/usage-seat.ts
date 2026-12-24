@@ -187,22 +187,45 @@ export function mountUsageSeat(document: Document, binding: UsageSeatBinding, re
     frames.schedule()
   }
 
+  const RIGHTBAR_SCOPE = '[data-sidebar-right-panel], [data-rightbar-col], [class*="_rightbarCol"]'
+  const insideRightbar = (node: Node | null): boolean => {
+    const element = node instanceof view.Element ? node : node?.parentElement ?? null
+    return element !== null && element.closest(RIGHTBAR_SCOPE) !== null
+  }
+
   const Observer = view.MutationObserver
   const observer = Observer === undefined
     ? null
     : new Observer(records => {
         /* A detached seat, a replaced hero body or a rebuilt hero all change where
            the seat belongs; a batch that touches neither is another part of the
-           page (the transcript, the sidebar, the Composer's own controls). */
+           page (the transcript, the sidebar, the right panel, or Composer controls). */
         const host = seat.parentElement
         if (!seat.isConnected || host === null) {
-          schedule()
-          return
-        }
-        for (const record of records) {
-          if (record.type === 'attributes' || record.target === host) {
+          if (attached) {
             schedule()
             return
+          }
+          const phaseChanged = records.some(record => record.type === 'attributes' && record.attributeName === 'data-phase')
+          if (phaseChanged || recordsIntroduce(records, selectors.composerHero)) schedule()
+          return
+        }
+        const hero = seat.closest(selectors.composerHero)
+        for (const record of records) {
+          if (insideRightbar(record.target)) continue
+          if (record.target === host) {
+            schedule()
+            return
+          }
+          if (record.type === 'attributes') {
+            if (record.attributeName === 'data-phase') {
+              schedule()
+              return
+            }
+            if (hero !== null && hero.contains(record.target)) {
+              schedule()
+              return
+            }
           }
         }
         if (recordsIntroduce(records, selectors.composerHero)) schedule()

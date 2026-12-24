@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { mountStyle } from '../../core/cleanup.ts'
 import type { ThemeFeature } from '../../activation.ts'
 import { createSurfaceObserver } from '../../compat/surface-observer.ts'
+import { acquireUsageSource } from '../../shared/usage-source.ts'
+import narrowCardCss from '../../ui/usage/narrow-card.css'
 import { HeaderUtility } from './HeaderUtility.tsx'
 
 const CONV_CONTAINER_ATTR = 'data-dsc-conv-container'
@@ -171,15 +173,29 @@ body[data-dsh-ruinex] [data-slot="conversation.session.header.corner"] > [data-d
   color: var(--dsc-deepseek-blue, var(--dsc-accent));
 }
 
+@keyframes dsc-header-popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .dsc-header-popover {
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
   z-index: 2147483647;
-  display: grid;
-  gap: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
   min-width: 204px;
-  padding: 12px;
+  max-width: calc(100vw - 24px);
+  padding: 0;
   border: 1px solid var(--dsc-border);
   border-radius: var(--dsc-popover-radius, 12px);
   background: var(--dsc-surface);
@@ -187,6 +203,16 @@ body[data-dsh-ruinex] [data-slot="conversation.session.header.corner"] > [data-d
   box-shadow: var(--dsc-shadow-popover);
   font-family: var(--dsc-font-ui);
   font-size: 13px;
+  overflow: hidden;
+  transform-origin: top right;
+}
+
+.dsc-header-popover[data-has-usage="true"] {
+  width: 256px;
+}
+
+.dsc-header-popover-section + .dsc-header-popover-section {
+  border-top: 1px solid var(--dsc-hairline);
 }
 
 .dsc-header-popover-head {
@@ -194,8 +220,39 @@ body[data-dsh-ruinex] [data-slot="conversation.session.header.corner"] > [data-d
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--dsc-border);
+  padding: 11px 14px;
+}
+
+.dsc-header-popover-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 14px 12px;
+}
+
+/* Embedded compact 2-band UsageNarrowCard inside the 256px whale popover. */
+.dsc-header-popover .dsc-usage-narrow {
+  display: flex;
+}
+
+.dsc-header-popover .dsc-usage-narrow-band {
+  padding: 11px 14px;
+}
+
+.dsc-header-popover .dsc-usage-narrow-title {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.dsc-header-popover .dsc-usage-narrow-total {
+  font-size: 18px;
+  line-height: 21px;
+}
+
+.dsc-header-popover .dsc-usage-narrow-sub,
+.dsc-header-popover .dsc-usage-pulse-foot {
+  font-size: 11.5px;
+  line-height: 15px;
 }
 
 .dsc-header-popover-brand {
@@ -247,8 +304,9 @@ body[data-dsh-ruinex] [data-slot="conversation.session.header.corner"] > [data-d
   justify-content: space-between;
   gap: 12px;
   min-height: 30px;
-  padding: 2px 4px;
-  border-radius: 6px;
+  padding: 2px 6px;
+  margin: 0 -6px;
+  border-radius: 7px;
   font-size: 13px;
 }
 
@@ -327,6 +385,12 @@ body[data-dsh-ruinex] [data-slot="conversation.session.header.corner"] > [data-d
 .dsc-header-utility :focus-visible {
   outline: 2px solid var(--dsc-focus);
   outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dsc-header-popover {
+    animation: dsc-header-popover-in 150ms cubic-bezier(0.2, 0, 0, 1);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -486,7 +550,7 @@ export const conversationHeaderFeature: ThemeFeature = {
 
     syncLayoutStyle()
     const offSettings = settings?.subscribe(syncLayoutStyle)
-    const removeUtilityStyle = mountStyle(env.document, 'data-dsc-header-style', UTILITY_STYLE)
+    const removeUtilityStyle = mountStyle(env.document, 'data-dsc-header-style', `${narrowCardCss}\n${UTILITY_STYLE}`)
 
     env.cleanup.add(() => {
       offSettings?.()
@@ -500,6 +564,11 @@ export const conversationHeaderFeature: ThemeFeature = {
     const surface = env.host.conversationHeaderSurface
     if (surface === undefined) return
 
+    const usageSource = acquireUsageSource(
+      env.document,
+      (message, error) => env.logger.error(`conversation-header: ${message}`, error),
+    )
+
     const container = env.document.createElement('span')
     container.setAttribute('data-dsc-header-host', 'true')
     const root = createRoot(container)
@@ -507,6 +576,7 @@ export const conversationHeaderFeature: ThemeFeature = {
       document: env.document,
       ...(settings === undefined ? {} : { settings }),
       ...(env.host.settingsLauncher === undefined ? {} : { settingsLauncher: env.host.settingsLauncher }),
+      usageSource,
     }))
 
     let unmount: (() => void) | null = null
@@ -514,12 +584,14 @@ export const conversationHeaderFeature: ThemeFeature = {
       unmount = surface.mount(container)
     } catch (error) {
       root.unmount()
+      usageSource.dispose()
       throw error
     }
 
     env.cleanup.add(() => {
       unmount?.()
       root.unmount()
+      usageSource.dispose()
     })
   },
 }

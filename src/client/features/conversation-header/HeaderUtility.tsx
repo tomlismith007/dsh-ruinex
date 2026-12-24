@@ -2,11 +2,15 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { observeThemeLanguage } from '../../core/locale.ts'
 import type { ThemeLanguage } from '../../core/locale.ts'
 import type { SettingsLauncherPort, SettingsPort } from '../../contracts/settings.ts'
+import type { UsageSource } from '../../shared/usage-source.ts'
+import { copyOf } from '../../ui/usage/copy.ts'
+import { UsageNarrowCard } from '../../ui/usage/NarrowCard.tsx'
 
 export interface HeaderUtilityProps {
   readonly document: Document
   readonly settings?: SettingsPort
   readonly settingsLauncher?: SettingsLauncherPort
+  readonly usageSource?: UsageSource
 }
 
 /**
@@ -53,18 +57,31 @@ function DeepSeekWhaleIcon() {
   )
 }
 
-export function HeaderUtility({ document, settings, settingsLauncher }: HeaderUtilityProps) {
+export function HeaderUtility({ document, settings, settingsLauncher, usageSource }: HeaderUtilityProps) {
   const enabled = useSyncExternalStore(
     settings?.subscribe ?? noSubscribe,
     () => settings?.getSnapshot().enabled !== false,
     () => settings?.getSnapshot().enabled !== false,
   )
+  const snapshot = useSyncExternalStore(
+    usageSource?.subscribe ?? noSubscribe,
+    () => usageSource?.current() ?? null,
+    () => usageSource?.current() ?? null,
+  )
   const locale = useMemo(() => observeThemeLanguage(document), [document])
   const language = useSyncExternalStore(locale.subscribe, locale.getSnapshot, locale.getSnapshot)
   const copy = COPY[language]
+  const usageCopy = useMemo(() => copyOf(language), [language])
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLSpanElement>(null)
   const button = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    usageSource?.setActive(open && enabled)
+    return () => {
+      usageSource?.setActive(false)
+    }
+  }, [usageSource, open, enabled])
 
   useEffect(() => {
     if (!open) return
@@ -94,6 +111,8 @@ export function HeaderUtility({ document, settings, settingsLauncher }: HeaderUt
     void settings.write({ enabled: !enabled }).catch(() => undefined)
   }
 
+  const showUsage = enabled && snapshot !== null
+
   return (
     <span ref={root} className="dsc-header-utility" data-dsc-header-utility>
       <button
@@ -109,8 +128,13 @@ export function HeaderUtility({ document, settings, settingsLauncher }: HeaderUt
         <DeepSeekWhaleIcon />
       </button>
       {open ? (
-        <div className="dsc-header-popover" role="dialog" aria-label={copy.label}>
-          <div className="dsc-header-popover-head">
+        <div
+          className="dsc-header-popover"
+          role="dialog"
+          aria-label={copy.label}
+          data-has-usage={showUsage ? 'true' : 'false'}
+        >
+          <div className="dsc-header-popover-section dsc-header-popover-head">
             <span className="dsc-header-popover-brand" data-active={enabled ? 'true' : 'false'}>
               <DeepSeekWhaleIcon />
               <span className="dsc-header-popover-title">{copy.title}</span>
@@ -119,38 +143,54 @@ export function HeaderUtility({ document, settings, settingsLauncher }: HeaderUt
               {enabled ? copy.active : copy.paused}
             </span>
           </div>
-          <div
-            className={['dsc-header-row', settings === undefined ? '' : 'dsc-header-row-action'].filter(Boolean).join(' ')}
-            onClick={settings === undefined ? undefined : event => {
-              if ((event.target as Element).closest('button') !== null) return
-              togglePlugin()
-            }}
-          >
-            <span>{copy.toggleLabel}</span>
-            <button
-              type="button"
-              role="switch"
-              className="dsc-header-toggle"
-              aria-label={copy.toggleLabel}
-              aria-checked={enabled}
-              disabled={settings === undefined}
-              onClick={togglePlugin}
-            >
-              <span className="dsc-header-toggle-knob" aria-hidden="true" />
-            </button>
-          </div>
-          {settingsLauncher !== undefined ? (
-            <button
-              type="button"
-              className="dsc-header-popover-link"
-              onClick={() => {
-                setOpen(false)
-                settingsLauncher.open()
+          {showUsage ? (
+            <div className="dsc-header-popover-section dsc-header-popover-usage">
+              <UsageNarrowCard
+                snapshot={snapshot}
+                copy={usageCopy}
+                language={language}
+                now={snapshot.computedAt}
+                waiting={false}
+                pending={snapshot.pending > 0}
+                recovery={snapshot.recovery ?? null}
+                showRows={false}
+              />
+            </div>
+          ) : null}
+          <div className="dsc-header-popover-section dsc-header-popover-controls">
+            <div
+              className={['dsc-header-row', settings === undefined ? '' : 'dsc-header-row-action'].filter(Boolean).join(' ')}
+              onClick={settings === undefined ? undefined : event => {
+                if ((event.target as Element).closest('button') !== null) return
+                togglePlugin()
               }}
             >
-              {copy.openSettings}
-            </button>
-          ) : null}
+              <span>{copy.toggleLabel}</span>
+              <button
+                type="button"
+                role="switch"
+                className="dsc-header-toggle"
+                aria-label={copy.toggleLabel}
+                aria-checked={enabled}
+                disabled={settings === undefined}
+                onClick={togglePlugin}
+              >
+                <span className="dsc-header-toggle-knob" aria-hidden="true" />
+              </button>
+            </div>
+            {settingsLauncher !== undefined ? (
+              <button
+                type="button"
+                className="dsc-header-popover-link"
+                onClick={() => {
+                  setOpen(false)
+                  settingsLauncher.open()
+                }}
+              >
+                {copy.openSettings}
+              </button>
+            ) : null}
+          </div>
         </div>
       ) : null}
     </span>

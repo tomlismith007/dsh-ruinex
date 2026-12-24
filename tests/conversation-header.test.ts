@@ -1,12 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
-import { act } from 'react'
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
 import { activateTheme } from '../src/client/activation.ts'
 import type { ThemeFeature, ThemeHostContext, ThemeLogger } from '../src/client/activation.ts'
 import { apply } from '../src/client/index.ts'
 import { createHostServices } from '../src/client/compat/host-services.ts'
+import { HeaderUtility } from '../src/client/features/conversation-header/HeaderUtility.tsx'
 import { conversationHeaderFeature } from '../src/client/features/conversation-header/mount.ts'
+import { acquireUsageSource } from '../src/client/shared/usage-source.ts'
+import type { UsageSource } from '../src/client/shared/usage-source.ts'
+import { localDayKey, shiftDayKey, USAGE_VERSION } from '../src/shared/usage.ts'
+import type { UsageSnapshot } from '../src/shared/usage.ts'
 import type { ConversationHeaderSurfacePort } from '../src/client/contracts/conversation-header.ts'
 import {
   DEFAULT_APPEARANCE,
@@ -464,4 +470,173 @@ test('an active session keeps the utilities auto margin and the corner layout', 
   assert.equal(document.querySelector('[data-dsc-conv-container]'), null)
   assert.equal(document.querySelector('[data-dsc-conv-corner]'), null)
   assert.equal(document.querySelector('[data-dsc-conv-utilities]'), null)
+})
+
+function sampleUsageSnapshot(now = new Date(2026, 10, 3, 12, 0, 0).getTime()): UsageSnapshot {
+  const today = localDayKey(now)
+  const yesterday = shiftDayKey(today, -1)
+  return {
+    version: USAGE_VERSION,
+    days: [
+      [yesterday, 12_400_000],
+      [today, 8_600_000],
+    ],
+    workspaces: [{ name: 'dsh-ruinex', tokens: 21_000_000 }],
+    totals: {
+      tokens: 21_000_000,
+      cacheTokens: 16_000_000,
+      outputTokens: 1_000_000,
+      prompts: 18,
+      sessions: 5,
+      activeDays: 2,
+      streak: 2,
+    },
+    pending: 0,
+    recovery: null,
+    computedAt: now,
+  }
+}
+
+test('whale popover renders compact 2-band 256px usage chart when snapshot is available and hides it when paused', async () => {
+  const document = createDocument()
+  document.documentElement.lang = 'zh-CN'
+  const { port: settings } = createSettingsPort({ enabled: true })
+  const snapshot = sampleUsageSnapshot()
+  const activeHistory: boolean[] = []
+  const listeners = new Set<() => void>()
+  let current: UsageSnapshot | null = snapshot
+  const usageSource: UsageSource = {
+    current: () => current,
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    setActive(active) {
+      activeHistory.push(active)
+    },
+    dispose() {},
+  }
+
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+
+  await act(async () => {
+    root.render(createElement(HeaderUtility, { document, settings, usageSource }))
+  })
+  assert.deepEqual(activeHistory, [false], 'closed popover keeps usage source inactive')
+
+  const button = host.querySelector<HTMLButtonElement>('[data-dsc-header-utility] button')
+  assert.ok(button)
+
+  await act(async () => button.click())
+  assert.equal(activeHistory.at(-1), true, 'opening popover activates usage source')
+
+  const popover = host.querySelector<HTMLElement>('.dsc-header-popover')
+  assert.ok(popover)
+  assert.equal(popover.getAttribute('data-has-usage'), 'true')
+  assert.ok(popover.querySelector('.dsc-usage-narrow'), 'embeds UsageNarrowCard')
+  assert.ok(popover.querySelector('.dsc-usage-narrow-head'), 'keeps header band')
+  assert.ok(popover.querySelector('.dsc-usage-narrow-pulse'), 'keeps 28-day pulse band')
+  assert.equal(popover.querySelector('.dsc-usage-narrow-rows'), null, 'compact 2-band mode omits breakdown rows')
+  assert.equal(popover.querySelectorAll('.dsc-usage-pulse-hit').length, 28, 'renders 28 daily pulse bars')
+  assert.match(popover.textContent ?? '', /Token 用量/)
+  assert.match(popover.textContent ?? '', /近 28 天/)
+
+  // Focusing the last bar updates the inline readout to that day's reading.
+  const bars = popover.querySelectorAll<HTMLElement>('.dsc-usage-pulse-hit')
+  const todayBar = bars[27]
+  assert.ok(todayBar)
+  await act(async () => {
+    todayBar.focus()
+  })
+  const readout = popover.querySelector<HTMLElement>('.dsc-usage-pulse-readout')
+  assert.ok(readout)
+  assert.equal(readout.hasAttribute('data-active'), true)
+  assert.match(readout.textContent ?? '', /11\/03.*8\.6M/)
+
+  // Pausing hides the usage section and deactivates polling.
+  const toggle = popover.querySelector<HTMLButtonElement>('button[role="switch"]')
+  assert.ok(toggle)
+  await act(async () => toggle.click())
+  assert.equal(popover.getAttribute('data-has-usage'), 'false')
+  assert.equal(popover.querySelector('.dsc-usage-narrow'), null)
+  assert.equal(activeHistory.at(-1), false, 'pausing deactivates usage source')
+
+  // Re-enabling restores the compact usage chart.
+  await act(async () => toggle.click())
+  assert.equal(popover.getAttribute('data-has-usage'), 'true')
+  assert.ok(popover.querySelector('.dsc-usage-narrow'))
+  assert.equal(activeHistory.at(-1), true)
+
+  // Losing snapshot gracefully collapses back to non-usage mode.
+  await act(async () => {
+    current = null
+    for (const listener of listeners) listener()
+  })
+  assert.equal(popover.getAttribute('data-has-usage'), 'false')
+  assert.equal(popover.querySelector('.dsc-usage-narrow'), null)
+
+  act(() => root.unmount())
+})
+
+test('conversation-header mounts 256px narrow-card styles and shares document usage polling with other consumers', async () => {
+  const document = createDocument()
+  document.documentElement.lang = 'zh-CN'
+  Object.defineProperty(document, 'hidden', { configurable: true, value: false })
+  const snapshot = sampleUsageSnapshot()
+  const originalFetch = globalThis.fetch
+  let fetches = 0
+  globalThis.fetch = (async () => {
+    fetches += 1
+    return new Response(JSON.stringify(snapshot), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    })
+  }) as typeof globalThis.fetch
+
+  const harness = createHarness()
+  const { port: settings } = createSettingsPort({ enabled: true })
+  const peerSource = acquireUsageSource(document)
+  let dispose: (() => void) | undefined
+
+  try {
+    await act(async () => {
+      dispose = activateTheme(harness.ctx, {
+        document,
+        features: [conversationHeaderFeature],
+        host: { settings, conversationHeaderSurface: createSurface(document) },
+        logger: harness.logger,
+      })
+    })
+
+    const style = document.querySelector('style[data-dsc-header-style]')
+    assert.ok(style)
+    assert.match(style.textContent ?? '', /\.dsc-header-popover\[data-has-usage="true"\] \{[^}]*width: 256px;/)
+    assert.match(style.textContent ?? '', /\.dsc-header-popover \.dsc-usage-narrow \{[^}]*display: flex;/)
+    assert.match(style.textContent ?? '', /@keyframes dsc-usage-bar-rise/)
+    assert.match(style.textContent ?? '', /\.dsc-usage-narrow:not\(\[data-state="waiting"\]\) \.dsc-usage-pulse-bar/)
+
+    // Peer consumer activates and populates the shared snapshot before opening popover.
+    await act(async () => {
+      peerSource.setActive(true)
+      await new Promise(resolve => setTimeout(resolve, 10))
+    })
+    assert.equal(fetches, 1)
+    assert.ok(peerSource.current())
+
+    // Opening the whale popover immediately reuses the warm shared snapshot without duplicate fetch.
+    const utility = document.querySelector<HTMLButtonElement>('[data-dsc-header-utility] button')
+    assert.ok(utility)
+    await act(async () => utility.click())
+    const popover = document.querySelector<HTMLElement>('.dsc-header-popover')
+    assert.ok(popover)
+    assert.equal(popover.getAttribute('data-has-usage'), 'true')
+    assert.equal(popover.querySelectorAll('.dsc-usage-pulse-hit').length, 28)
+    assert.equal(fetches, 1, 'warm shared source serves popover immediately without duplicate request')
+  } finally {
+    act(() => dispose?.())
+    peerSource.dispose()
+    globalThis.fetch = originalFetch
+  }
 })

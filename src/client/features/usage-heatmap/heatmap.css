@@ -779,48 +779,13 @@
 /* Before the first answer the card holds its box and says nothing about the numbers. */
 
 .dsc-usage[data-state="waiting"] .dsc-usage-total-value,
-.dsc-usage[data-state="waiting"] .dsc-usage-summary-value {
+.dsc-usage[data-state="waiting"] .dsc-usage-summary-value,
+.dsc-usage[data-state="waiting"] .dsc-usage-narrow-total {
   color: var(--dsc-text-placeholder);
 }
 
-/* Below the two-column width, drop to a single 7-day bar chart instead of
-   stacking all three visualizations vertically. Cumulative tokens, active days
-   and streak fold into the compact subtitle so no key figure is lost. */
-
-@container (max-width: 640px) {
-  .dsc-usage-board {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .dsc-usage-main {
-    display: none;
-  }
-
-  .dsc-usage-side {
-    padding-left: 0;
-    border-left: 0;
-    gap: 8px;
-  }
-
-  .dsc-usage-subtitle-full {
-    display: none;
-  }
-
-  .dsc-usage-subtitle-compact {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .dsc-usage-side-status {
-    display: inline;
-  }
-
-  .dsc-usage-chart {
-    min-height: 118px;
-  }
-}
+/* Narrow-window compact ledger card styles live in `ui/usage/narrow-card.css`
+   so the header whale popover can share them without depending on this feature. */
 
 /* Two rings still sit side by side here, but the keys need the eight pixels the
    smaller ring frees so a workspace name is not cut to an ellipsis. */
@@ -832,12 +797,6 @@
   .dsc-usage-ring {
     width: 64px;
     height: 64px;
-  }
-}
-
-@container (max-width: 560px) {
-  .dsc-usage {
-    padding: 11px 12px 10px;
   }
 }
 
@@ -904,12 +863,48 @@
   min-height: 94px;
 }
 
+/* Below the two-column width, switch to the centred fluid narrow ledger card
+   (`clamp(256px, 60cqi, 344px)`) so it scales proportionally with the window
+   while preserving intentional side clearance on both edges. */
+@container (max-width: 640px) {
+  [data-dsc-usage-seat] .dsc-usage,
+  [data-dsc-usage-seat][data-dsc-usage-height="compact"] .dsc-usage,
+  [data-dsc-usage-seat][data-dsc-usage-height="tight"] .dsc-usage {
+    width: min(100%, clamp(256px, 60cqi, 344px));
+    margin-inline: auto;
+    padding: 0;
+    gap: 0;
+    border-radius: 14px;
+    box-shadow: var(--dsc-usage-compact-shadow);
+    overflow: hidden;
+  }
+
+  .dsc-usage-board {
+    display: none;
+  }
+
+  .dsc-usage-narrow {
+    display: flex;
+  }
+
+  [data-dsc-usage-seat][data-dsc-usage-height="tight"] .dsc-usage-narrow-rows {
+    display: none;
+  }
+}
+
 [data-dsc-usage-seat][data-dsc-usage-height="summary"] .dsc-usage {
+  width: 100%;
   padding: 9px 13px;
   gap: 0;
+  border-radius: var(--dsc-panel-radius);
+  box-shadow: var(--dsc-usage-shadow);
 }
 
 [data-dsc-usage-seat][data-dsc-usage-height="summary"] .dsc-usage-board {
+  display: none;
+}
+
+[data-dsc-usage-seat][data-dsc-usage-height="summary"] .dsc-usage-narrow {
   display: none;
 }
 
@@ -918,12 +913,19 @@
 }
 
 @container (max-width: 330px) {
-  .dsc-usage {
+  [data-dsc-usage-seat] .dsc-usage {
+    width: 100%;
     padding: 9px 12px;
     gap: 0;
+    border-radius: var(--dsc-panel-radius);
+    box-shadow: var(--dsc-usage-shadow);
   }
 
   .dsc-usage-board {
+    display: none;
+  }
+
+  .dsc-usage-narrow {
     display: none;
   }
 
@@ -971,11 +973,17 @@
 
 @media (max-height: 400px) {
   [data-dsc-usage-seat]:not([data-dsc-usage-height]) .dsc-usage {
+    width: 100%;
     padding: 9px 13px;
     gap: 0;
+    border-radius: var(--dsc-panel-radius);
   }
 
   [data-dsc-usage-seat]:not([data-dsc-usage-height]) .dsc-usage-board {
+    display: none;
+  }
+
+  [data-dsc-usage-seat]:not([data-dsc-usage-height]) .dsc-usage-narrow {
     display: none;
   }
 

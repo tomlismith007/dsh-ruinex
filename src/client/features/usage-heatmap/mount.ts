@@ -4,8 +4,9 @@ import type { ThemeFeature } from '../../activation.ts'
 import type { Disposer } from '../../core/cleanup.ts'
 import { mountUsageSeat } from './usage-seat.ts'
 import { mountStyle } from '../../core/cleanup.ts'
+import narrowCardCss from '../../ui/usage/narrow-card.css'
 import usageHeatmapCss from './heatmap.css'
-import { createUsageSource } from './source.ts'
+import { acquireUsageSource } from './source.ts'
 import { UsageCard } from './UsageCard.tsx'
 import { mountWhaleYield } from './whale-yield.ts'
 
@@ -21,12 +22,12 @@ export const usageHeatmapFeature: ThemeFeature = {
   id: 'usage-heatmap',
   install(env) {
     const { document, logger, cleanup } = env
-    cleanup.add(mountStyle(document, 'data-dsc-usage-style', usageHeatmapCss))
+    cleanup.add(mountStyle(document, 'data-dsc-usage-style', `${narrowCardCss}\n${usageHeatmapCss}`))
 
-    const source = createUsageSource({
+    const source = acquireUsageSource(
       document,
-      report: (message, error) => logger.error(`usage heatmap: ${message}`, error),
-    })
+      (message, error) => logger.error(`usage heatmap: ${message}`, error),
+    )
     cleanup.add(() => source.dispose())
 
     let seat: HTMLElement | null = null
