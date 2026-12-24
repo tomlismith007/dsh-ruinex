@@ -63,7 +63,25 @@ export function observeContextMeters(document: Document): () => void {
     }
   }
 
-  const observer = new view.MutationObserver(apply)
+  const RIGHTBAR_SCOPE = '[data-sidebar-right-panel], [data-rightbar-col], [class*="_rightbarCol"]'
+  let stopped = false
+  let pending = false
+  const schedule = () => {
+    if (stopped || pending) return
+    pending = true
+    queueMicrotask(() => {
+      pending = false
+      if (!stopped) apply()
+    })
+  }
+
+  const observer = new view.MutationObserver(records => {
+    const relevant = records.some(record => {
+      const target = record.target instanceof view.Element ? record.target : record.target.parentElement
+      return target === null || target.closest(RIGHTBAR_SCOPE) === null
+    })
+    if (relevant) schedule()
+  })
   observer.observe(document.body, {
     subtree: true,
     childList: true,
@@ -72,6 +90,7 @@ export function observeContextMeters(document: Document): () => void {
   })
 
   return () => {
+    stopped = true
     observer.disconnect()
     for (const button of tagged) button.removeAttribute(TONE_ATTRIBUTE)
     tagged.clear()

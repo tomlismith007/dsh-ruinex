@@ -7,12 +7,10 @@ const ROW = '[class*="_row"]'
 const TOOLS = '[class*="_tools"]'
 const TRAILING = '[class*="_trailing"]'
 const DOCK = '[data-composer-dock]'
-const FRAME = '[data-slot="root"] > div'
 
 const COMPOSER_ROOT_ATTR = 'data-dsc-composer-root'
 const DOCK_CONTEXT_ATTR = 'data-dsc-dock-context'
 const DOCK_ITEM_ATTR = 'data-dsc-dock-item'
-const ANIMATION_SETTLE_SAFETY_MS = 420
 
 interface LayoutNodes {
   readonly root: HTMLElement | null
@@ -58,10 +56,7 @@ function px(value: number): string {
  * attribute anchors so `composer.ts` stays out of Blink's universal/:has()
  * selector bucket.
  *
- * Scopes its MutationObserver to the composer root rather than `document.body`,
- * and suspends geometry passes while the host AppFrame animates its grid tracks
- * (`data-animating`), settling once on `transitionend` / removal so sidebar and
- * right-panel toggles never incur per-frame forced synchronous layouts.
+ * Scopes its MutationObserver to the composer root rather than `document.body`.
  */
 export function mountComposerLayout(document: Document): Disposer {
   const view = document.defaultView
@@ -75,12 +70,6 @@ export function mountComposerLayout(document: Document): Disposer {
   const stampedDockItems = new Set<HTMLElement>()
   let stampedDockContext: HTMLElement | null = null
   let observedRoot: HTMLElement | null = null
-  let animatingFrame: HTMLElement | null = null
-  let animationTimer: ReturnType<typeof setTimeout> | null = null
-  let pendingAfterAnimation = false
-
-  const frameOf = (): HTMLElement | null => document.querySelector<HTMLElement>(FRAME)
-  const isAnimating = (frame: HTMLElement | null = frameOf()): boolean => frame?.hasAttribute('data-animating') === true
 
   const clearAnchors = () => {
     if (stampedRoot !== null) {
@@ -177,50 +166,8 @@ export function mountComposerLayout(document: Document): Disposer {
     }
   }
 
-  const clearAnimationFreeze = () => {
-    if (animationTimer !== null) {
-      clearTimeout(animationTimer)
-      animationTimer = null
-    }
-    if (animatingFrame !== null) {
-      animatingFrame.removeEventListener('transitionend', onFrameTransitionEnd)
-      animatingFrame = null
-    }
-  }
-
-  const endAnimationFreeze = () => {
-    clearAnimationFreeze()
-    if (stopped) return
-    if (pendingAfterAnimation) {
-      pendingAfterAnimation = false
-      frames.schedule()
-    }
-  }
-
-  const onFrameTransitionEnd = (event: Event) => {
-    const transition = event as TransitionEvent
-    if (transition.target !== animatingFrame) return
-    if (transition.propertyName && transition.propertyName !== 'grid-template-columns') return
-    endAnimationFreeze()
-  }
-
-  const beginAnimationFreeze = (frame: HTMLElement) => {
-    pendingAfterAnimation = true
-    frames.cancel()
-    if (animatingFrame === frame) return
-    clearAnimationFreeze()
-    animatingFrame = frame
-    frame.addEventListener('transitionend', onFrameTransitionEnd)
-    animationTimer = setTimeout(endAnimationFreeze, ANIMATION_SETTLE_SAFETY_MS)
-  }
-
   const measure = () => {
     if (stopped) return
-    const frame = frameOf()
-    if (isAnimating(frame) && frame !== null) {
-      beginAnimationFreeze(frame)
-      return
-    }
     nodes = findNodes(document)
     const { root, card, row, tools, trailing, context } = nodes
     syncAnchors(nodes)
@@ -255,25 +202,15 @@ export function mountComposerLayout(document: Document): Disposer {
   const frames = frameScheduler(measure, view, 0)
   const schedule = () => {
     if (stopped) return
-    const frame = frameOf()
-    if (isAnimating(frame) && frame !== null) {
-      beginAnimationFreeze(frame)
-      return
-    }
     frames.schedule()
   }
 
-  // Use the shared SurfaceObserver only for track animation changes and
-  // composer mount/remount detection (when no local root is attached yet).
+  // Use the shared SurfaceObserver only for composer mount/remount detection
+  // (when no local root is attached yet).
   const surface = createSurfaceObserver(document, () => {})
   const unsubscribeSurface = surface?.subscribe(records => {
-    let animationChanged = false
     let composerChanged = false
     for (const record of records) {
-      if (record.type === 'attributes') {
-        if (record.attributeName === 'data-animating') animationChanged = true
-        continue
-      }
       if (record.type !== 'childList') continue
       if (observedRoot === null || !observedRoot.isConnected) {
         composerChanged = true
@@ -285,14 +222,6 @@ export function mountComposerLayout(document: Document): Disposer {
           composerChanged = true
           break
         }
-      }
-    }
-    if (animationChanged) {
-      const frame = frameOf()
-      if (isAnimating(frame) && frame !== null) {
-        beginAnimationFreeze(frame)
-      } else {
-        endAnimationFreeze()
       }
     }
     if (composerChanged) schedule()
@@ -308,8 +237,6 @@ export function mountComposerLayout(document: Document): Disposer {
   return () => {
     if (stopped) return
     stopped = true
-    clearAnimationFreeze()
-    pendingAfterAnimation = false
     frames.cancel()
     unsubscribeSurface?.()
     surface?.dispose()

@@ -8,15 +8,20 @@
  * controls concentric with the card corner (4px inset, 24px height, 7px radius,
  * 2px sibling gap, transparent inactive tabs), and leaves every pane, tree and
  * document surface completely host-native.
+ *
+ * Stays free of container queries, root-level :has(), and universal-bucket
+ * :has() selectors so shrinking the window does not trigger extra right-panel
+ * reflow passes or two-row strip flips.
  */
 
 body[data-dsh-ruinex] [class*="_rightbarCol"] {
   background: var(--dsc-rp-canvas);
 }
 
-/* When the right panel is open, its leading inset supplies the single uniform
-   inter-card gutter (--dsc-shell-gutter). */
-body[data-dsh-ruinex] [data-slot="root"] > div:has([data-sidebar-right-panel][data-sidebar-right-open]) > [class*="_centerCol"] {
+/* When the right panel holds a track, its leading inset supplies the single
+   uniform inter-card gutter (--dsc-shell-gutter). Keyed on the host's O(1)
+   data-rightbar-collapsed attribute instead of a root :has() selector. */
+body[data-dsh-ruinex] [data-slot="root"] > div:not([data-rightbar-collapsed]) > [class*="_centerCol"] {
   padding-right: 0;
 }
 
@@ -39,7 +44,6 @@ body[data-dsh-ruinex] [data-sidebar-right-panel][data-sidebar-right-open] [data-
   border-radius: var(--dsc-rp-right-panel-radius);
   box-shadow: var(--dsc-rp-right-panel-shadow);
   overflow: hidden;
-  container: dsc-right-card / inline-size;
 }
 
 body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-pane],
@@ -52,10 +56,9 @@ body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-column="0"] > [da
 }
 
 /* Windows top-wrapped right card strip: locks content centre to y = WCO / 2
-   (20px), reserves trailing room for native — □ ×, keeps empty strip draggable
-   and wraps cleanly on narrow panels so controls never collide with WCO.
-   4px leading inset pairs with 24px/7px tabs for strict concentricity with the
-   11px inner card corner (12px radius - 1px border). */
+   (20px), reserves trailing room for native — □ ×, and keeps the empty strip
+   draggable. 4px leading inset pairs with 24px/7px tabs for strict
+   concentricity with the 11px inner card corner (12px radius - 1px border). */
 html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] {
   box-sizing: border-box;
   min-height: var(--dsc-header-height, 32px);
@@ -67,43 +70,8 @@ html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [da
   -webkit-app-region: drag;
 }
 
-html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] :has([data-dockkit-tab]):not([data-dockkit-strip-chrome]) {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] [role="tablist"] {
   gap: 2px;
-}
-
-/* When the host inserts a spacer/drop-slot element between sibling tabs,
-   collapse the container gap to 0 and size the inter-tab spacer to 2px so
-   adjacent tabs sit exactly 2px apart instead of gap + spacer + gap. */
-html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip]:has(> [data-dockkit-tab] + :not([data-dockkit-tab]) + [data-dockkit-tab]),
-html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] div:has(> [data-dockkit-tab] + :not([data-dockkit-tab]) + [data-dockkit-tab]) {
-  gap: 0;
-}
-
-html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-tab] + div:not([data-dockkit-tab]):not([data-dockkit-add-tab]):not([data-dockkit-split-button]):not([data-dockkit-strip-chrome]):not([role="button"]):has(+ [data-dockkit-tab]) {
-  width: 2px;
-  min-width: 2px;
-  max-width: 2px;
-  flex: 0 0 2px;
-  margin: 0;
-  padding: 0;
-}
-
-html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip]:has(> [data-dockkit-tab] + :not([data-dockkit-tab]) + [data-dockkit-tab]) [data-dockkit-add-tab],
-html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] div:has(> [data-dockkit-tab] + :not([data-dockkit-tab]) + [data-dockkit-tab]) [data-dockkit-add-tab] {
-  margin-inline-start: 2px;
-}
-
-/* Single-tab wrapper (when the host wraps each tab + close button in a slot):
-   drop host min-width/margins so adjacent tabs stay 2px apart, never touching
-   the outer tabs track or right-side chrome. */
-html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] > div div:has(> [data-dockkit-tab]):not([role="tablist"]):not([data-dockkit-strip-chrome]):not(:has(> [data-dockkit-tab] ~ [data-dockkit-tab])):not(:has([data-dockkit-add-tab])) {
-  position: relative;
-  min-width: 0;
-  width: auto;
-  flex: 0 1 auto;
-  margin: 0;
-  padding: 0;
-  background: transparent;
 }
 
 /* Concentric 24px tabs inside the 32px strip: 4px inset + 7px radius matches
@@ -130,19 +98,13 @@ html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [da
   transition: background-color 120ms ease, color 120ms ease;
 }
 
-/* Reserve 24px on the trailing end (4px text gap + 16px close button + 4px
-   inset) whenever a tab carries a close button — either inside the tab or as a
-   sibling in its wrapper — so an absolutely positioned × never overlaps text. */
-html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-tab]:has(button, [role="button"], [data-dockkit-tab-close]) {
+/* Reserve 24px on the trailing end whenever a tab contains a direct close
+   button so an absolutely positioned × never overlaps the tab title. */
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-tab]:has(> button, > [role="button"], > [data-dockkit-tab-close]) {
   padding-inline-end: 24px;
 }
 
-html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] :has(> [data-dockkit-tab]):not([role="tablist"]):not(:has(> [data-dockkit-tab] ~ [data-dockkit-tab])):has(> :is(button, [role="button"], [data-dockkit-tab-close]):not([data-dockkit-tab]):not([data-dockkit-add-tab]):not([data-dockkit-split-button])) > [data-dockkit-tab] {
-  padding-inline-end: 24px;
-}
-
-html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-tab]:hover,
-html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] :has(> [data-dockkit-tab]):not([role="tablist"]):not(:has(> [data-dockkit-tab] ~ [data-dockkit-tab])):hover > [data-dockkit-tab] {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-tab]:hover {
   background: var(--dsc-rp-tab-hover);
   color: var(--dsc-text);
 }
@@ -163,8 +125,11 @@ html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [da
   mask-image: none;
 }
 
-html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-tab] :is(button, [role="button"], [data-dockkit-tab-close]):not(:has([data-dockkit-tab-title])),
-html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] :has(> [data-dockkit-tab]):not([role="tablist"]):not(:has(> [data-dockkit-tab] ~ [data-dockkit-tab])) > :is(button, [role="button"], [data-dockkit-tab-close]):not([data-dockkit-tab]):not([data-dockkit-add-tab]):not([data-dockkit-split-button]) {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-tab] > :is(button, [role="button"], [data-dockkit-tab-close]) {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 4px;
+  transform: translateY(-50%);
   box-sizing: border-box;
   width: 16px;
   height: 16px;
@@ -176,16 +141,7 @@ html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [da
   transition: background-color 120ms ease, opacity 120ms ease, color 120ms ease;
 }
 
-html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-tab] > :is(button, [role="button"], [data-dockkit-tab-close]):not(:has([data-dockkit-tab-title])),
-html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] :has(> [data-dockkit-tab]):not([role="tablist"]):not(:has(> [data-dockkit-tab] ~ [data-dockkit-tab])) > :is(button, [role="button"], [data-dockkit-tab-close]):not([data-dockkit-tab]):not([data-dockkit-add-tab]):not([data-dockkit-split-button]) {
-  position: absolute;
-  top: 50%;
-  inset-inline-end: 4px;
-  transform: translateY(-50%);
-}
-
-html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-tab] :is(button, [role="button"], [data-dockkit-tab-close]):not(:has([data-dockkit-tab-title])):hover,
-html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] :has(> [data-dockkit-tab]):not([role="tablist"]):not(:has(> [data-dockkit-tab] ~ [data-dockkit-tab])) > :is(button, [role="button"], [data-dockkit-tab-close]):not([data-dockkit-tab]):not([data-dockkit-add-tab]):not([data-dockkit-split-button]):hover {
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-tab] > :is(button, [role="button"], [data-dockkit-tab-close]):hover {
   background: var(--dsc-rp-tab-close-hover);
   color: var(--dsc-text);
 }
@@ -252,35 +208,4 @@ html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [da
   [data-dockkit-strip-chrome]
 ) {
   -webkit-app-region: no-drag !important;
-}
-
-/* Narrow right card (< 400px, down to host 300px floor): wrap cleanly into two
-   rows — Row 1 keeps global chrome aligned on y = 20px clear of — □ ×, and
-   Row 2 gives the document tabs 100% of the card width. */
-@container dsc-right-card (max-width: 399px) {
-  html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] {
-    height: auto;
-    flex-wrap: wrap;
-    align-items: center;
-    padding: 0;
-  }
-
-  html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] [data-dockkit-strip-chrome] {
-    order: -1;
-    flex: 1 0 100%;
-    box-sizing: border-box;
-    height: var(--dsc-header-height, 32px);
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    padding: 0 var(--dsc-wco-inset, 136px) var(--dsc-header-bottom-pad, 0px) 4px;
-    border-bottom: 1px solid var(--dsc-rp-border);
-    -webkit-app-region: drag;
-  }
-
-  html[data-windows-titlebar] body[data-dsh-ruinex] [data-sidebar-right-panel] [data-dockkit-strip] > div:not([data-dockkit-strip-chrome]) {
-    min-height: 32px;
-    padding-inline: 4px;
-    gap: 2px;
-  }
 }
