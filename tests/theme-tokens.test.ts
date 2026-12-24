@@ -145,6 +145,164 @@ test('left sidebar mounts Scheme B stylesheet without motion observers and can b
   assert.equal(document.querySelector('style[data-dsc-sidebar-style]'), null)
 })
 
+test('Windows collapsed sidebar preserves a 48px icon rail, coexists with rightbar resize, yields to drawer, and restores on teardown', async () => {
+  const document = createDocument()
+  document.documentElement.setAttribute('data-windows-titlebar', 'true')
+  document.body.insertAdjacentHTML('beforeend', `
+    <div data-slot="root">
+      <div id="frame" style="grid-template-columns: 264px minmax(0px, 1fr) minmax(0px, 0px); --dsh-windows-sidebar-width: 264px">
+        <div class="mP3x-q_sidebarCol"></div>
+        <div class="mP3x-q_centerCol"></div>
+      </div>
+    </div>
+  `)
+  const harness = createHarness()
+
+  apply(harness.ctx, { document, logger: harness.logger })
+
+  assert.equal(document.body.getAttribute('data-dsc-sidebar-rail'), 'true')
+  const tokensCss = document.querySelector('style[data-dsc-theme-tokens]')?.textContent ?? ''
+  const sidebarCss = document.querySelector('style[data-dsc-sidebar-style]')?.textContent ?? ''
+  assert.match(tokensCss, /--dsc-rail-width:\s*48px;/)
+  assert.match(sidebarCss, /\[class\*="_toggle"\]::before \{[^}]*mask-image:\s*url\("data:image\/svg\+xml/)
+  assert.match(sidebarCss, /\[class\*="_panelEntryActive"\]::before/)
+
+  const frame = document.querySelector<HTMLElement>('#frame')
+  assert.ok(frame)
+
+  // Collapse on Windows: host writes 0px track 1 -> rail sync rewrites only track 1 to 48px.
+  frame.setAttribute('data-sidebar-collapsed', 'true')
+  frame.style.gridTemplateColumns = '0px minmax(400px, 1fr) minmax(0px, 380px)'
+  frame.style.setProperty('--dsh-windows-sidebar-width', '0px')
+  await Promise.resolve()
+  await Promise.resolve()
+  assert.equal(frame.style.gridTemplateColumns, '48px minmax(400px, 1fr) minmax(0px, 380px)')
+  assert.equal(frame.style.getPropertyValue('--dsh-windows-sidebar-width'), '48px')
+
+  // Rightbar resize while collapsed keeps track 1 at 48px and preserves the new rightbar track.
+  frame.style.gridTemplateColumns = '0px minmax(400px, 1fr) minmax(0px, 460px)'
+  await Promise.resolve()
+  await Promise.resolve()
+  assert.equal(frame.style.gridTemplateColumns, '48px minmax(400px, 1fr) minmax(0px, 460px)')
+
+  // Narrow drawer mode yields back to 0px so the rail never overlaps narrow windows.
+  frame.setAttribute('data-sidebar-drawer', 'true')
+  await Promise.resolve()
+  await Promise.resolve()
+  assert.equal(frame.style.gridTemplateColumns, '0px minmax(400px, 1fr) minmax(0px, 460px)')
+  assert.equal(frame.style.getPropertyValue('--dsh-windows-sidebar-width'), '0px')
+
+  // Leaving drawer mode restores the 48px rail immediately.
+  frame.removeAttribute('data-sidebar-drawer')
+  await Promise.resolve()
+  await Promise.resolve()
+  assert.equal(frame.style.gridTemplateColumns, '48px minmax(400px, 1fr) minmax(0px, 460px)')
+
+  // Expanding leaves host's expanded width untouched.
+  frame.removeAttribute('data-sidebar-collapsed')
+  frame.style.gridTemplateColumns = '264px minmax(400px, 1fr) minmax(0px, 460px)'
+  frame.style.setProperty('--dsh-windows-sidebar-width', '264px')
+  await Promise.resolve()
+  await Promise.resolve()
+  assert.equal(frame.style.gridTemplateColumns, '264px minmax(400px, 1fr) minmax(0px, 460px)')
+
+  // Teardown while collapsed restores 0px and clears the body marker.
+  frame.setAttribute('data-sidebar-collapsed', 'true')
+  frame.style.gridTemplateColumns = '0px minmax(0px, 1fr) minmax(0px, 0px)'
+  frame.style.setProperty('--dsh-windows-sidebar-width', '0px')
+  await Promise.resolve()
+  await Promise.resolve()
+  assert.equal(frame.style.gridTemplateColumns, '48px minmax(0px, 1fr) minmax(0px, 0px)')
+
+  harness.dispose()
+  assert.equal(document.body.hasAttribute('data-dsc-sidebar-rail'), false)
+  assert.equal(frame.style.gridTemplateColumns, '0px minmax(0px, 1fr) minmax(0px, 0px)')
+  assert.equal(frame.style.getPropertyValue('--dsh-windows-sidebar-width'), '0px')
+})
+
+test('sidebar mounts Kubai line-duo icons (including square-pen) non-invasively and restores native SVGs on teardown', async () => {
+  const document = createDocument()
+  document.documentElement.setAttribute('data-windows-titlebar', 'true')
+  document.body.insertAdjacentHTML('beforeend', `
+    <div data-slot="root">
+      <div id="frame" data-sidebar-collapsed="true">
+        <div class="mP3x-q_sidebarCol">
+          <div data-slot="sidebar">
+            <div class="wtg9ga_root wtg9ga_collapsed">
+              <div class="wtg9ga_logoRow">
+                <button type="button" class="wtg9ga_toggle"><svg class="wtg9ga_panelIcon"></svg></button>
+              </div>
+              <div class="wtg9ga_newSessionRow">
+                <div data-slot="sidebar.session.action">
+                  <button type="button" class="wtg9ga_newSession">
+                    <span class="wtg9ga_newSessionLabelMask"><span class="wtg9ga_newSessionContent"><svg id="hostNew"></svg></span></span>
+                  </button>
+                </div>
+              </div>
+              <div class="wtg9ga_scrollRegion"><div class="wtg9ga_scrollArea">
+                <nav class="wtg9ga_panelList">
+                  <div class="wtg9ga_panelEntry"><button type="button" class="wtg9ga_panelRow" aria-label="插件"><span class="wtg9ga_panelGlyph"><svg id="hostPlug"></svg></span></button></div>
+                  <div class="wtg9ga_panelEntry"><button type="button" class="wtg9ga_panelRow" aria-label="插件市场"><span class="wtg9ga_panelGlyph"><svg id="hostMarket"></svg></span></button></div>
+                  <div class="wtg9ga_panelEntry"><button type="button" class="wtg9ga_panelRow" aria-label="自动化任务"><span class="wtg9ga_panelGlyph"><svg id="hostCron"></svg></span></button></div>
+                  <div class="wtg9ga_panelEntry"><button type="button" class="wtg9ga_panelRow" aria-label="上下文洞察"><span class="wtg9ga_panelGlyph"><svg id="hostCtx"></svg></span></button></div>
+                  <div class="wtg9ga_panelEntry"><button type="button" class="wtg9ga_panelRow" aria-label="代码评审"><span class="wtg9ga_panelGlyph"><svg id="hostReview"></svg></span></button></div>
+                  <div><button type="button" class="wtg9ga_panelRow" aria-haspopup="menu" aria-label="更多"><span class="wtg9ga_panelGlyph"><svg id="hostMore"></svg></span></button></div>
+                  <div class="wtg9ga_panelEntry"><button type="button" class="wtg9ga_panelRow" aria-label="自定义未知面板"><span class="wtg9ga_panelGlyph"><svg id="hostCustom"></svg></span></button></div>
+                </nav>
+                <div class="wtg9ga_regionArea">
+                  <div class="ws_root ws_rail">
+                    <div class="ws_sectionHeader">
+                      <div class="ws_headerActions">
+                        <div class="menu_anchor"><button type="button" class="ws_iconButton ws_wide" aria-label="视图选项"><svg id="hostViewOpts"></svg></button></div>
+                        <button type="button" class="ws_iconButton" aria-label="添加工作区"><svg id="hostAddWs"></svg></button>
+                      </div>
+                    </div>
+                    <div class="ws_search"><button type="button" class="ws_searchButton" aria-label="搜索会话"><svg id="hostSearch"></svg></button></div>
+                  </div>
+                </div>
+              </div></div>
+              <div class="wtg9ga_footArea">
+                <div class="wtg9ga_footerActions">
+                  <div class="dshRemoteSidebarEntry"><button type="button" class="dshRemoteModeButton"><span class="dshRemoteComputerIcon"><svg id="hostRemote"></svg></span></button></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `)
+  const harness = createHarness()
+
+  apply(harness.ctx, { document, logger: harness.logger })
+
+  assert.equal(document.querySelector('[data-dsc-kubai-icon="sidebar"]')?.querySelector('svg')?.classList.contains('kubai-icon-sidebar'), true)
+  assert.equal(document.querySelector('[data-dsc-kubai-icon="square-pen"]')?.querySelector('svg')?.classList.contains('kubai-icon-square-pen'), true)
+  assert.equal(document.querySelector('[data-dsc-kubai-icon="puzzle"]')?.querySelector('svg')?.classList.contains('kubai-line'), true)
+  assert.equal(document.querySelector('[data-dsc-kubai-icon="blocks"]')?.querySelector('svg')?.classList.contains('kubai-line'), true)
+  assert.equal(document.querySelector('[data-dsc-kubai-icon="clock"]')?.querySelector('svg')?.classList.contains('kubai-line'), true)
+  assert.equal(document.querySelector('[data-dsc-kubai-icon="file-text"]')?.querySelector('svg')?.classList.contains('kubai-line'), true)
+  assert.equal(document.querySelector('[data-dsc-kubai-icon="git-pull-request"]')?.querySelector('svg')?.classList.contains('kubai-line'), true)
+  assert.equal(document.querySelector('[data-dsc-kubai-icon="layout-grid"]')?.querySelector('svg')?.classList.contains('kubai-line'), true)
+  assert.equal(document.querySelector('[data-dsc-kubai-icon="sliders"]')?.querySelector('svg')?.classList.contains('kubai-line'), true)
+  assert.equal(document.querySelector('[data-dsc-kubai-icon="folder-plus"]')?.querySelector('svg')?.classList.contains('kubai-line'), true)
+  assert.equal(document.querySelector('[data-dsc-kubai-icon="search"]')?.querySelector('svg')?.classList.contains('kubai-line'), true)
+  assert.equal(document.querySelector('[data-dsc-kubai-icon="monitor"]')?.querySelector('svg')?.classList.contains('kubai-line'), true)
+
+  // Host SVGs stay attached (non-invasive) and unknown third-party panels stay untouched.
+  assert.equal(document.getElementById('hostNew')?.getAttribute('data-dsc-kubai-host'), 'true')
+  assert.equal(document.getElementById('hostCustom')?.hasAttribute('data-dsc-kubai-host'), false)
+
+  // Centering rules zero out inner label-mask baseline offsets.
+  const sidebarCss = document.querySelector('style[data-dsc-sidebar-style]')?.textContent ?? ''
+  assert.match(sidebarCss, /\[class\*="_newSessionLabelMask"\][\s\S]*?line-height:\s*0\s*!important;/)
+  assert.match(sidebarCss, /\[data-slot="sidebar\.session\.action"\]/)
+
+  harness.dispose()
+  assert.equal(document.querySelector('.dsc-kubai-slot'), null)
+  assert.equal(document.getElementById('hostNew')?.hasAttribute('data-dsc-kubai-host'), false)
+})
+
 test('the host fullscreen right panel keeps the centre column out of its paint', () => {
   const document = createDocument()
   document.body.insertAdjacentHTML('beforeend', `
@@ -256,6 +414,7 @@ test('the centre workbench card uses the card surface while the sidebar stays on
     css,
     /html\[data-windows-titlebar\] body\[data-dsh-ruinex\] \[data-slot="root"\] > div > \[class\*="_sidebarCol"\] \{[^}]*padding-top: var\(--dsc-wco-height, var\(--dsh-windows-titlebar-height, 40px\)\);/,
   )
+  assert.doesNotMatch(css, /container:\s*dsc-center-card/)
   assert.match(
     css,
     /\[class\*="_centerCol"\] > \[class\*="_mainPanel"\] \{[^}]*background: var\(--dsc-workbench\);[^}]*border: 1px solid var\(--dsc-panel-border\);[^}]*border-radius: var\(--dsc-panel-radius\);/,

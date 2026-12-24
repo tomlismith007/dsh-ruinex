@@ -26,7 +26,7 @@ function createWorkbenchDom() {
       <div data-windows-menu style="left:48px"></div>
       <div data-slot="root"><div class="mP3x-q_frame">
         <div class="mP3x-q_sidebarCol">
-          <div data-slot="sidebar"><div id="sidebarRoot" class="wtg9ga_root"></div></div>
+          <div data-slot="sidebar"><div id="sidebarRoot" class="wtg9ga_root"><div class="wtg9ga_logoRow"><span class="wtg9ga_brand">DeepSeek</span><button type="button" class="wtg9ga_toggle"></button></div></div></div>
         </div>
         <div class="mP3x-q_centerCol">
           <div class="mP3x-q_mainPanel">
@@ -142,8 +142,8 @@ function createWorkbenchDom() {
   return { dom, win, document, header, card, fireResize, flushRaf }
 }
 
-test('header-band and composer-layout perform zero forced layout reads during data-animating and settle once on transitionend', async () => {
-  const { dom, win, document, header, card, fireResize, flushRaf } = createWorkbenchDom()
+test('sidebar class mutations do not wake header-band or composer-layout, and collapse uses native host motion', async () => {
+  const { dom, document, header, card, fireResize, flushRaf } = createWorkbenchDom()
   const cleanup = new CleanupScope(error => { throw error })
   const env = { document, logger: { error() {} }, cleanup, host: {} }
 
@@ -151,11 +151,11 @@ test('header-band and composer-layout perform zero forced layout reads during da
   headerBandFeature.install(env)
   composerFeature.install(env)
 
-  // Initial settle outside animation (flush microtasks + rAFs until settled).
   await Promise.resolve()
   await Promise.resolve()
   for (let i = 0; i < 6; i++) flushRaf()
   assert.equal(header.getAttribute('data-dsc-header-band-state'), 'settled')
+  assert.equal(document.body.hasAttribute('data-dsc-sidebar-motion'), false)
 
   const composerRoot = document.querySelector<HTMLElement>('.composer-root')!
   assert.equal(composerRoot.hasAttribute('data-dsc-composer-root'), true)
@@ -170,7 +170,7 @@ test('header-band and composer-layout perform zero forced layout reads during da
   header.getBoundingClientRect = () => { headerReads += 1; return origHeaderRect() }
   card.getBoundingClientRect = () => { cardReads += 1; return origCardRect() }
 
-  // 1. Sidebar class mutation alone (outside composer) must NOT wake header-band or composer-layout.
+  // Sidebar class mutation alone (outside composer) must NOT wake header-band or composer-layout.
   const sidebarRoot = document.getElementById('sidebarRoot')!
   sidebarRoot.classList.add('wtg9ga_collapsed')
   await Promise.resolve()
@@ -179,32 +179,19 @@ test('header-band and composer-layout perform zero forced layout reads during da
   assert.equal(headerReads, 0, 'sidebar class mutations never wake header-band')
   assert.equal(cardReads, 0, 'sidebar class mutations never trigger composer-layout measure()')
 
-  // 2. Start animated sidebar collapse: simulate 10 resize frames during data-animating.
+  // Host collapse animation runs natively with no custom reveal gate or animation freeze.
   const frame = document.querySelector<HTMLElement>('.mP3x-q_frame')!
   frame.setAttribute('data-animating', 'true')
   frame.setAttribute('data-sidebar-collapsed', 'true')
   await Promise.resolve()
   await Promise.resolve()
-
-  for (let i = 0; i < 10; i++) {
-    fireResize(header)
-    fireResize(card)
-    flushRaf()
-  }
-  assert.equal(headerReads, 0, 'header-band skips layout reads across all frames while data-animating')
-  assert.equal(cardReads, 0, 'composer-layout skips layout reads across all frames while data-animating')
-
-  // 3. Track finishes: transitionend + data-animating removal triggers one clean settle.
-  frame.removeAttribute('data-animating')
-  const endEvent = new win.Event('transitionend')
-  Object.defineProperty(endEvent, 'propertyName', { value: 'grid-template-columns' })
-  frame.dispatchEvent(endEvent)
-  await Promise.resolve()
-  await Promise.resolve()
+  fireResize(header)
+  fireResize(card)
   flushRaf()
 
-  assert.ok(headerReads > 0, 'header-band settles once after transitionend')
-  assert.ok(cardReads > 0, 'composer-layout settles once after transitionend')
+  assert.equal(frame.getAttribute('data-dsc-new-session-reveal'), null, 'no custom reveal gate')
+  assert.ok(headerReads > 0, 'header-band tracks native collapse frames')
+  assert.ok(cardReads > 0, 'composer-layout tracks native collapse frames')
 
   cleanup.dispose()
   assert.equal(composerRoot.hasAttribute('data-dsc-composer-root'), false)
@@ -231,6 +218,8 @@ test('hot-path stylesheets stay free of broad div:has() and universal bucket wil
 
   assert.doesNotMatch(convCss, /:has\(/, 'conversation-header layout avoids :has() selectors')
   assert.doesNotMatch(bandCss, /\s\*\s*[,){]/, 'header-band avoids universal * selectors')
+  assert.doesNotMatch(bandCss, /--ds-transition-duration-slow/, 'header-band does not override native transition timing')
+  assert.doesNotMatch(bandCss, /data-dsc-new-session-reveal/, 'header-band has no custom collapse reveal gate')
   assert.doesNotMatch(capsuleCss, /\*:not\(/, 'tabs-capsule avoids universal *:not() selectors')
   assert.doesNotMatch(capsuleCss, /> :not\(\[role="tablist"\]\)/, 'tabs-capsule uses data-dsc-header-band-more anchor')
   assert.doesNotMatch(composerCss, /div:has\(> \[data-composer-card\]\)/, 'composer uses data-dsc-composer-root anchor')

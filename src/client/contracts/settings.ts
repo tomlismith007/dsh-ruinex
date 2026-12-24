@@ -102,8 +102,8 @@ export const FEATURE_TOGGLES = [
     labelZh: '侧栏样式',
     group: 'sidebar',
     subgroup: 'appearance',
-    description: 'Apply the Anchored Dock 4px rhythm, quiet navigation icons, tree hierarchy guides, and active session accent bar.',
-    descriptionZh: '统一侧栏行高与图标对齐轴、工作区层级引导线，以及选中会话的左侧品牌蓝竖标。',
+    description: 'Apply the Anchored Dock 4px rhythm, 48px collapsed icon rail, quiet navigation icons, tree hierarchy guides, and active accent bar.',
+    descriptionZh: '统一侧栏行高与图标对齐轴、折叠时保留 48px 图标柱、工作区层级引导线，以及选中项的左侧品牌蓝竖标。',
   },
   {
     id: 'sidebar-settings-gear',

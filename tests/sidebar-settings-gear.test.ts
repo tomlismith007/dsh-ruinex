@@ -371,6 +371,11 @@ test('the footer theme action switches the host palette and follows its state', 
   assert.equal(theme.getAttribute('aria-label'), '切换到深色主题')
   assert.equal(theme.querySelector('[data-dsc-theme-icon]')?.getAttribute('data-dsc-theme-icon'), 'sun')
 
+  // Collapsed icon rail preserves both the theme toggle and the settings gear.
+  await act(async () => root.render(createElement(registration.component, { wide: false })))
+  assert.ok(mount.querySelector<HTMLButtonElement>('[data-dsc-account-action="theme"]'))
+  assert.ok(mount.querySelector<HTMLButtonElement>('button.dsc-sidebar-gear'))
+
   act(() => root.unmount())
   mount.remove()
   act(() => dispose?.())

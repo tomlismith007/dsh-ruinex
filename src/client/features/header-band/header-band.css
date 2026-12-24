@@ -118,6 +118,12 @@ html[data-windows-titlebar][data-dsc-windows-menu-open="true"][data-dsc-windows-
   box-shadow: var(--dsc-shadow-popover);
 }
 
+/* When the 48px collapsed rail is active, float the Alt-revealed Windows menu
+   immediately beside the rail instead of reserving space for fixed titlebar icons. */
+html[data-windows-titlebar][data-dsc-windows-menu-open="true"][data-dsc-windows-menu-collapsed="true"] body[data-dsh-ruinex][data-dsc-sidebar-rail="true"] [data-windows-menu] {
+  left: calc(var(--dsc-rail-width, 48px) + 6px) !important;
+}
+
 html[data-windows-titlebar][data-dsc-windows-menu-open="true"] body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_logoRow"] [class*="_brand"] {
   opacity: 0;
   pointer-events: none;
@@ -174,43 +180,15 @@ html[data-windows-titlebar][data-dsc-windows-menu-open="true"] body[data-dsh-rui
   display: block;
 }
 
-/* Quicken the AppFrame grid-track transition to 220ms so layout-heavy
-   conversation pages reflow across fewer frames and settle crisply without a
-   sluggish easing tail. */
-html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="root"] > div {
-  --ds-transition-duration-slow: 220ms;
-}
-
-/* Because [data-windows-menu] stays hidden at rest, the collapsed New Session
-   button always sits flush beside the sidebar toggle (12px + 28px + 8px = 48px). */
-html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="root"] > div[data-sidebar-collapsed="true"] [data-slot="sidebar.session.action"] button[class*="_newSession"] {
+/* When the collapsed icon rail is not active (sidebar-style disabled or narrow
+   drawer mode), keep the collapsed New Session button flush beside the fixed
+   sidebar toggle (12px + 28px + 8px = 48px). */
+html[data-windows-titlebar] body[data-dsh-ruinex]:not([data-dsc-sidebar-rail="true"]) [data-slot="root"] > div[data-sidebar-collapsed="true"] [data-slot="sidebar.session.action"] button[class*="_newSession"],
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="root"] > div[data-sidebar-collapsed="true"][data-sidebar-drawer] [data-slot="sidebar.session.action"] button[class*="_newSession"] {
   left: 48px !important;
 }
 
-/* Hold the collapsed toggle and New Session icons hidden while the left sidebar
-   finishes collapsing so fixed controls never flash across the sliding brand,
-   then reveal both together with a subtle 4px slide + fade once settled. */
-html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="root"] > div[data-sidebar-collapsed="true"][data-dsc-new-session-reveal="hidden"] [data-slot="sidebar.session.action"] button[class*="_newSession"],
-html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="root"] > div[data-sidebar-collapsed="true"][data-dsc-new-session-reveal="hidden"] [data-slot="sidebar"] [class*="_logoRow"] [class*="_toggle"] {
-  opacity: 0 !important;
-  visibility: hidden !important;
-  pointer-events: none !important;
-  transform: translateX(-4px) !important;
-  transition: none !important;
-}
-
-html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="root"] > div[data-sidebar-collapsed="true"][data-dsc-new-session-reveal="visible"] [data-slot="sidebar.session.action"] button[class*="_newSession"],
-html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="root"] > div[data-sidebar-collapsed="true"][data-dsc-new-session-reveal="visible"] [data-slot="sidebar"] [class*="_logoRow"] [class*="_toggle"] {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-  transform: none;
-  transition: opacity 110ms ease-out, transform 110ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="root"] > div[data-sidebar-collapsed="true"][data-dsc-new-session-reveal="visible"] [data-slot="sidebar.session.action"] button[class*="_newSession"],
-  html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="root"] > div[data-sidebar-collapsed="true"][data-dsc-new-session-reveal="visible"] [data-slot="sidebar"] [class*="_logoRow"] [class*="_toggle"],
   html[data-windows-titlebar] body[data-dsh-ruinex] [data-windows-menu],
   html[data-windows-titlebar] body[data-dsh-ruinex] .dsc-windows-menu-toggle,
   html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_logoRow"] [class*="_brand"] {
@@ -235,10 +213,10 @@ html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="conversation.heade
   user-select: none;
 }
 
-/* Zero-frame collapsed clearance floor: clears the fixed toggle (12..40px) and
-   collapsed New Session icon (48..76px) on the frame the sidebar collapses,
-   even before the geometry pass runs. */
-html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="root"] > div:is([data-sidebar-collapsed], [data-sidebar-drawer]) [data-slot="conversation.header"] > header[data-dsc-header-band] {
+/* Settled collapsed clearance floor (only when fixed toggle + New Session sit
+   in the top-left titlebar — i.e., sidebar-style off or narrow drawer mode). */
+html[data-windows-titlebar] body[data-dsh-ruinex]:not([data-dsc-sidebar-rail="true"]) [data-slot="root"] > div:is([data-sidebar-collapsed], [data-sidebar-drawer]):not([data-animating]) [data-slot="conversation.header"] > header[data-dsc-header-band],
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="root"] > div[data-sidebar-drawer]:not([data-animating]) [data-slot="conversation.header"] > header[data-dsc-header-band] {
   --dsc-band-effective-pad-left: max(
     var(--dsc-band-pad-left, 14px),
     calc(48px + 28px - var(--dsc-shell-gutter, 6px) + 8px)

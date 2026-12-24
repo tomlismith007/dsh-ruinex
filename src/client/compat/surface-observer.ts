@@ -24,6 +24,8 @@ const OBSERVED_ATTRIBUTES: readonly string[] = [
   'data-windows-titlebar',
   'data-fullscreen',
   'data-sidebar-collapsed',
+  'data-sidebar-drawer',
+  'data-dsc-sidebar-rail',
   'data-animating',
   'data-phase',
   'data-conversation-session',

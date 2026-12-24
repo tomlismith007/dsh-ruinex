@@ -3,11 +3,6 @@ import { CleanupScope } from '../../core/cleanup.ts'
 import type { ThemeFeature } from '../../activation.ts'
 import { frameScheduler, type FrameScheduler } from '../../compat/frame.ts'
 import { createSurfaceObserver } from '../../compat/surface-observer.ts'
-import {
-  COLLAPSED_NEW_SESSION_FALLBACK_LEFT,
-  COLLAPSED_NEW_SESSION_WIDTH,
-  createCollapsedNewSessionController,
-} from './collapsed-new-session.ts'
 import { createWindowsMenuRevealController } from './windows-menu-reveal.ts'
 import {
   INITIAL_CAPTION_SETTLE_STATE,
@@ -21,6 +16,7 @@ import tabsCapsuleCss from './tabs-capsule.css'
 const HEADER_SELECTOR = '[data-slot="conversation.header"] > header'
 const SESSION_HEADER_SELECTOR = '[data-slot="conversation.session.header"]'
 const FRAME_SELECTOR = '[data-slot="root"] > div'
+const RIGHTBAR_SCOPE_SELECTOR = '[data-sidebar-right-panel], [data-rightbar-col], [class*="_rightbarCol"]'
 
 const HEADER_ATTR = 'data-dsc-header-band'
 const TITLE_ATTR = 'data-dsc-header-band-title'
@@ -51,7 +47,8 @@ const BASE_PAD_RIGHT = 4
 const WCO_CLEARANCE_GAP = 4
 const FALLBACK_HEIGHT = 40
 const FALLBACK_CONTROLS = 140
-const ANIMATION_SETTLE_SAFETY_MS = 420
+const COLLAPSED_NEW_SESSION_FALLBACK_LEFT = 48
+const COLLAPSED_NEW_SESSION_WIDTH = 28
 
 const ROLE_ATTRIBUTES = [HEADER_ATTR, TITLE_ATTR, UTILITIES_ATTR, CORNER_ATTR, TABS_ATTR, MORE_ATTR] as const
 const LAYOUT_VARIABLES = [
@@ -252,7 +249,9 @@ function readFrameMetrics(document: Document, frame: HTMLElement | null): FrameM
     return { band: null, menuWidth: 0, menuRight: 0, leadingRight: 0 }
   }
   const collapsed = frame?.getAttribute('data-sidebar-collapsed') === 'true'
-  const leadingRight = collapsed
+  const drawer = frame?.hasAttribute('data-sidebar-drawer') === true
+  const railActive = document.body?.getAttribute('data-dsc-sidebar-rail') === 'true' && !drawer
+  const leadingRight = collapsed && !railActive
     ? COLLAPSED_NEW_SESSION_FALLBACK_LEFT + COLLAPSED_NEW_SESSION_WIDTH
     : 0
   return { band, menuWidth: 0, menuRight: 0, leadingRight }
@@ -634,61 +633,12 @@ export function mountHeaderBand(
   let stateHost: HTMLElement | null = null
   const state: PlacementState = { titleCap: 0, titleText: null, titleNatural: null }
   const overlay = overlayOf(document)
-  const collapsedNewSession = createCollapsedNewSessionController(document)
-  lifecycle.add(() => collapsedNewSession.dispose())
   const windowsMenuReveal = createWindowsMenuRevealController(document)
   lifecycle.add(() => windowsMenuReveal.dispose())
 
-  let animatingFrame: HTMLElement | null = null
-  let animationTimer: ReturnType<typeof setTimeout> | null = null
-  let pendingAfterAnimation = false
-
   const frameOf = (): HTMLElement | null => document.querySelector<HTMLElement>(FRAME_SELECTOR)
-  const isAnimating = (frame: HTMLElement | null = frameOf()): boolean => frame?.hasAttribute('data-animating') === true
-
-  const clearAnimationFreeze = () => {
-    if (animationTimer !== null) {
-      clearTimeout(animationTimer)
-      animationTimer = null
-    }
-    if (animatingFrame !== null) {
-      animatingFrame.removeEventListener('transitionend', onFrameTransitionEnd)
-      animatingFrame = null
-    }
-  }
-
-  const endAnimationFreeze = () => {
-    clearAnimationFreeze()
-    if (control.signal.aborted) return
-    if (pendingAfterAnimation) {
-      pendingAfterAnimation = false
-      schedule.schedule()
-    }
-  }
-
-  const onFrameTransitionEnd = (event: Event) => {
-    const transition = event as TransitionEvent
-    if (transition.target !== animatingFrame) return
-    if (transition.propertyName && transition.propertyName !== 'grid-template-columns') return
-    endAnimationFreeze()
-  }
-
-  const beginAnimationFreeze = (frame: HTMLElement) => {
-    pendingAfterAnimation = true
-    schedule.cancel()
-    if (animatingFrame === frame) return
-    clearAnimationFreeze()
-    animatingFrame = frame
-    frame.addEventListener('transitionend', onFrameTransitionEnd)
-    animationTimer = setTimeout(endAnimationFreeze, ANIMATION_SETTLE_SAFETY_MS)
-  }
 
   const schedulePass = () => {
-    const frame = frameOf()
-    if (isAnimating(frame) && frame !== null) {
-      beginAnimationFreeze(frame)
-      return
-    }
     schedule.schedule()
   }
 
@@ -704,16 +654,12 @@ export function mountHeaderBand(
   const runPass = () => {
     if (control.signal.aborted) return
     try {
-      collapsedNewSession.sync()
       windowsMenuReveal.sync()
       const frame = frameOf()
-      if (isAnimating(frame) && frame !== null) {
-        beginAnimationFreeze(frame)
-        return
-      }
+      // Read geometry before writing root custom properties so we avoid forcing
+      // a second full-document style/layout flush in the same frame.
       const metrics = readFrameMetrics(document, frame)
       const { band } = metrics
-      syncRootMetrics(document, metrics)
       const parts = headerParts(document)
       const headerBox = parts?.header.getBoundingClientRect() ?? null
       const signature = inputSignature(metrics, headerBox)
@@ -733,6 +679,7 @@ export function mountHeaderBand(
         settleSignature = signature
       }
       const placement = placementFor(metrics, parts, headerBox, state)
+      syncRootMetrics(document, metrics)
       const nextPens = placement === null ? [] : pensFor(placement)
       const changed = settlePens(pens, nextPens)
       pens = nextPens
@@ -774,6 +721,10 @@ export function mountHeaderBand(
           if (record.target === document.head || (record.target instanceof Node && document.head?.contains(record.target))) {
             return false
           }
+          const targetEl = record.target instanceof Element ? record.target : record.target.parentElement
+          if (targetEl !== null && targetEl.closest(RIGHTBAR_SCOPE_SELECTOR) !== null) {
+            return false
+          }
           return true
         }
         if (
@@ -783,7 +734,11 @@ export function mountHeaderBand(
           rootChromeChanged = true
           return true
         }
-        if (record.attributeName === 'data-sidebar-collapsed') {
+        if (
+          record.attributeName === 'data-sidebar-collapsed'
+          || record.attributeName === 'data-sidebar-drawer'
+          || record.attributeName === 'data-dsc-sidebar-rail'
+        ) {
           sidebarToggled = true
           return true
         }
@@ -795,38 +750,17 @@ export function mountHeaderBand(
       })
       if (sidebarToggled) {
         windowsMenuReveal.close()
-        const frame = frameOf()
-        if (isAnimating(frame) && frame !== null) {
-          // Pure attribute/style microtask path during animated track slides
-          // (zero forced layout reads). CSS zero-frame clearance covers collapse;
-          // on expand reset --dsc-band-pad-left immediately so no 174px gap
-          // lingers while the sidebar slides back open. Full pass lands once on
-          // transitionend / data-animating removal.
-          collapsedNewSession.sync()
-          if (frame.getAttribute('data-sidebar-collapsed') !== 'true' && lastHeader !== null && lastHeader.isConnected) {
-            lastHeader.style.setProperty(PAD_LEFT_VAR, `${BASE_PAD_LEFT}px`)
-          }
-          beginAnimationFreeze(frame)
-          return
-        }
-        // Instant (non-animated) toggle settles synchronously before paint.
         schedule.cancel()
         runPass()
         return
       }
       if (animationChanged) {
-        collapsedNewSession.sync()
-        const frame = frameOf()
-        if (isAnimating(frame) && frame !== null) {
-          beginAnimationFreeze(frame)
-        } else {
-          endAnimationFreeze()
+        if (!frameOf()?.hasAttribute('data-animating')) {
+          schedule.schedule()
         }
       }
       if (rootChromeChanged) {
         windowsMenuReveal.sync()
-        clearAnimationFreeze()
-        pendingAfterAnimation = false
         schedule.schedule()
         return
       }
@@ -845,8 +779,6 @@ export function mountHeaderBand(
   return () => {
     if (control.signal.aborted) return
     control.abort()
-    clearAnimationFreeze()
-    pendingAfterAnimation = false
     schedule.cancel()
     resize?.disconnect()
     settlePens(pens, [])

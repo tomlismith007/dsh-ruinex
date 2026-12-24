@@ -11,3 +11,23 @@ export function observerAvailable(document: Document): boolean {
   if (document.defaultView === null) return false
   return typeof MutationObserver === 'function' && typeof Element === 'function'
 }
+
+/**
+ * Observe a narrow set of attributes on a single element (`subtree: false`),
+ * avoiding document-wide `style` mutation traffic.
+ */
+export function observeElementAttributes(
+  element: Element,
+  attributes: readonly string[],
+  onChange: () => void,
+): () => void {
+  const view = element.ownerDocument.defaultView as (Window & typeof globalThis) | null
+  const Observer = view?.MutationObserver ?? globalThis.MutationObserver
+  if (typeof Observer !== 'function') return () => {}
+  const observer = new Observer(() => { onChange() })
+  observer.observe(element, {
+    attributes: true,
+    attributeFilter: [...attributes],
+  })
+  return () => { observer.disconnect() }
+}

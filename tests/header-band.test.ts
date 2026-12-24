@@ -512,97 +512,14 @@ test('header-band hides Windows menu at rest, pins brand row to top, and clears 
 
   const css = document.querySelector('style[data-dsc-header-band-style]')?.textContent ?? ''
   assert.match(css, /--dsh-windows-menu-start:\s*48px;/)
-  assert.match(css, /--ds-transition-duration-slow:\s*220ms;/)
+  assert.doesNotMatch(css, /--ds-transition-duration-slow:\s*220ms;/)
   assert.match(css, /--dsc-band-effective-pad-left:\s*max\(/)
   assert.match(css, /\[class\*="_sidebarCol"\]\s*\{[^}]*padding-top:\s*0\s*!important;/)
   assert.match(css, /\[class\*="_logoRow"\]\s*\[class\*="_toggle"\]\s*\{[^}]*position:\s*static\s*!important;/)
   assert.match(css, /button\[class\*="_newSession"\]\s*\{[^}]*left:\s*48px\s*!important;/)
-  assert.match(css, /\[data-dsc-new-session-reveal="hidden"\][^}]*opacity:\s*0\s*!important;[^}]*transform:\s*translateX\(-4px\)\s*!important;/)
-  assert.match(css, /\[data-dsc-new-session-reveal="visible"\][^}]*transition:\s*opacity 110ms ease-out,\s*transform 110ms/)
+  assert.doesNotMatch(css, /data-dsc-new-session-reveal/)
 
   finish(document, dispose)
-})
-
-test('collapsed New Session icon hides during left-sidebar collapse animation and reveals after transitionend without flickering on right-panel toggles', async () => {
-  const document = createDocument({ width: 1280, headerLeft: 260, headerWidth: 1014, menuRight: 140 })
-  const dispose = install(document)
-  await settle(document)
-
-  const view = document.defaultView
-  const frame = document.querySelector<HTMLElement>('[data-slot="root"] > div')
-  assert.ok(view && frame)
-  assert.equal(frame.getAttribute('data-dsc-new-session-reveal'), null)
-
-  // Start animated left-sidebar collapse: hidden synchronously in the microtask.
-  frame.setAttribute('data-animating', 'true')
-  frame.setAttribute('data-sidebar-collapsed', 'true')
-  await Promise.resolve()
-  await Promise.resolve()
-  assert.equal(frame.getAttribute('data-dsc-new-session-reveal'), 'hidden')
-
-  // Unrelated property transitionend must not reveal early.
-  const otherTransition = new view.Event('transitionend')
-  Object.defineProperty(otherTransition, 'propertyName', { value: 'opacity' })
-  frame.dispatchEvent(otherTransition)
-  assert.equal(frame.getAttribute('data-dsc-new-session-reveal'), 'hidden')
-
-  // Grid-track transitionend reveals the icon with slide+fade.
-  const trackTransition = new view.Event('transitionend')
-  Object.defineProperty(trackTransition, 'propertyName', { value: 'grid-template-columns' })
-  frame.dispatchEvent(trackTransition)
-  frame.removeAttribute('data-animating')
-  assert.equal(frame.getAttribute('data-dsc-new-session-reveal'), 'visible')
-
-  // Toggling the right panel while already collapsed sets data-animating again,
-  // but must NOT re-hide or flicker the collapsed New Session icon.
-  frame.setAttribute('data-animating', 'true')
-  await Promise.resolve()
-  await Promise.resolve()
-  assert.equal(frame.getAttribute('data-dsc-new-session-reveal'), 'visible')
-  frame.removeAttribute('data-animating')
-  await Promise.resolve()
-  await Promise.resolve()
-  assert.equal(frame.getAttribute('data-dsc-new-session-reveal'), 'visible')
-
-  // Expanding immediately clears the marker.
-  frame.setAttribute('data-animating', 'true')
-  frame.removeAttribute('data-sidebar-collapsed')
-  await Promise.resolve()
-  await Promise.resolve()
-  assert.equal(frame.getAttribute('data-dsc-new-session-reveal'), null)
-
-  finish(document, dispose)
-})
-
-test('cold-start collapsed sidebar keeps New Session icon visible and mid-collapse expand cancels pending reveal', async () => {
-  const document = createDocument({ width: 1280, headerLeft: 6, headerWidth: 1268, menuRight: 140 })
-  const frame = document.querySelector<HTMLElement>('[data-slot="root"] > div')
-  assert.ok(frame)
-  frame.setAttribute('data-sidebar-collapsed', 'true')
-
-  const dispose = install(document)
-  await settle(document)
-  assert.equal(frame.getAttribute('data-dsc-new-session-reveal'), null, 'cold-start collapsed sidebar never hides the icon')
-
-  // Expand then start a collapse, and interrupt by expanding before settle.
-  frame.removeAttribute('data-sidebar-collapsed')
-  await Promise.resolve()
-  await Promise.resolve()
-
-  frame.setAttribute('data-animating', 'true')
-  frame.setAttribute('data-sidebar-collapsed', 'true')
-  await Promise.resolve()
-  await Promise.resolve()
-  assert.equal(frame.getAttribute('data-dsc-new-session-reveal'), 'hidden')
-
-  frame.removeAttribute('data-sidebar-collapsed')
-  frame.removeAttribute('data-animating')
-  await Promise.resolve()
-  await Promise.resolve()
-  assert.equal(frame.getAttribute('data-dsc-new-session-reveal'), null)
-
-  finish(document, dispose)
-  assert.equal(frame.getAttribute('data-dsc-new-session-reveal'), null)
 })
 
 test('fullscreen hides [data-windows-menu] and keeps collapsed header clearance aligned to the left=48px fallback', async () => {
@@ -620,64 +537,6 @@ test('fullscreen hides [data-windows-menu] and keeps collapsed header clearance 
   // so padLeft clears 76 - 6 + 8 = 78px.
   assert.equal(document.documentElement.style.getPropertyValue('--dsc-windows-menu-right'), '')
   assert.equal(header.style.getPropertyValue('--dsc-band-pad-left'), '78px')
-
-  finish(document, dispose)
-})
-
-test('animated sidebar collapse freezes header-band geometry until transitionend and expand resets padLeft immediately', async () => {
-  const document = createDocument({ width: 1280, headerLeft: 260, headerWidth: 1014, menuRight: 140 })
-  const dispose = install(document)
-  await settle(document)
-
-  const view = document.defaultView
-  const frame = document.querySelector<HTMLElement>('[data-slot="root"] > div')
-  const header = document.querySelector<HTMLElement>('.host-header')
-  const menu = document.querySelector<HTMLElement>('[data-windows-menu]')
-  assert.ok(view && frame && header && menu)
-
-  menu.style.left = '48px'
-  Object.defineProperty(menu, 'offsetWidth', { configurable: true, value: 92 })
-  stubBox(menu, { left: 48, top: 0, width: 92, height: 40 })
-
-  let headerRectReads = 0
-  const baseRect = header.getBoundingClientRect.bind(header)
-  header.getBoundingClientRect = () => {
-    headerRectReads += 1
-    return baseRect()
-  }
-
-  // Animated collapse: no forced layout read during data-animating; CSS zero-frame
-  // rule covers clearance while New Session hides immediately.
-  frame.setAttribute('data-animating', 'true')
-  frame.setAttribute('data-sidebar-collapsed', 'true')
-  await Promise.resolve()
-  await Promise.resolve()
-  assert.equal(headerRectReads, 0, 'animated collapse skips synchronous layout reads')
-  assert.equal(frame.getAttribute('data-dsc-new-session-reveal'), 'hidden')
-
-  // Track settles at collapsed geometry: transitionend runs one clean pass.
-  stubBox(header, { left: 6, top: 5, width: 1268, height: 33 })
-  const endCollapse = new view.Event('transitionend')
-  Object.defineProperty(endCollapse, 'propertyName', { value: 'grid-template-columns' })
-  frame.removeAttribute('data-animating')
-  frame.dispatchEvent(endCollapse)
-  await settle(document)
-  assert.equal(header.style.getPropertyValue('--dsc-band-pad-left'), '78px')
-
-  // Animated expand: resets --dsc-band-pad-left to 14px immediately without
-  // reading layout so no 78px left gap lingers during the slide.
-  headerRectReads = 0
-  const postCollapseRect = header.getBoundingClientRect.bind(header)
-  header.getBoundingClientRect = () => {
-    headerRectReads += 1
-    return postCollapseRect()
-  }
-  frame.setAttribute('data-animating', 'true')
-  frame.removeAttribute('data-sidebar-collapsed')
-  await Promise.resolve()
-  await Promise.resolve()
-  assert.equal(headerRectReads, 0, 'animated expand resets padLeft with zero layout reads')
-  assert.equal(header.style.getPropertyValue('--dsc-band-pad-left'), '14px')
 
   finish(document, dispose)
 })
@@ -733,4 +592,28 @@ test('Mode 1 Windows menu reveal toggles on solo Alt or hover trigger click, ign
   assert.equal(document.querySelector('[data-dsc-windows-menu-toggle]'), null)
   assert.equal(document.documentElement.hasAttribute('data-dsc-windows-menu-open'), false)
   assert.equal(document.documentElement.hasAttribute('data-dsc-windows-menu-collapsed'), false)
+})
+
+test('when the 48px collapsed sidebar rail is active, the centre header keeps flush 14px left padding and falls back in drawer mode', async () => {
+  const document = createDocument({ width: 1280, headerLeft: 48, headerWidth: 1226 })
+  document.body.setAttribute('data-dsc-sidebar-rail', 'true')
+  const frame = document.querySelector<HTMLElement>('[data-slot="root"] > div')
+  const header = document.querySelector<HTMLElement>('.host-header')
+  assert.ok(frame && header)
+  frame.setAttribute('data-sidebar-collapsed', 'true')
+
+  const dispose = install(document)
+  await settle(document)
+
+  assert.equal(header.getAttribute('data-dsc-header-band'), 'inline')
+  assert.equal(header.style.getPropertyValue('--dsc-band-pad-left'), '14px')
+
+  // Switching into narrow drawer mode re-enables clearance for the floating toggle/new-session controls.
+  stubBox(header, { left: 6, top: 5, width: 1268, height: 33 })
+  frame.setAttribute('data-sidebar-drawer', 'true')
+  await Promise.resolve()
+  await Promise.resolve()
+  assert.equal(header.style.getPropertyValue('--dsc-band-pad-left'), '78px')
+
+  finish(document, dispose)
 })

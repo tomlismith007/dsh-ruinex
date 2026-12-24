@@ -57,6 +57,7 @@ body[data-dsh-ruinex] {
   --dsc-deepseek-blue: #4d6bfe;
   --dsc-canvas: #eeeef1;
   --dsc-sidebar: #eeeef1;
+  --kl-bg: var(--dsc-sidebar);
   --dsc-workbench: #ffffff;
   --dsc-surface: #ffffff;
   --dsc-text: #18181b;
@@ -121,6 +122,7 @@ body[data-dsh-ruinex] {
   --dsc-shell-top: 4px;
   --dsc-shell-gutter: 6px;
   --dsc-shell-bottom: 6px;
+  --dsc-rail-width: 48px;
   --dsc-header-row-height: calc(var(--dsc-wco-height, var(--dsh-windows-titlebar-height, 40px)) - 2 * var(--dsc-shell-top, 4px));
   --dsc-header-bottom-pad: 0px;
   --dsc-header-height: calc(var(--dsc-header-row-height) + var(--dsc-header-bottom-pad));
@@ -189,11 +191,16 @@ body[data-dsh-ruinex] {
   --dsc-usage-gap: 3px;
   --dsc-usage-radius: 2px;
   --dsc-usage-shadow: 0 10px 28px -6px rgb(15 23 42 / 11%), 0 4px 12px -2px rgb(15 23 42 / 7%), 0 1px 2px rgb(15 23 42 / 5%);
+  --dsc-usage-compact-shadow: 0 6px 20px -4px rgb(24 24 27 / 7%), 0 1px 2px rgb(24 24 27 / 4%);
   --dsc-heat-empty: #f1f0ee;
   --dsc-heat-1: #dfe5ff;
   --dsc-heat-2: #b9c6ff;
   --dsc-heat-3: #8a9dfb;
   --dsc-heat-4: #4d6bfe;
+  --dsc-pulse-zero: #e6e7ec;
+  --dsc-pulse-base: #c7d1f9;
+  --dsc-pulse-mid: #96aefb;
+  --dsc-pulse-peak: #4d6bfe;
 
   /* Usage card charts: the workspace ring, the input/output ring and the
      seven-day bars share one four-step series. */
@@ -288,11 +295,16 @@ body[data-dsh-ruinex][data-ds-dark-theme] {
 
   /* Usage card, dark palette: the empty cell keeps the card's own surface. */
   --dsc-usage-shadow: 0 14px 36px -6px rgb(0 0 0 / 54%), 0 6px 16px -2px rgb(0 0 0 / 38%), inset 0 1px 0 rgb(255 255 255 / 5%);
+  --dsc-usage-compact-shadow: none;
   --dsc-heat-empty: #262626;
   --dsc-heat-1: #23305c;
   --dsc-heat-2: #33447f;
   --dsc-heat-3: #4a60ad;
   --dsc-heat-4: #7f9bff;
+  --dsc-pulse-zero: #2d2d34;
+  --dsc-pulse-base: #303d66;
+  --dsc-pulse-mid: #4e64ad;
+  --dsc-pulse-peak: #7a98ff;
   --dsc-chart-1: #a291ff;
   --dsc-chart-2: #8494ff;
   --dsc-chart-3: #4fd2b8;
@@ -371,6 +383,12 @@ body[data-dsh-ruinex] [data-slot="root"] > div:is([data-sidebar-collapsed], [dat
   padding-left: var(--dsc-shell-gutter, 6px);
 }
 
+/* When the collapsed icon rail is active on Windows (non-drawer), track 1 holds
+   the 48px rail whose own 8px trailing inset already frames the centre card. */
+html[data-windows-titlebar] body[data-dsh-ruinex][data-dsc-sidebar-rail="true"] [data-slot="root"] > div[data-sidebar-collapsed="true"]:not([data-sidebar-drawer]) > [class*="_centerCol"] {
+  padding-left: 0 !important;
+}
+
 body[data-dsh-ruinex] [data-slot="root"] > div > [class*="_centerCol"] > [class*="_mainPanel"] {
   box-sizing: border-box;
   background: var(--dsc-workbench);
@@ -378,7 +396,6 @@ body[data-dsh-ruinex] [data-slot="root"] > div > [class*="_centerCol"] > [class*
   border-radius: var(--dsc-panel-radius);
   box-shadow: var(--dsc-panel-shadow);
   overflow: hidden;
-  container: dsc-center-card / inline-size;
 }
 
 html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="root"] > div > [class*="_centerCol"] > [class*="_mainPanel"][data-global-panel] {

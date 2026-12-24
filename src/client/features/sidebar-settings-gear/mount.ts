@@ -27,6 +27,7 @@ const LABELS = {
  */
 const STYLE = `
 body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_footArea"] {
+  --kl-bg: var(--dsc-btn-surface);
   position: relative;
   display: flex;
   flex-direction: row;
@@ -418,13 +419,15 @@ body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_footArea"] [data-dsc-accou
 }
 
 body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_collapsed"] [class*="_footArea"] {
+  --kl-bg: var(--dsc-sidebar);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
   width: 100%;
-  margin: 0;
-  padding: 6px 0 0;
+  min-height: 0;
+  margin: 4px 0 0;
+  padding: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -442,6 +445,7 @@ body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_collapsed"] [class*="_foot
   order: 1;
   display: flex;
   flex-direction: column;
+  align-items: center;
   width: auto;
   min-height: 0;
   height: auto;
@@ -454,12 +458,13 @@ body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_collapsed"] [class*="_foot
 
 body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_collapsed"] [class*="_footArea"] button[data-signed-out] {
   display: flex;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   justify-content: center;
+  align-items: center;
   gap: 0;
   padding: 0;
-  border-radius: 12px;
+  border-radius: 8px;
   background: transparent;
 }
 
@@ -473,9 +478,110 @@ body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_collapsed"] [class*="_foot
   height: 24px;
 }
 
-/* The host hides the whole footer on a Windows titlebar rail. Keep that host decision. */
-[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_collapsed"] [class*="_footArea"] {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_collapsed"] [class*="_footArea"] :is(.dsc-account-action, .dsc-sidebar-gear, [data-dsc-account-update]) {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_collapsed"] [class*="_footArea"] :is(.dsc-account-action, .dsc-sidebar-gear) svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Collapsed rail Remote entry: 32x32 centered icon button with 5px live blue dot. */
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_collapsed"] [class*="_footArea"] .dshRemoteSidebarEntry {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 32px;
+  margin: 0 !important;
+  padding: 0 !important;
+  flex: none;
+}
+
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_collapsed"] [class*="_footArea"] .dshRemoteSidebarEntry .dshRemoteModeButton {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dsc-muted) !important;
+  transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_collapsed"] [class*="_footArea"] .dshRemoteSidebarEntry .dshRemoteModeButton:hover {
+  background: var(--dsc-hover);
+  color: var(--dsc-text) !important;
+}
+
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_collapsed"] [class*="_footArea"] .dshRemoteSidebarEntry :is(
+  .dshRemoteSidebarLabel,
+  .dshRemoteUpdateSuffix,
+  .dshRemoteExitLink
+) {
   display: none;
+}
+
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_collapsed"] [class*="_footArea"] .dshRemoteSidebarEntry .dshRemoteComputerIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  color: inherit !important;
+}
+
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_collapsed"] [class*="_footArea"] .dshRemoteSidebarEntry .dshRemoteComputerIcon svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  color: inherit;
+}
+
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_collapsed"] [class*="_footArea"] .dshRemoteSidebarEntry.isActive .dshRemoteModeButton {
+  color: var(--dsc-accent) !important;
+}
+
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_collapsed"] [class*="_footArea"] .dshRemoteSidebarEntry.isActive .dshRemoteModeButton:hover {
+  background: var(--dsc-accent-soft);
+  color: var(--dsc-accent) !important;
+}
+
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_collapsed"] [class*="_footArea"] .dshRemoteSidebarEntry.isActive .dshRemoteModeButton::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--dsc-accent);
+  pointer-events: none;
+}
+
+/* Keep the host's hidden footer when the 48px Windows rail is inactive (or in
+   narrow drawer mode), and restore the full footer dock when the rail is active. */
+[data-windows-titlebar] body[data-dsh-ruinex]:not([data-dsc-sidebar-rail="true"]) [data-slot="sidebar"] [class*="_collapsed"] [class*="_footArea"],
+[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="root"] > div[data-sidebar-drawer] [data-slot="sidebar"] [class*="_collapsed"] [class*="_footArea"] {
+  display: none;
+}
+
+[data-windows-titlebar] body[data-dsh-ruinex][data-dsc-sidebar-rail="true"] [data-slot="root"] > div[data-sidebar-collapsed="true"]:not([data-sidebar-drawer]) [data-slot="sidebar"] [class*="_collapsed"] [class*="_footArea"] {
+  display: flex !important;
 }
 
 .dsc-sidebar-gear {
@@ -504,8 +610,9 @@ body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_collapsed"] [class*="_foot
 }
 
 body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_collapsed"] .dsc-sidebar-gear {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
 }
 
 body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_footArea"] .dsc-sidebar-gear svg {
