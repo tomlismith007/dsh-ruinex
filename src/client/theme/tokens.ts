@@ -139,6 +139,10 @@ body[data-dsh-ruinex] {
   --dsc-composer-padding-inline: 14px;
   --dsc-composer-row-gap: 4px;
   --dsc-composer-bottom-gap: 5px;
+  --dsc-composer-surface: var(--dsc-surface);
+  --dsc-composer-border: var(--dsc-border);
+  --dsc-composer-border-focus: var(--dsc-border-strong);
+  --dsc-composer-hover: var(--dsc-hover);
   --dsc-composer-shadow: 0 4px 12px var(--dsc-shadow-soft), 0 1px 3px var(--dsc-shadow-soft);
   --dsc-control-row-height: 28px;
   --dsc-chip-height: 20px;
@@ -218,24 +222,24 @@ body[data-dsh-ruinex] :focus-visible {
 
 body[data-dsh-ruinex][data-ds-dark-theme] {
   --dsc-accent: #7a98ff;
-  --dsc-canvas: #0e0e10;
-  --dsc-sidebar: #0e0e10;
-  --dsc-workbench: #1b1b1d;
-  --dsc-surface: #1b1b1d;
+  --dsc-canvas: #1c1c1f;
+  --dsc-sidebar: #1c1c1f;
+  --dsc-workbench: #151517;
+  --dsc-surface: #1d1d21;
   --dsc-text: #f4f4f6;
   --dsc-muted: #92929d;
   --dsc-text-secondary: #b0b0ba;
   --dsc-text-placeholder: #8e8e98;
-  --dsc-border: #2b2b30;
-  --dsc-border-strong: #3a3a42;
-  --dsc-hairline: rgb(255 255 255 / 8%);
-  --dsc-divider: #2b2b30;
-  --dsc-hover: #1e1e21;
-  --dsc-selected: #28282d;
+  --dsc-border: #2e2e35;
+  --dsc-border-strong: #45454f;
+  --dsc-hairline: rgb(255 255 255 / 9%);
+  --dsc-divider: #2e2e35;
+  --dsc-hover: #2c2c32;
+  --dsc-selected: #33333a;
   --dsc-control: #242428;
-  --dsc-btn-surface: #202024;
-  --dsc-btn-border: rgb(255 255 255 / 9%);
-  --dsc-btn-shadow: inset 0 1px 0 rgb(255 255 255 / 10%);
+  --dsc-btn-surface: #242429;
+  --dsc-btn-border: rgb(255 255 255 / 12%);
+  --dsc-btn-shadow: inset 0 1px 0 rgb(255 255 255 / 10%), 0 1px 2px rgb(0 0 0 / 28%);
   --dsc-accent-soft: #1f2740;
   --dsc-accent-ink: #b2c5ff;
   --dsc-scrim: rgb(0 0 0 / 56%);
@@ -270,20 +274,24 @@ body[data-dsh-ruinex][data-ds-dark-theme] {
   --dsc-shadow: rgb(0 0 0 / 35%);
   --dsc-shadow-soft: rgb(0 0 0 / 20%);
   --dsc-shadow-popover: 0 14px 36px rgb(0 0 0 / 45%), 0 2px 8px rgb(0 0 0 / 24%);
-  --dsc-panel-border: #2b2b30;
+  --dsc-panel-border: #2c2c32;
   --dsc-panel-shadow: none;
   --dsc-danger: #e08c83;
   --dsc-focus: #7a98ff;
-  --dsc-composer-shadow: 0 4px 14px var(--dsc-shadow-soft), 0 1px 3px var(--dsc-shadow-soft);
+  --dsc-composer-surface: #28282c;
+  --dsc-composer-border: rgb(255 255 255 / 14%);
+  --dsc-composer-border-focus: rgb(255 255 255 / 28%);
+  --dsc-composer-hover: rgb(255 255 255 / 10%);
+  --dsc-composer-shadow: 0 4px 16px rgb(0 0 0 / 38%), 0 1px 3px rgb(0 0 0 / 28%), inset 0 1px 0 rgb(255 255 255 / 6%);
 
   /* Right panel, dark palette. */
-  --dsc-rp-border: #25252a;
-  --dsc-rp-canvas: #0e0e10;
-  --dsc-rp-card: #1b1b1d;
-  --dsc-rp-right-panel-border: #2b2b30;
+  --dsc-rp-border: #26262c;
+  --dsc-rp-canvas: #1c1c1f;
+  --dsc-rp-card: #151517;
+  --dsc-rp-right-panel-border: #2c2c32;
   --dsc-rp-right-panel-shadow: none;
-  --dsc-rp-tab-active: #2a2a30;
-  --dsc-rp-tab-hover: #242429;
+  --dsc-rp-tab-active: #27272c;
+  --dsc-rp-tab-hover: #202025;
   --dsc-rp-tab-close-hover: rgb(255 255 255 / 12%);
 
   /* Running status line, dark palette. */
@@ -422,10 +430,10 @@ body[data-dsh-ruinex] [data-rightbar-fullscreen]:has([data-sidebar-right-panel][
 }
 
 /*
- * Both the centre workbench and right workbench share pure --dsc-surface
- * (--dsc-workbench = #ffffff light / #1b1b1d dark) over the deeper neutral
- * outer frame and left sidebar (--dsc-canvas / --dsc-sidebar), so paired cards
- * read at the same crisp elevation across blank and active sessions.
+ * Both the centre workbench and right workbench share paired rounded cards
+ * (--dsc-workbench = #ffffff light / #151517 dark) framed by the outer shell
+ * and left sidebar (--dsc-canvas / --dsc-sidebar = #eeeef1 light / #1c1c1f dark),
+ * keeping host-native conversation surfaces legible across blank and active sessions.
  */
 body[data-dsh-ruinex] [data-slot="main.conversation"] > [class*="_root"] {
   background: var(--dsc-workbench);

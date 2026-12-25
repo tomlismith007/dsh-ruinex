@@ -42,7 +42,9 @@ test('theme tokens mount under the root markers and are removed on teardown', ()
   assert.ok(composerStyle)
   assert.match(style.textContent ?? '', /--dsc-accent:\s*#4d6bfe/i)
   assert.match(style.textContent ?? '', /--dsc-sidebar:\s*#eeeef1/i)
-  assert.match(style.textContent ?? '', /--dsc-sidebar:\s*#0e0e10/i)
+  assert.match(style.textContent ?? '', /--dsc-sidebar:\s*#1c1c1f/i)
+  assert.match(style.textContent ?? '', /--dsc-workbench:\s*#151517/i)
+  assert.match(style.textContent ?? '', /--dsc-composer-surface:\s*#28282c/i)
   assert.match(style.textContent ?? '', /--dsc-control:\s*#eeeef2/i)
   assert.match(style.textContent ?? '', /--dsc-control:\s*#242428/i)
   assert.match(style.textContent ?? '', /--dsc-composer-width:\s*770px/i)
@@ -465,7 +467,7 @@ test('the attachment rail and the editor share one painted surface', () => {
     /\[data-composer-card\]:has\(> \[data-slot="conversation\.input\.attachments"\] > \[class\*="_rail"\]\)::before \{\s*content: "";\s*grid-area: 2 \/ 1 \/ 4 \/ 2;/,
   )
   const backdrop = css.match(/::before \{[^}]*grid-area: 2 \/ 1 \/ 4 \/ 2;[^}]*\}/)?.[0] ?? ''
-  assert.match(backdrop, /background: var\(--dsc-surface\);/)
+  assert.match(backdrop, /background: var\(--dsc-composer-surface\);/)
   assert.match(backdrop, /box-shadow: var\(--dsc-composer-shadow\);/)
   // The backdrop is paint only: previews must stay clickable through it.
   assert.match(backdrop, /pointer-events: none;/)
@@ -475,6 +477,7 @@ test('the attachment rail and the editor share one painted surface', () => {
   const rail = css.match(/\[data-slot="conversation\.input\.attachments"\] > \[class\*="_rail"\] \{[^}]*\}/)?.[0] ?? ''
   assert.match(rail, /grid-area: 2 \/ 1;/)
   assert.match(rail, /margin: 0;/)
+  assert.match(rail, /border: 1px solid var\(--dsc-composer-border\);/)
   assert.match(rail, /border-bottom: 0;/)
   assert.match(rail, /background: transparent;/)
   assert.match(rail, /box-shadow: none;/)
@@ -491,11 +494,11 @@ test('the attachment rail and the editor share one painted surface', () => {
   // The whole cap lights up with the editor, and both keep the dashed workspace face.
   assert.match(
     css,
-    /\[data-composer-card\]:has\(\[class\*="_input"\]:focus\) > \[class\*="_scroll"\] \{\s*border-color: var\(--dsc-border-strong\);/,
+    /\[data-composer-card\]:has\(\[class\*="_input"\]:focus\) > \[class\*="_scroll"\] \{\s*border-color: var\(--dsc-composer-border-focus\);/,
   )
   assert.match(
     css,
-    /\[data-composer-card\]:has\(\[class\*="_input"\]:focus\) > \[data-slot="conversation\.input\.attachments"\] > \[class\*="_rail"\] \{\s*border-color: var\(--dsc-border-strong\);/,
+    /\[data-composer-card\]:has\(\[class\*="_input"\]:focus\) > \[data-slot="conversation\.input\.attachments"\] > \[class\*="_rail"\] \{\s*border-color: var\(--dsc-composer-border-focus\);/,
   )
   assert.match(
     css,
@@ -504,7 +507,8 @@ test('the attachment rail and the editor share one painted surface', () => {
 
   // Without attachments the editor is still the only box that paints.
   const base = css.match(/\[data-composer-card\] > \[class\*="_scroll"\] \{[^}]*\}/)?.[0] ?? ''
-  assert.match(base, /background: var\(--dsc-surface\);/)
+  assert.match(base, /border: 1px solid var\(--dsc-composer-border\);/)
+  assert.match(base, /background: var\(--dsc-composer-surface\);/)
   assert.match(base, /box-shadow: var\(--dsc-composer-shadow\);/)
 
   harness.dispose()
@@ -594,6 +598,71 @@ test('composer styling can be disabled independently without affecting theme tok
   assert.equal(document.querySelector('style[data-dsc-composer-style]'), null)
   assert.ok(document.querySelector('style[data-dsc-theme-tokens]'))
   assert.doesNotMatch(document.querySelector('style[data-dsc-theme-tokens]')?.textContent ?? '', /\[data-composer-card\]/)
+
+  harness.dispose()
+})
+
+test('dark mode preserves host-native luminance hierarchy (deep workbench < lighter sidebar < elevated composer)', () => {
+  const document = createDocument()
+  const harness = createHarness()
+
+  apply(harness.ctx, { document, logger: harness.logger })
+
+  const css = document.querySelector('style[data-dsc-theme-tokens]')?.textContent ?? ''
+  const lightBlock = css.match(/body\[data-dsh-ruinex\]\s*\{([\s\S]*?)\n\}/)?.[1] ?? ''
+  const darkBlock = css.match(/body\[data-dsh-ruinex\]\[data-ds-dark-theme\]\s*\{([\s\S]*?)\n\}/)?.[1] ?? ''
+  assert.ok(lightBlock.length > 0)
+  assert.ok(darkBlock.length > 0)
+
+  const readToken = (block: string, name: string) => {
+    const match = block.match(new RegExp(`${name}:\\s*([^;]+);`))
+    const value = match?.[1]
+    assert.ok(value !== undefined, `expected ${name} to be defined`)
+    return value.trim()
+  }
+  const hexLuminance = (hex: string) => {
+    const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex)
+    const r = m?.[1]
+    const g = m?.[2]
+    const b = m?.[3]
+    assert.ok(r !== undefined && g !== undefined && b !== undefined, `expected 6-digit hex color, got "${hex}"`)
+    return (parseInt(r, 16) * 299 + parseInt(g, 16) * 587 + parseInt(b, 16) * 114) / 1000
+  }
+
+  // Light mode composer tokens stay exact aliases to the untouched light palette.
+  assert.equal(readToken(lightBlock, '--dsc-composer-surface'), 'var(--dsc-surface)')
+  assert.equal(readToken(lightBlock, '--dsc-composer-border'), 'var(--dsc-border)')
+  assert.equal(readToken(lightBlock, '--dsc-composer-border-focus'), 'var(--dsc-border-strong)')
+  assert.equal(readToken(lightBlock, '--dsc-composer-hover'), 'var(--dsc-hover)')
+
+  // Dark mode three-tier surface luminance: workbench (deepest) < sidebar/canvas < composer (elevated).
+  const workbench = readToken(darkBlock, '--dsc-workbench')
+  const sidebar = readToken(darkBlock, '--dsc-sidebar')
+  const canvas = readToken(darkBlock, '--dsc-canvas')
+  const surface = readToken(darkBlock, '--dsc-surface')
+  const composerSurface = readToken(darkBlock, '--dsc-composer-surface')
+  const rpCanvas = readToken(darkBlock, '--dsc-rp-canvas')
+  const rpCard = readToken(darkBlock, '--dsc-rp-card')
+
+  assert.equal(canvas, sidebar)
+  assert.equal(rpCanvas, sidebar)
+  assert.equal(rpCard, workbench)
+  assert.ok(hexLuminance(workbench) < hexLuminance('#1b1b1c'), 'workbench must stay darker than host native code blocks (#1b1b1c)')
+  assert.ok(hexLuminance(workbench) < hexLuminance(sidebar), 'sidebar must be lighter than main workbench in dark mode')
+  assert.ok(hexLuminance(workbench) < hexLuminance(surface), 'surface cards must gently lift above workbench')
+  assert.ok(hexLuminance(surface) < hexLuminance(composerSurface), 'composer must lift higher than generic surface cards')
+  assert.ok(hexLuminance(sidebar) < hexLuminance(composerSurface), 'composer must be the highest surface tier')
+
+  // Sidebar interactive steps stay strictly ordered above the lifted sidebar ground.
+  const btnSurface = readToken(darkBlock, '--dsc-btn-surface')
+  const hover = readToken(darkBlock, '--dsc-hover')
+  const selected = readToken(darkBlock, '--dsc-selected')
+  assert.ok(hexLuminance(sidebar) < hexLuminance(btnSurface), 'sidebar button surface must lift above sidebar')
+  assert.ok(hexLuminance(btnSurface) < hexLuminance(hover), 'hover must stay visible on both sidebar and account dock buttons')
+  assert.ok(hexLuminance(hover) < hexLuminance(selected), 'selected state must step above hover')
+
+  // Composer keeps dedicated high-DPI-legible borders and stronger focus feedback.
+  assert.notEqual(readToken(darkBlock, '--dsc-composer-border'), readToken(darkBlock, '--dsc-composer-border-focus'))
 
   harness.dispose()
 })

@@ -52,9 +52,9 @@ body[data-dsh-ruinex] [data-composer-card] > [class*="_scroll"] {
   max-height: var(--dsh-composer-text-max-height, 336px);
   margin-right: 0;
   padding: var(--dsc-composer-padding-block) var(--dsc-composer-padding-inline);
-  border: 1px solid var(--dsc-border);
+  border: 1px solid var(--dsc-composer-border);
   border-radius: var(--dsc-composer-radius);
-  background: var(--dsc-surface);
+  background: var(--dsc-composer-surface);
   box-shadow: var(--dsc-composer-shadow);
   transition: border-color 120ms ease, box-shadow 120ms ease;
 }
@@ -73,7 +73,7 @@ body[data-dsh-ruinex] [data-composer-card]:has(> [data-slot="conversation.input.
   content: "";
   grid-area: 2 / 1 / 4 / 2;
   border-radius: var(--dsc-composer-radius);
-  background: var(--dsc-surface);
+  background: var(--dsc-composer-surface);
   box-shadow: var(--dsc-composer-shadow);
   pointer-events: none;
 }
@@ -89,7 +89,7 @@ body[data-dsh-ruinex] [data-composer-card]:has(> [data-slot="conversation.input.
   min-width: 0;
   margin: 0;
   padding: 8px var(--dsc-composer-padding-inline) 6px;
-  border: 1px solid var(--dsc-border);
+  border: 1px solid var(--dsc-composer-border);
   border-bottom: 0;
   border-radius: var(--dsc-composer-radius) var(--dsc-composer-radius) 0 0;
   background: transparent;
@@ -138,12 +138,12 @@ body[data-dsh-ruinex] [data-composer-card] :is(
 
 /* The editor owns the focus face. Menus inside the card do not leave it lit. */
 body[data-dsh-ruinex] [data-composer-card]:has([class*="_input"]:focus) > [class*="_scroll"] {
-  border-color: var(--dsc-border-strong);
+  border-color: var(--dsc-composer-border-focus);
 }
 
 /* With attachments the cap above the editor carries the same focus face. */
 body[data-dsh-ruinex] [data-composer-card]:has([class*="_input"]:focus) > [data-slot="conversation.input.attachments"] > [class*="_rail"] {
-  border-color: var(--dsc-border-strong);
+  border-color: var(--dsc-composer-border-focus);
 }
 
 body[data-dsh-ruinex] [data-composer-card][class*="_cardWorkspaceTrigger"]::after {
@@ -319,7 +319,7 @@ body[data-dsh-ruinex] [data-composer-card] button[class*="_primary"] {
 }
 
 body[data-dsh-ruinex] [data-composer-card] button[class*="_primary"]:hover:not(:disabled) {
-  background: var(--dsc-hover);
+  background: var(--dsc-composer-hover);
   color: var(--dsc-text);
 }
 
