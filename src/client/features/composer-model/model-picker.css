@@ -24,7 +24,7 @@ body[data-dsh-ruinex] .dsc-model-seat-part {
   height: var(--dsc-chip-height);
   align-items: center;
   border-radius: var(--dsc-chip-radius);
-  transition: background-color 120ms ease;
+  transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 body[data-dsh-ruinex] .dsc-model-seat-part:hover {
@@ -47,10 +47,13 @@ body[data-dsh-ruinex] .dsc-model-trigger {
   color: var(--dsc-text);
   opacity: var(--dsc-model-ink-opacity, 0.72);
   font: 500 13px/20px var(--dsc-font-ui);
-  letter-spacing: normal;
+  letter-spacing: 0;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 120ms ease, opacity 120ms ease, color 120ms ease;
+  transition:
+    background-color 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 body[data-dsh-ruinex] .dsc-model-seat-part:hover > .dsc-model-trigger,
@@ -79,19 +82,6 @@ body[data-dsh-ruinex] .dsc-model-trigger-label {
 
 body[data-dsh-ruinex] .dsc-model-trigger-loading {
   color: var(--dsc-text-placeholder);
-}
-
-body[data-dsh-ruinex] .dsc-model-trigger > .dsc-model-tag {
-  margin-left: 6px;
-}
-
-body[data-dsh-ruinex] .dsc-model-tag {
-  flex: none;
-  padding: 0 5px;
-  border-radius: 4px;
-  background: var(--dsc-control);
-  color: var(--dsc-text-secondary);
-  font: 500 10px/16px var(--dsc-font-ui);
 }
 
 /* ---------- Trigger label swap motion (shared/swapping-text.css) ---------- */
@@ -153,7 +143,7 @@ body[data-dsh-ruinex] .dsc-swap-copy.is-enter-start {
   opacity: 0;
 }
 
-/* ---------- Floating popover cards ---------- */
+/* ---------- Compact single-level floating popover card ---------- */
 body[data-dsh-ruinex] .dsc-model-layer {
   position: fixed;
   z-index: 2147483646;
@@ -168,22 +158,26 @@ body[data-dsh-ruinex] .dsc-model-popover {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  min-width: 248px;
+  min-width: 280px;
   width: max-content;
-  max-width: min(360px, calc(100vw - 16px));
+  max-width: min(376px, calc(100vw - 16px));
   max-height: calc(100vh - 80px);
-  padding: 6px;
+  padding: 0;
   overflow: hidden;
   border: 1px solid var(--dsc-border);
-  border-radius: var(--dsc-popover-radius);
+  border-radius: 10px;
   background: var(--dsc-surface);
   color: var(--dsc-text);
   font-family: var(--dsc-font-ui);
+  line-break: strict;
   box-shadow: var(--dsc-shadow-popover);
   pointer-events: auto;
   transform-origin: bottom right;
-  animation: dsc-model-card-in 250ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: dsc-model-card-in 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body[data-dsh-ruinex][data-ds-dark-theme] .dsc-model-popover {
+  border-color: var(--dsc-hairline);
 }
 
 body[data-dsh-ruinex] .dsc-model-popover[data-closing="true"] {
@@ -195,20 +189,26 @@ body[data-dsh-ruinex] .dsc-model-body {
   display: flex;
   flex: 1 1 auto;
   min-height: 0;
+  max-height: min(360px, calc(100vh - 136px));
   flex-direction: column;
-  gap: 3px;
+  padding: 4px;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--dsc-border-strong) transparent;
 }
 
-body[data-dsh-ruinex] .dsc-model-scroll {
-  display: flex;
-  flex: 1 1 auto;
-  min-height: 0;
-  flex-direction: column;
-  gap: 3px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+body[data-dsh-ruinex] .dsc-model-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+body[data-dsh-ruinex] .dsc-model-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+body[data-dsh-ruinex] .dsc-model-body::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: var(--dsc-border-strong);
 }
 
 body[data-dsh-ruinex] .dsc-model-footer {
@@ -217,75 +217,100 @@ body[data-dsh-ruinex] .dsc-model-footer {
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  padding: 4px;
+  border-top: 1px solid var(--dsc-model-divider, var(--dsc-divider));
+  background: var(--dsc-surface);
 }
 
-body[data-dsh-ruinex] .dsc-model-divider {
-  flex: none;
-  height: 0;
-  margin: 2px 4px;
-  border-top: 0.5px solid var(--dsc-divider);
-}
-
+/* ---------- Provider groups ---------- */
 body[data-dsh-ruinex] .dsc-model-group {
   position: relative;
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 1px;
 }
 
 body[data-dsh-ruinex] .dsc-model-group + .dsc-model-group {
-  margin-top: 12px;
+  margin-top: 8px;
 }
 
-body[data-dsh-ruinex] .dsc-model-rule {
+body[data-dsh-ruinex] .dsc-model-group-head {
   display: flex;
-  height: 14px;
-  margin: 2px 4px;
-  flex: none;
   align-items: center;
-  gap: 6px;
-}
-
-body[data-dsh-ruinex] .dsc-model-rule::after {
-  height: 0;
-  flex: 1;
-  border-top: 0.5px solid var(--dsc-model-divider, var(--dsc-divider));
-  content: "";
-}
-
-body[data-dsh-ruinex] .dsc-model-rule-name {
-  flex: none;
-  color: var(--dsc-text-secondary);
-  font-size: 11px;
-  line-height: 14px;
-  letter-spacing: 0.02em;
+  height: 20px;
+  padding: 0 8px;
+  margin-bottom: 2px;
 }
 
 body[data-dsh-ruinex] .dsc-model-group-toggle {
-  display: inline-flex;
-  flex: none;
+  display: flex;
+  flex: 1;
+  min-width: 0;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   border: 0;
   background: none;
-  color: var(--dsc-text-secondary);
-  font: inherit;
+  color: var(--dsc-muted, var(--dsc-text-secondary));
+  font: 400 11px/16px var(--dsc-font-ui);
+  letter-spacing: 0;
   cursor: pointer;
+  transition: color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body[data-dsh-ruinex] .dsc-model-group-toggle:hover {
+  color: var(--dsc-text-secondary);
+}
+
+body[data-dsh-ruinex] .dsc-model-group-toggle:focus-visible {
+  outline: 2px solid var(--dsc-focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+body[data-dsh-ruinex] .dsc-model-rule-name {
+  flex: none;
+}
+
+body[data-dsh-ruinex] .dsc-model-rule-line {
+  flex: 1;
+  height: 1px;
+  background: var(--dsc-model-divider, var(--dsc-divider));
+}
+
+body[data-dsh-ruinex] .dsc-model-group-meta {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+body[data-dsh-ruinex] .dsc-model-group-count {
+  font-family: var(--dsc-font-code);
+  font-size: 11px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsc-muted, var(--dsc-text-placeholder));
+  opacity: 0;
+  transition: opacity 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body[data-dsh-ruinex] .dsc-model-group-head[data-collapsed="true"] .dsc-model-group-count {
+  opacity: 0.85;
 }
 
 body[data-dsh-ruinex] .dsc-model-group-toggle svg {
   opacity: 0;
-  pointer-events: none;
-  transition: transform 120ms ease, opacity 120ms ease;
+  transition:
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 body[data-dsh-ruinex] .dsc-model-group:hover .dsc-model-group-toggle svg,
-body[data-dsh-ruinex] .dsc-model-group:focus-within .dsc-model-group-toggle svg {
-  opacity: 1;
-  pointer-events: auto;
+body[data-dsh-ruinex] .dsc-model-group:focus-within .dsc-model-group-toggle svg,
+body[data-dsh-ruinex] .dsc-model-group-toggle[aria-expanded="false"] svg {
+  opacity: 0.85;
 }
 
 body[data-dsh-ruinex] .dsc-model-group-toggle[aria-expanded="false"] svg {
@@ -299,29 +324,27 @@ body[data-dsh-ruinex] .dsc-model-group-list {
   gap: 1px;
 }
 
-/* ---------- Model rows ---------- */
+/* ---------- Compact 28px model rows (nested radius 10 - 4 = 6px) ---------- */
 body[data-dsh-ruinex] .dsc-model-row {
   box-sizing: border-box;
   display: flex;
   width: 100%;
-  min-height: 27px;
+  height: 28px;
   flex: none;
   align-items: center;
   gap: 8px;
-  padding: 1px 7px;
+  padding: 0 8px;
   border: 0;
   border-radius: 6px;
   background: transparent;
   color: var(--dsc-text);
-  font: inherit;
-  font-size: 13px;
+  font: 400 13px/18px var(--dsc-font-ui);
+  letter-spacing: 0;
   text-align: start;
   cursor: pointer;
-  transition: background-color 120ms ease;
-}
-
-body[data-dsh-ruinex] .dsc-model-row-described {
-  min-height: 34px;
+  transition:
+    background-color 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 120ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 body[data-dsh-ruinex] .dsc-model-row:hover,
@@ -329,12 +352,21 @@ body[data-dsh-ruinex] .dsc-model-row-active {
   background: var(--dsc-model-hover, var(--dsc-hover));
 }
 
+body[data-dsh-ruinex] .dsc-model-row-selected {
+  background: var(--dsc-selected);
+  font-weight: 500;
+}
+
+body[data-dsh-ruinex][data-ds-dark-theme] .dsc-model-row-selected {
+  box-shadow: inset 0 1px 0 var(--dsc-hairline);
+}
+
 body[data-dsh-ruinex] .dsc-model-row[role="option"] {
   outline: none;
 }
 
 body[data-dsh-ruinex] .dsc-model-row[role="option"]:focus-visible {
-  box-shadow: inset 0 0 0 1px var(--dsc-focus);
+  box-shadow: inset 0 0 0 1.5px var(--dsc-focus);
 }
 
 body[data-dsh-ruinex] .dsc-model-row:disabled {
@@ -342,68 +374,54 @@ body[data-dsh-ruinex] .dsc-model-row:disabled {
   opacity: 0.58;
 }
 
-body[data-dsh-ruinex] .dsc-model-copy {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
+/* Fixed 16x16 brand mark slot — symbol only, zero wordmark images */
+body[data-dsh-ruinex] .dsc-model-mark {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--dsc-text-secondary);
 }
 
-body[data-dsh-ruinex] .dsc-model-line {
-  display: flex;
+body[data-dsh-ruinex] .dsc-model-mark svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+
+body[data-dsh-ruinex] .dsc-model-mark-anonymous {
+  color: var(--dsc-muted, var(--dsc-text-placeholder));
+}
+
+body[data-dsh-ruinex] .dsc-model-mark .dsh-combine-mark-color:not(.dsh-combine-mark-mono) {
+  display: none;
+}
+
+body[data-dsh-ruinex]:not([data-ds-dark-theme]) .dsc-model-mark .dsh-combine-mark-color {
+  display: block;
+}
+
+body[data-dsh-ruinex]:not([data-ds-dark-theme]) .dsc-model-mark .dsh-combine-mark-mono:not(.dsh-combine-mark-color) {
+  display: none;
+}
+
+body[data-dsh-ruinex] .dsc-model-main {
+  display: inline-flex;
   min-width: 0;
+  flex: 1;
   align-items: center;
   gap: 6px;
 }
 
 body[data-dsh-ruinex] .dsc-model-name {
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 13px;
-  font-weight: 500;
-  line-height: 16px;
-}
-
-body[data-dsh-ruinex] .dsc-model-desc {
-  color: var(--dsc-text-placeholder);
-  font-size: 11px;
-  line-height: 14px;
-}
-
-body[data-dsh-ruinex] .dsc-model-combine {
-  display: inline-block;
-  height: 0.72em;
-  margin-right: 0.25em;
-  vertical-align: baseline;
-}
-
-@supports (height: 1cap) {
-  body[data-dsh-ruinex] .dsc-model-combine {
-    height: 1cap;
-  }
-}
-
-body[data-dsh-ruinex] .dsc-model-combine svg {
-  display: block;
-  width: auto;
-  height: 100%;
-  overflow: visible;
-}
-
-body[data-dsh-ruinex] .dsc-model-anonymous {
-  color: var(--dsc-text-secondary);
-}
-
-body[data-dsh-ruinex] .dsc-model-combine .dsh-combine-mark-color:not(.dsh-combine-mark-mono) {
-  display: none;
-}
-
-body[data-dsh-ruinex]:not([data-ds-dark-theme]) .dsc-model-combine .dsh-combine-mark-color {
-  display: block;
-}
-
-body[data-dsh-ruinex]:not([data-ds-dark-theme]) .dsc-model-combine .dsh-combine-mark-mono:not(.dsh-combine-mark-color) {
-  display: none;
+  line-height: 18px;
 }
 
 body[data-dsh-ruinex] .dsc-model-check {
@@ -416,7 +434,7 @@ body[data-dsh-ruinex] .dsc-model-check {
   color: var(--dsc-accent);
 }
 
-/* ---------- Peak rate badge (features/peakrate/peakrate.css) ---------- */
+/* ---------- Peak rate readout (quiet inline tabular figures) ---------- */
 body[data-dsh-ruinex] .dsc-model-tooltip-anchor {
   display: inline-flex;
   flex: none;
@@ -428,14 +446,10 @@ body[data-dsh-ruinex] .dsc-model-rate {
   flex: none;
   align-items: center;
   gap: 3px;
-  padding: 1px 6px 1px 5px;
-  border: 0;
-  border-radius: 999px;
-  corner-shape: round;
-  background: var(--dsc-model-hover, var(--dsc-hover));
   color: var(--dsc-text-secondary);
+  font-family: var(--dsc-font-code);
   font-size: 11px;
-  line-height: 15px;
+  line-height: 16px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -456,8 +470,7 @@ body[data-dsh-ruinex] .dsc-model-rate-countdown {
 }
 
 body[data-dsh-ruinex] .dsc-model-rate-value {
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  font-weight: 500;
 }
 
 body[data-dsh-ruinex] .dsc-model-rate-countdown {
@@ -470,7 +483,7 @@ body[data-dsh-ruinex] .dsc-model-tooltip {
   position: fixed;
   z-index: 2147483647;
   max-width: min(280px, calc(100vw - 16px));
-  padding: 5px 8px;
+  padding: 6px 8px;
   border: 1px solid var(--dsc-border);
   border-radius: 8px;
   background: var(--dsc-surface);
@@ -478,165 +491,9 @@ body[data-dsh-ruinex] .dsc-model-tooltip {
   box-shadow: var(--dsc-shadow-popover);
   font-family: var(--dsc-font-ui);
   font-size: 12px;
-  line-height: 16px;
+  line-height: 18px;
   pointer-events: none;
-  animation: dsc-model-tooltip-in 80ms ease-out;
-}
-
-/* ---------- More models row ---------- */
-body[data-dsh-ruinex] .dsc-model-more {
-  display: flex;
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 27px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 1px 7px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--dsc-text);
-  font: 400 13px/20px var(--dsc-font-ui);
-  text-align: start;
-  cursor: pointer;
-  transition: background-color 120ms ease;
-}
-
-body[data-dsh-ruinex] .dsc-model-more:hover,
-body[data-dsh-ruinex] .dsc-model-more[aria-expanded="true"] {
-  background: var(--dsc-model-hover, var(--dsc-hover));
-}
-
-body[data-dsh-ruinex] .dsc-model-more svg {
-  flex: none;
-  color: var(--dsc-text-placeholder);
-}
-
-/* ---------- Level-2 search field with dissolve-and-glow clear ---------- */
-body[data-dsh-ruinex] .dsc-model-search {
-  flex: none;
-  min-width: 0;
-  padding: 6px 0 2px;
-  box-sizing: border-box;
-}
-
-body[data-dsh-ruinex] .dsc-model-search-field {
-  position: relative;
-  height: 28px;
-  border: 1px solid var(--dsc-border);
-  border-radius: 8px;
-  background: var(--dsc-surface);
-  color: var(--dsc-text);
-  font-family: var(--dsc-font-ui);
-  font-size: 13px;
-  line-height: 20px;
-  overflow: hidden;
-  box-sizing: border-box;
-}
-
-body[data-dsh-ruinex] .dsc-model-search-field:focus-within {
-  border-color: var(--dsc-accent);
-}
-
-body[data-dsh-ruinex] .dsc-model-search-input {
-  display: block;
-  width: 100%;
-  height: 100%;
-  padding: 0 26px 0 8px;
-  border: 0;
-  outline: none;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  box-sizing: border-box;
-}
-
-body[data-dsh-ruinex] .dsc-model-search-mirror,
-body[data-dsh-ruinex] .dsc-model-search-placeholder {
-  position: absolute;
-  inset: 0;
-  padding: 0 26px 0 8px;
-  display: flex;
-  align-items: center;
-  overflow: hidden;
-  white-space: pre;
-  pointer-events: none;
-  z-index: 2;
-  box-sizing: border-box;
-}
-
-body[data-dsh-ruinex] .dsc-model-search-mirror {
-  opacity: 0;
-}
-
-body[data-dsh-ruinex] .dsc-model-search-field[data-clearing] .dsc-model-search-mirror {
-  opacity: 1;
-}
-
-body[data-dsh-ruinex] .dsc-model-search-placeholder {
-  color: var(--dsc-text-placeholder);
-}
-
-body[data-dsh-ruinex] .dsc-model-search-field[data-filled] .dsc-model-search-placeholder {
-  opacity: 0;
-}
-
-body[data-dsh-ruinex] .dsc-model-search-glow {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  pointer-events: none;
-  z-index: 3;
-  mix-blend-mode: multiply;
-}
-
-body[data-dsh-ruinex][data-ds-dark-theme] .dsc-model-search-glow {
-  mix-blend-mode: screen;
-}
-
-body[data-dsh-ruinex] .dsc-model-search-travel {
-  display: block;
-  white-space: pre;
-}
-
-body[data-dsh-ruinex] .dsc-model-search-clear {
-  position: absolute;
-  top: 50%;
-  right: 4px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  margin-top: -10px;
-  padding: 0;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--dsc-text-placeholder);
-  cursor: pointer;
-  visibility: hidden;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 120ms ease, visibility 0s linear 120ms, background-color 120ms ease, color 120ms ease;
-  z-index: 4;
-}
-
-body[data-dsh-ruinex] .dsc-model-search-field[data-filled] .dsc-model-search-clear {
-  visibility: visible;
-  opacity: 1;
-  pointer-events: auto;
-  transition: opacity 120ms ease, visibility 0s, background-color 120ms ease, color 120ms ease;
-}
-
-body[data-dsh-ruinex] .dsc-model-search-clear:hover {
-  background: var(--dsc-model-hover, var(--dsc-hover));
-  color: var(--dsc-text-secondary);
-}
-
-body[data-dsh-ruinex] .dsc-model-search-clear svg {
-  display: block;
+  animation: dsc-model-tooltip-in 120ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 body[data-dsh-ruinex] .dsc-model-status,
@@ -656,17 +513,17 @@ body[data-dsh-ruinex] .dsc-model-team-error {
 body[data-dsh-ruinex] .dsc-model-team {
   display: flex;
   box-sizing: border-box;
-  min-height: 27px;
+  height: 28px;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 1px 7px;
+  gap: 12px;
+  padding: 0 8px;
   border-radius: 6px;
   color: var(--dsc-text);
   font-size: 13px;
-  line-height: 20px;
+  line-height: 18px;
   cursor: pointer;
-  transition: background-color 120ms ease;
+  transition: background-color 120ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 body[data-dsh-ruinex] .dsc-model-team:hover:not([data-disabled]),
@@ -688,14 +545,14 @@ body[data-dsh-ruinex] .dsc-model-team-label {
 
 body[data-dsh-ruinex] .dsc-model-team-info {
   display: inline-flex;
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   flex: none;
   align-items: center;
   justify-content: center;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: 4px;
   background: transparent;
   color: var(--dsc-text-placeholder);
   cursor: help;
@@ -708,17 +565,16 @@ body[data-dsh-ruinex] .dsc-model-team-info:hover {
 body[data-dsh-ruinex] .dsc-model-team-switch {
   position: relative;
   box-sizing: border-box;
-  width: 30px;
-  height: 18px;
+  width: 28px;
+  height: 16px;
   flex: none;
   margin: 0;
   padding: 2px;
   border: 0;
-  border-radius: 999px;
-  corner-shape: round;
+  border-radius: 8px;
   background: var(--dsc-border-strong);
   cursor: pointer;
-  transition: background-color 120ms ease;
+  transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 body[data-dsh-ruinex] .dsc-model-team-switch[aria-checked="true"] {
@@ -732,13 +588,12 @@ body[data-dsh-ruinex] .dsc-model-team-switch:disabled {
 
 body[data-dsh-ruinex] .dsc-model-team-switch span {
   display: block;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  corner-shape: round;
+  width: 12px;
+  height: 12px;
+  border-radius: 6px;
   background: var(--dsc-effort-knob);
   box-shadow: 0 1px 2px var(--dsc-shadow);
-  transition: translate 120ms ease;
+  transition: translate 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 body[data-dsh-ruinex] .dsc-model-team-switch[aria-checked="true"] span {
@@ -776,7 +631,7 @@ body[data-dsh-ruinex] .dsc-model-toast {
   line-height: 18px;
   transform: translateX(-50%);
   pointer-events: none;
-  animation: dsc-model-tooltip-in 120ms ease-out;
+  animation: dsc-model-tooltip-in 120ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* ---------- Agent Teams confirmation dialog ---------- */
@@ -857,7 +712,7 @@ body[data-dsh-ruinex] .dsc-sr-only {
 @keyframes dsc-model-card-in {
   from {
     opacity: 0;
-    transform: scale(0.97);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -868,7 +723,7 @@ body[data-dsh-ruinex] .dsc-sr-only {
 @keyframes dsc-model-tooltip-in {
   from {
     opacity: 0;
-    transform: translateY(2px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -895,16 +750,12 @@ body[data-dsh-ruinex] .dsc-sr-only {
   body[data-dsh-ruinex] .dsc-swap-label,
   body[data-dsh-ruinex] .dsc-swap-copy,
   body[data-dsh-ruinex] .dsc-model-row,
-  body[data-dsh-ruinex] .dsc-model-more,
-  body[data-dsh-ruinex] .dsc-model-search-clear,
   body[data-dsh-ruinex] .dsc-model-team,
   body[data-dsh-ruinex] .dsc-model-team-switch,
   body[data-dsh-ruinex] .dsc-model-team-switch span,
+  body[data-dsh-ruinex] .dsc-model-group-toggle,
+  body[data-dsh-ruinex] .dsc-model-group-count,
   body[data-dsh-ruinex] .dsc-model-group-toggle svg {
     transition: none;
-  }
-
-  body[data-dsh-ruinex] .dsc-model-search-glow {
-    opacity: 0 !important;
   }
 }

@@ -59,7 +59,7 @@ export const Config = Schema === null
       quickProviders: editable(Schema.any().default([])),
       modelOrder: editable(Schema.string().default('id')),
       modelOrderRows: editable(Schema.any().default([])),
-      modelDescriptions: editable(Schema.boolean().default(true)),
+      modelDescriptions: editable(Schema.boolean().default(false)),
       modelRateBadges: editable(Schema.boolean().default(true)),
       accent: editable(Schema.string().default('')),
       radius: editable(Schema.number().default(0)),

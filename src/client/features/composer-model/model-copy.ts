@@ -1,13 +1,5 @@
-import { BRAND_LOCKUPS } from './brand-assets.ts'
-import { MODEL_COPY_FALLBACK_LOCALE, MODEL_COPY_ROUTE } from './model-data.ts'
-import type { ModelEntry } from '../../contracts/composer-model.ts'
-
-export type CopyPair = Readonly<Record<string, string>>
-
-interface CopyRule {
-  readonly re: RegExp
-  readonly text?: CopyPair
-}
+import { BRAND_MARKS } from './brand-assets.ts'
+import { MODEL_COPY_ROUTE } from './model-data.ts'
 
 interface BrandRule {
   readonly re: RegExp
@@ -15,17 +7,7 @@ interface BrandRule {
 }
 
 export interface ModelCopyIndex {
-  readonly fallback: string
-  readonly families: readonly CopyRule[]
-  readonly tiers: readonly CopyRule[]
   readonly brandRules: readonly BrandRule[]
-}
-
-export interface BrandMatch {
-  readonly id: string
-  readonly svg: string
-  readonly word: string
-  readonly at: number
 }
 
 let index: ModelCopyIndex | null = null
@@ -48,26 +30,6 @@ function table(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === 'object' ? value as Record<string, unknown> : {}
 }
 
-function compileRules(value: unknown, withText: boolean): CopyRule[] {
-  if (!Array.isArray(value)) return []
-  const rules: CopyRule[] = []
-  for (const item of value) {
-    const rule = table(item)
-    if (typeof rule.match !== 'string') continue
-    try {
-      rules.push({
-        re: new RegExp(rule.match, 'i'),
-        ...(withText && rule.text !== null && typeof rule.text === 'object'
-          ? { text: Object.fromEntries(Object.entries(table(rule.text)).filter((entry): entry is [string, string] => typeof entry[1] === 'string')) }
-          : {}),
-      })
-    } catch {
-      // The build validates the shipped copy; a malformed remote document loses the rule, not the picker.
-    }
-  }
-  return rules
-}
-
 export function indexModelCopy(value: unknown): ModelCopyIndex | null {
   const document = table(value)
   if (document.version !== 1) return null
@@ -80,18 +42,11 @@ export function indexModelCopy(value: unknown): ModelCopyIndex | null {
       try {
         rules.push({ re: new RegExp(rule.match, 'i'), brand: rule.brand })
       } catch {
-        // Same boundary as the copy rules above.
+        // The build validates the shipped copy; a malformed remote document loses the rule, not the picker.
       }
     }
   }
-  return {
-    fallback: typeof document.fallback === 'string' && document.fallback !== ''
-      ? document.fallback
-      : MODEL_COPY_FALLBACK_LOCALE,
-    families: compileRules(document.families, true),
-    tiers: compileRules(document.tiers, true),
-    brandRules: rules,
-  }
+  return { brandRules: rules }
 }
 
 export function modelCopyVersion() {
@@ -179,45 +134,18 @@ function claimedBy<T extends { re: RegExp }>(rules: readonly T[], candidates: re
   return null
 }
 
-export function resolveModelCopy(
-  copy: ModelCopyIndex | null,
-  groupId: string,
-  modelId: unknown,
-  modelName: unknown,
-): CopyPair | null {
-  if (copy === null) return null
-  const identity = modelIdentity(modelId, modelName)
-  const id = identity[0] ?? ''
-  const aliases = identity.slice(1)
-  const provider = groupId.toLowerCase()
-  const family = claimedBy(copy.families, provider === '' ? [id, ...aliases] : [id, `${provider}/${id}`, ...aliases])
-  if (family !== null) return family.text ?? null
-  const tier = claimedBy(copy.tiers, [id, ...aliases])
-  return tier?.text ?? null
-}
-
 export function resolveModelBrand(copy: ModelCopyIndex | null, modelId: unknown, modelName: unknown) {
   if (copy === null) return null
   return claimedBy(copy.brandRules, modelIdentity(modelId, modelName))?.brand ?? null
-}
-
-export function modelDescription(copy: ModelCopyIndex | null, groupId: string, model: ModelEntry, language: string) {
-  const pair = resolveModelCopy(copy, groupId, model.id, model.name)
-  const localized = pair?.[language] ?? pair?.[copy?.fallback ?? MODEL_COPY_FALLBACK_LOCALE]
-  if (localized !== undefined && localized !== '') return localized
-  return model.description ?? ''
 }
 
 export function modelBrand(modelId: unknown, modelName: unknown) {
   return resolveModelBrand(index, modelId, modelName)
 }
 
-export function brandMatch(brand: string | null, name: string): BrandMatch | null {
+export function brandMark(brand: string | null): string | null {
   if (brand === null) return null
-  const lockup = BRAND_LOCKUPS[brand]
-  if (lockup === undefined) return null
-  const at = name.toLowerCase().indexOf(lockup.word.toLowerCase())
-  return { id: brand, svg: lockup.svg, word: lockup.word, at }
+  return BRAND_MARKS[brand] ?? null
 }
 
 export function normalizeModelId(value: unknown) {

@@ -43,12 +43,66 @@ import zai from './assets/combine/zai.svg'
 import zcode from './assets/combine/zcode.svg'
 import anonymous from './assets/anonymous.svg'
 
-export const ANONYMOUS_MODEL_MARK = anonymous.trim()
+const SQUARE_MARK_VIEWBOX = '0 -0.225 1.45 1.45'
 
-export interface BrandLockup {
-  readonly svg: string
-  readonly word: string
+function stripBalancedGroup(svg: string, start: number): string {
+  let depth = 0
+  let cursor = start
+  while (cursor < svg.length) {
+    const nextOpen = svg.indexOf('<g', cursor)
+    const nextClose = svg.indexOf('</g>', cursor)
+    if (nextClose < 0) return svg
+    if (nextOpen >= 0 && nextOpen < nextClose) {
+      const charAfter = svg[nextOpen + 2]
+      if (charAfter === ' ' || charAfter === '>') depth += 1
+      cursor = nextOpen + 2
+    } else {
+      depth -= 1
+      cursor = nextClose + 4
+      if (depth === 0) return svg.slice(0, start) + svg.slice(cursor)
+    }
+  }
+  return svg
 }
+
+function stripTextLayer(svg: string): string {
+  let result = svg
+  const clipMarker = '<g clip-path='
+  while (true) {
+    const textAt = result.indexOf('<g class="dsh-combine-text"')
+    if (textAt < 0) break
+    const precedingClip = result.lastIndexOf(clipMarker, textAt)
+    const wrapperEnd = precedingClip >= 0 ? result.indexOf('>', precedingClip) : -1
+    const removeFrom = precedingClip >= 0 && wrapperEnd + 1 === textAt ? precedingClip : textAt
+    const next = stripBalancedGroup(result, removeFrom)
+    if (next === result) break
+    result = next
+  }
+  return result
+    .replace(/<clipPath\b[^>]*>[\s\S]*?<\/clipPath>/g, '')
+    .replace(/\s+data-combine-word="[^"]*"/g, '')
+}
+
+function extractMarkSvg(id: string, svg: string): string | null {
+  if (id === 'meta') {
+    return svg
+      .replace(/<path\b[^>]*\bd="M38\.337[^"]*"[^>]*\/?>(?:<\/path>)?/g, '')
+      .replace(/\s+data-combine-word="[^"]*"/g, '')
+      .replace(/viewBox="[^"]+"/, 'viewBox="2 -2.69 30.02 30.02"')
+      .trim()
+  }
+  if (!svg.includes('dsh-combine-mark-')) return null
+  // Wordmark-only assets without a separate symbol mark fall back to the
+  // anonymous mark so model names are always rendered in unified UI text.
+  if (!svg.includes('dsh-combine-text')) return null
+  return stripTextLayer(svg)
+    .replace(/viewBox="[^"]+"/, `viewBox="${SQUARE_MARK_VIEWBOX}"`)
+    .trim()
+}
+
+export const ANONYMOUS_MODEL_MARK = anonymous
+  .trim()
+  .replace(/viewBox="[^"]+"/, `viewBox="${SQUARE_MARK_VIEWBOX}"`)
 
 const RAW = {
   ai21,
@@ -96,9 +150,11 @@ const RAW = {
   zcode,
 } as const
 
-export const BRAND_LOCKUPS: Readonly<Record<string, BrandLockup>> = Object.freeze(
-  Object.fromEntries(Object.entries(RAW).flatMap(([id, svg]) => {
-    const word = /data-combine-word="([^"]+)"/.exec(svg)?.[1]
-    return word === undefined ? [] : [[id, { svg, word }]]
-  })),
-)
+const extracted: Record<string, string> = {}
+for (const [id, svg] of Object.entries(RAW)) {
+  const mark = extractMarkSvg(id, svg)
+  if (mark !== null) extracted[id] = mark
+}
+if (extracted.kimi !== undefined) extracted.kimicode = extracted.kimi
+
+export const BRAND_MARKS: Readonly<Record<string, string>> = Object.freeze(extracted)

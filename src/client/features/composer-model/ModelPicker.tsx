@@ -28,23 +28,20 @@ import { AgentTeamDialog } from './AgentTeamDialog.tsx'
 import { FloatingTooltip } from './FloatingTooltip.tsx'
 import { PluginOptionRow } from './PluginOptionRow.tsx'
 import { RateBadge } from './RateBadge.tsx'
-import { SearchField } from './SearchField.tsx'
-import type { SearchFieldHandle } from './SearchField.tsx'
 import { SwappingLabel } from './SwappingLabel.tsx'
 import { MODEL_COPY } from './copy.ts'
 import { ANONYMOUS_MODEL_MARK } from './brand-assets.ts'
 import {
+  brandMark,
   currentModelCopy,
-  retainModelCopy,
   modelBrand,
-  brandMatch,
   modelCopyVersion,
-  modelDescription,
+  retainModelCopy,
   subscribeModelCopy,
 } from './model-copy.ts'
 import { retainRateCatalog } from './rate-data.ts'
-import { modelGroupName, releaseTag } from './model-data.ts'
-import { currentOutside, levelOneSections, matchesModel, remainingGroups } from './model-projection.ts'
+import { modelGroupName } from './model-data.ts'
+import { visibleModelGroups } from './model-projection.ts'
 import { modelComparator } from './model-order.ts'
 
 const NO_AGENT_TEAM_SNAPSHOT: AgentTeamSnapshot = {
@@ -85,14 +82,10 @@ const BODY_MODEL_ATTRIBUTE = 'data-dsc-model'
 const EXIT_DURATION_MS = 120
 const TOAST_DURATION_MS = 3200
 
-type Level = 'closed' | 'primary' | 'catalog'
-
 interface ModelPreferences {
   readonly modelHoverOpen: boolean
-  readonly quickProviders: readonly string[]
   readonly modelOrder: SettingsSnapshot['modelOrder']
   readonly modelOrderRows: readonly string[]
-  readonly modelDescriptions: boolean
   readonly modelRateBadges: boolean
   readonly effortEnabled: boolean
 }
@@ -123,59 +116,19 @@ export interface ModelPickerProps {
 function preferencesFrom(settings: SettingsSnapshot): ModelPreferences {
   return {
     modelHoverOpen: settings.modelHoverOpen,
-    quickProviders: settings.quickProviders,
     modelOrder: settings.modelOrder,
     modelOrderRows: settings.modelOrderRows,
-    modelDescriptions: settings.modelDescriptions,
     modelRateBadges: settings.modelRateBadges,
     effortEnabled: settings.features['composer-effort'] !== false,
   }
 }
 
-function BrandedName({
-  name,
-  brand,
-  anonymous = false,
-}: {
-  readonly name: string
-  readonly brand: ReturnType<typeof brandMatch>
-  readonly anonymous?: boolean
-}) {
-  if (brand === null) {
-    if (!anonymous) return <span className="dsc-model-name">{name}</span>
-    return (
-      <span className="dsc-model-name" aria-label={name}>
-        <span aria-hidden="true">
-          <span
-            className="dsc-model-combine dsc-model-anonymous"
-            dangerouslySetInnerHTML={{ __html: ANONYMOUS_MODEL_MARK }}
-          />
-          {name}
-        </span>
-      </span>
-    )
-  }
-  const head = brand.at < 0 ? '' : name.slice(0, brand.at)
-  const tail = brand.at < 0
-    ? name
-    : name.slice(brand.at + brand.word.length).replace(/^[\s\-–—]+/u, '')
-  return (
-    <span className="dsc-model-name" aria-label={name}>
-      <span aria-hidden="true">
-        {head}
-        <span className="dsc-model-combine" dangerouslySetInnerHTML={{ __html: brand.svg }} />
-        {tail}
-      </span>
-    </span>
-  )
+function modelOptionId(base: string, group: string, model: string) {
+  return `${base}-${encodeURIComponent(group)}-${encodeURIComponent(model)}`
 }
 
-function modelOptionId(base: string, level: Level, group: string, model: string) {
-  return `${base}-${level}-${encodeURIComponent(group)}-${encodeURIComponent(model)}`
-}
-
-function groupListId(base: string, level: Level, group: string) {
-  return `${base}-${level}-list-${encodeURIComponent(group)}`
+function groupListId(base: string, group: string) {
+  return `${base}-list-${encodeURIComponent(group)}`
 }
 
 function optionButtons(layer: HTMLElement | null) {
@@ -190,25 +143,17 @@ function ModelRow(props: {
   readonly active: boolean
   readonly language: ThemeLanguage
   readonly copyLoaded: boolean
-  readonly showDescription: boolean
   readonly showRates: boolean
-  readonly tabIndex: number
   readonly disabled: boolean
   readonly onFocus: () => void
   readonly onChoose: () => void
 }) {
   const copy = currentModelCopy()
   const brandId = props.copyLoaded ? modelBrand(props.model.id, props.model.name) : null
-  const brand = brandId === null ? null : brandMatch(brandId, props.model.name || props.model.id)
-  const tag = releaseTag(props.group.id, props.model)
-  // Once the copy index's brand table arrives, unclaimed models drop their
-  // subtitle so a name-only row never pairs with a stray catalog sentence.
+  const markSvg = brandMark(brandId)
   const rulesLoaded = props.copyLoaded && copy !== null && copy.brandRules.length > 0
-  const describes = !rulesLoaded || brandId !== null
-  const anonymous = rulesLoaded && brand === null
-  const description = props.showDescription && describes
-    ? modelDescription(copy, props.group.id, props.model, props.language)
-    : ''
+  const anonymous = markSvg === null && rulesLoaded
+  const displayName = props.model.name || props.model.id
   return (
     <button
       id={props.id}
@@ -217,11 +162,10 @@ function ModelRow(props: {
         'dsc-model-row',
         props.selected ? 'dsc-model-row-selected' : '',
         props.active ? 'dsc-model-row-active' : '',
-        description === '' ? '' : 'dsc-model-row-described',
       ].filter(Boolean).join(' ')}
       role="option"
       aria-selected={props.selected}
-      tabIndex={props.tabIndex}
+      tabIndex={0}
       data-model-option="true"
       data-provider={props.group.id}
       data-model={props.model.id}
@@ -230,19 +174,29 @@ function ModelRow(props: {
       onFocus={props.onFocus}
       onClick={props.onChoose}
     >
-      <span className="dsc-model-copy">
-        <span className="dsc-model-line">
-          <BrandedName name={props.model.name || props.model.id} brand={brand} anonymous={anonymous} />
-          {tag === null ? null : <span className="dsc-model-tag">{tag}</span>}
-        </span>
-        {description === '' ? null : <span className="dsc-model-desc">{description}</span>}
+      <span
+        className={[
+          'dsc-model-mark',
+          anonymous ? 'dsc-model-mark-anonymous' : '',
+        ].filter(Boolean).join(' ')}
+        aria-hidden="true"
+        dangerouslySetInnerHTML={
+          markSvg !== null
+            ? { __html: markSvg }
+            : anonymous
+              ? { __html: ANONYMOUS_MODEL_MARK }
+              : undefined
+        }
+      />
+      <span className="dsc-model-main">
+        <span className="dsc-model-name">{displayName}</span>
       </span>
       {props.showRates ? (
         <RateBadge provider={props.group.id} modelId={props.model.id} language={props.language} />
       ) : null}
       <span className="dsc-model-check" aria-hidden="true">
         {props.selected ? (
-          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
             <path d="M3 8.5l3.2 3.2L13 5" />
           </svg>
         ) : null}
@@ -253,7 +207,6 @@ function ModelRow(props: {
 
 function ProviderGroup(props: {
   readonly base: string
-  readonly level: Level
   readonly group: ModelGroup
   readonly label: string
   readonly models: readonly ModelEntry[]
@@ -264,58 +217,56 @@ function ProviderGroup(props: {
   readonly preferences: ModelPreferences
   readonly activeId: string | null
   readonly pending: boolean
-  readonly showRule?: boolean
   readonly onToggle: () => void
   readonly onActivate: (id: string) => void
-  readonly onChoose: (group: ModelGroup, model: ModelEntry) => void
+  readonly onChoose: (group: ModelGroup, model: ModelEntry, selected: boolean) => void
 }) {
   const headingId = `${props.base}-heading-${encodeURIComponent(props.group.id)}`
-  const listId = groupListId(props.base, props.level, props.group.id)
+  const listId = groupListId(props.base, props.group.id)
   const zh = props.language === 'zh'
   return (
     <section
       className="dsc-model-group"
       data-provider-group={props.group.id}
-      aria-labelledby={props.label === '' ? undefined : headingId}
+      aria-labelledby={headingId}
     >
-      {props.label === '' ? (
-        props.showRule === false ? null : <div className="dsc-model-rule" role="separator" />
-      ) : (
-        <div className="dsc-model-rule dsc-model-rule-titled">
-          <button
-            id={headingId}
-            type="button"
-            className="dsc-model-group-toggle"
-            aria-expanded={!props.collapsed}
-            aria-controls={listId}
-            title={props.collapsed ? MODEL_COPY[zh ? 'zh' : 'en'].expand : MODEL_COPY[zh ? 'zh' : 'en'].collapse}
-            onClick={props.onToggle}
-          >
-            <span className="dsc-model-rule-name">{props.label}</span>
-            <svg viewBox="0 0 8 8" width="8" height="8" aria-hidden="true">
+      <div className="dsc-model-group-head" data-collapsed={props.collapsed ? 'true' : 'false'}>
+        <button
+          id={headingId}
+          type="button"
+          className="dsc-model-group-toggle"
+          aria-expanded={!props.collapsed}
+          aria-controls={listId}
+          title={props.collapsed ? MODEL_COPY[zh ? 'zh' : 'en'].expand : MODEL_COPY[zh ? 'zh' : 'en'].collapse}
+          onClick={props.onToggle}
+        >
+          <span className="dsc-model-rule-name">{props.label}</span>
+          <span className="dsc-model-rule-line" aria-hidden="true" />
+          <span className="dsc-model-group-meta" aria-hidden="true">
+            <span className="dsc-model-group-count">{props.models.length}</span>
+            <svg viewBox="0 0 12 12" width="10" height="10">
               <path
-                d="M2 3l2 2 2-2"
+                d="M3 4.5 6 7.5l3-3"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="1"
+                strokeWidth="1.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
             </svg>
-          </button>
-        </div>
-      )}
+          </span>
+        </button>
+      </div>
       {props.collapsed ? null : (
         <div
           id={listId}
           className="dsc-model-group-list"
           role="listbox"
           aria-multiselectable="false"
-          aria-labelledby={props.label === '' ? undefined : headingId}
-          aria-label={props.label === '' ? props.group.name : undefined}
+          aria-labelledby={headingId}
         >
           {props.models.map(model => {
-            const id = modelOptionId(props.base, props.level, props.group.id, model.id)
+            const id = modelOptionId(props.base, props.group.id, model.id)
             const selected = props.current?.group.id === props.group.id && props.current.model.id === model.id
             return (
               <ModelRow
@@ -327,12 +278,10 @@ function ProviderGroup(props: {
                 active={props.activeId === id}
                 language={props.language}
                 copyLoaded={props.copyLoaded}
-                showDescription={props.level === 'primary' && props.preferences.modelDescriptions}
                 showRates={props.preferences.modelRateBadges}
-                tabIndex={props.level === 'primary' ? 0 : -1}
                 disabled={props.pending}
                 onFocus={() => props.onActivate(id)}
-                onChoose={() => props.onChoose(props.group, model)}
+                onChoose={() => props.onChoose(props.group, model, selected)}
               />
             )
           })}
@@ -375,34 +324,22 @@ export function ModelPicker({
   const zh = languageValue === 'zh'
   const words = MODEL_COPY[zh ? 'zh' : 'en']
   const base = useId().replace(/:/g, '')
-  const primaryId = `${base}-primary`
-  const catalogId = `${base}-catalog`
-  const searchId = `${base}-search`
+  const popoverId = `${base}-popover`
   const seatRef = useRef<HTMLSpanElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const layerRef = useRef<HTMLDivElement>(null)
-  const primaryRef = useRef<HTMLDivElement>(null)
-  const catalogRef = useRef<HTMLDivElement>(null)
-  const searchRef = useRef<SearchFieldHandle>(null)
+  const popoverRef = useRef<HTMLDivElement>(null)
   const positionKey = useRef('')
   const pointer = useRef<{ x: number; y: number } | null>(null)
-  const cardSizes = useRef<{ primary: number | null; catalog: number | null }>({
-    primary: null,
-    catalog: null,
-  })
-  const heightAnimations = useRef(new Map<HTMLElement, Animation>())
   const exitGhosts = useRef(new Map<HTMLElement, Animation>())
-  const resizeOnCommit = useRef(false)
   const selectionEpoch = useRef(0)
   const openedByHover = useRef(false)
   const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const subCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const [level, setLevel] = useState<Level>('closed')
-  const [query, setQuery] = useState('')
+  const [open, setOpen] = useState(false)
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
-  const [focusMode, setFocusMode] = useState<'none' | 'search' | 'first'>('none')
+  const [focusEdge, setFocusEdge] = useState<'none' | 'first' | 'last'>('none')
   const [activeId, setActiveId] = useState<string | null>(null)
   const [pendingKey, setPendingKey] = useState<string | null>(null)
   const [selectionError, setSelectionError] = useState<string | null>(null)
@@ -412,13 +349,8 @@ export function ModelPicker({
   const [teamDialogPending, setTeamDialogPending] = useState(false)
   const [teamDialogError, setTeamDialogError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [positions, setPositions] = useState<{ primary: PickerPosition, catalog: PickerPosition | null }>({
-    primary: { left: 8, top: 8 },
-    catalog: null,
-  })
+  const [cardPosition, setCardPosition] = useState<PickerPosition>({ left: 8, top: 8 })
   const [lastSession, setLastSession] = useState(snapshot.sessionId)
-  const menuState = useRef({ level, query })
-  menuState.current = { level, query }
 
   useEffect(() => {
     return retainModelCopy()
@@ -436,15 +368,8 @@ export function ModelPicker({
   const clearTimers = () => {
     if (openTimer.current !== null) clearTimeout(openTimer.current)
     if (closeTimer.current !== null) clearTimeout(closeTimer.current)
-    if (subCloseTimer.current !== null) clearTimeout(subCloseTimer.current)
     openTimer.current = null
     closeTimer.current = null
-    subCloseTimer.current = null
-  }
-
-  const clearHeightAnimations = () => {
-    for (const animation of heightAnimations.current.values()) animation.cancel()
-    heightAnimations.current.clear()
   }
 
   const clearExitGhosts = () => {
@@ -475,12 +400,12 @@ export function ModelPicker({
     ghost.setAttribute('data-closing', 'true')
     ghost.style.pointerEvents = 'none'
     ghost.style.zIndex = '2147483645'
-    const sourceScroll = card.querySelector<HTMLElement>('.dsc-model-body, .dsc-model-scroll')
-    const ghostScroll = ghost.querySelector<HTMLElement>('.dsc-model-body, .dsc-model-scroll')
+    const sourceScroll = card.querySelector<HTMLElement>('.dsc-model-body')
+    const ghostScroll = ghost.querySelector<HTMLElement>('.dsc-model-body')
     document.body.appendChild(ghost)
     if (sourceScroll !== null && ghostScroll !== null) ghostScroll.scrollTop = sourceScroll.scrollTop
     const animation = ghost.animate(
-      [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.99)' }],
+      [{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(4px)' }],
       { duration: EXIT_DURATION_MS, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' },
     )
     exitGhosts.current.set(ghost, animation)
@@ -499,43 +424,13 @@ export function ModelPicker({
       && pointer.current.y <= box.bottom + 8
   }
 
-  const resizeThrough = (
-    element: HTMLElement | null,
-    previous: number | null,
-  ): number | null => {
-    if (element === null) return null
-    const running = heightAnimations.current.get(element)
-    const wasAnimating = running?.playState === 'running'
-    const from = wasAnimating ? element.getBoundingClientRect().height : previous
-    running?.cancel()
-    heightAnimations.current.delete(element)
-    const to = element.getBoundingClientRect().height
-    if (from === null || Math.abs(to - from) < 1 || typeof element.animate !== 'function') return to
-    const reduce = document.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
-    if (reduce) return to
-    const animation = element.animate(
-      [{ height: `${from}px` }, { height: `${to}px` }],
-      { duration: 300, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
-    )
-    heightAnimations.current.set(element, animation)
-    animation.onfinish = () => {
-      if (heightAnimations.current.get(element) === animation) heightAnimations.current.delete(element)
-    }
-    return to
-  }
-
   const closeMenu = (returnFocus: boolean) => {
     selectionEpoch.current += 1
     clearTimers()
-    clearHeightAnimations()
-    animateExitCard(primaryRef.current)
-    animateExitCard(catalogRef.current)
-    cardSizes.current = { primary: null, catalog: null }
-    resizeOnCommit.current = false
-    setLevel('closed')
-    setQuery('')
+    animateExitCard(popoverRef.current)
+    setOpen(false)
     setCollapsed(new Set())
-    setFocusMode('none')
+    setFocusEdge('none')
     setActiveId(null)
     setPendingKey(null)
     setSelectionError(null)
@@ -550,13 +445,11 @@ export function ModelPicker({
       clearTimeout(openTimer.current)
       openTimer.current = null
     }
-    if (level === 'closed' || teamDialog) return
-    const searchInput = searchRef.current?.input ?? null
-    if (searchInput !== null && document.activeElement === searchInput) return
+    if (!open || teamDialog) return
     if (closeTimer.current !== null) clearTimeout(closeTimer.current)
     closeTimer.current = setTimeout(() => {
       closeTimer.current = null
-      if (pointerNear(primaryRef.current) || pointerNear(catalogRef.current)) {
+      if (pointerNear(popoverRef.current)) {
         scheduleClose()
         return
       }
@@ -569,26 +462,14 @@ export function ModelPicker({
     if (openTimer.current !== null) clearTimeout(openTimer.current)
     closeTimer.current = null
     openTimer.current = null
-    if (subCloseTimer.current !== null) clearTimeout(subCloseTimer.current)
-    subCloseTimer.current = null
   }
 
-  const openPrimary = (fromHover: boolean, focus: 'none' | 'first') => {
+  const openMenu = (fromHover: boolean, focus: 'none' | 'first' | 'last') => {
     cancelClose()
     clearExitGhosts()
     openedByHover.current = fromHover
-    setLevel('primary')
-    setFocusMode(focus)
-    setSelectionError(null)
-  }
-
-  const openCatalog = (focusSearch: boolean, initialQuery?: string) => {
-    cancelClose()
-    clearExitGhosts()
-    openedByHover.current = false
-    setLevel('catalog')
-    setQuery(initialQuery ?? '')
-    setFocusMode(focusSearch ? 'search' : 'none')
+    setOpen(true)
+    setFocusEdge(focus)
     setSelectionError(null)
   }
 
@@ -599,7 +480,7 @@ export function ModelPicker({
   }, [snapshot.sessionId, lastSession])
 
   useEffect(() => {
-    if (level === 'closed') return
+    if (!open) return
     const onPointerMove = (event: PointerEvent) => {
       pointer.current = { x: event.clientX, y: event.clientY }
     }
@@ -619,13 +500,6 @@ export function ModelPicker({
     }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.isComposing) return
-      const current = menuState.current
-      if (current.level === 'catalog' && current.query !== '') {
-        event.preventDefault()
-        searchRef.current?.clearWithDissolve()
-        searchRef.current?.focus()
-        return
-      }
       event.preventDefault()
       closeMenu(true)
     }
@@ -640,124 +514,57 @@ export function ModelPicker({
       document.removeEventListener('focusin', onFocusIn, true)
       document.removeEventListener('keydown', onKeyDown, true)
     }
-  }, [document, level, query])
+  }, [document, open])
 
   useEffect(() => () => {
     clearTimers()
-    clearHeightAnimations()
     clearExitGhosts()
     if (noticeTimer.current !== null) clearTimeout(noticeTimer.current)
   }, [])
 
-  const groups = snapshot.groups
-  const levelOne = useMemo(
-    () => levelOneSections(groups, preferences.quickProviders),
-    [groups, preferences.quickProviders],
-  )
-  const remaining = useMemo(() => remainingGroups(groups, levelOne), [groups, levelOne])
-  const outside = useMemo(() => currentOutside(snapshot, levelOne), [levelOne, snapshot])
-  const sortedGroups = useMemo(() => {
-    const order = (group: ModelGroup) => {
-      const groupComparator = modelComparator(preferences.modelOrder, group.id, preferences.modelOrderRows, modelBrand)
-      return group.models.slice().sort(groupComparator)
-    }
-    return levelOne.map(group => ({
-      group,
-      label: group.id === 'deepseek-official' ? '' : modelGroupName(group.id, group.name, zh),
-      models: order(group),
-    }))
-  }, [copyVersion, levelOne, preferences.modelOrder, preferences.modelOrderRows, zh])
-
-  const needle = query.trim().toLocaleLowerCase()
-  const catalogDisplay = useMemo(() => {
-    const source = level === 'catalog' && needle === '' && remaining.length === 0 ? groups : remaining
-    const selected = level === 'catalog' && needle !== '' ? groups : source
-    return selected.flatMap(group => {
-      const models = group.models
-        .slice()
-        .sort(modelComparator(preferences.modelOrder, group.id, preferences.modelOrderRows, modelBrand))
-        .filter(model => matchesModel(group, model, needle))
-      return models.length === 0 ? [] : [{
+  const visibleGroups = useMemo(() => visibleModelGroups(snapshot.groups), [snapshot.groups])
+  const sortedGroups = useMemo<DisplayedGroup[]>(() => {
+    return visibleGroups.map(group => {
+      const comparator = modelComparator(preferences.modelOrder, group.id, preferences.modelOrderRows, modelBrand)
+      return {
         group,
         label: modelGroupName(group.id, group.name, zh),
-        models,
-      }]
+        models: group.models.slice().sort(comparator),
+      }
     })
-  }, [copyVersion, groups, level, needle, preferences.modelOrder, preferences.modelOrderRows, remaining, zh])
-
-  const catalogOptions = useMemo(() => catalogDisplay.flatMap(group => group.models.map(model => ({
-    id: modelOptionId(base, 'catalog', group.group.id, model.id),
-    group: group.group,
-    model,
-  }))), [base, catalogDisplay])
+  }, [copyVersion, preferences.modelOrder, preferences.modelOrderRows, visibleGroups, zh])
 
   useEffect(() => {
-    if (level !== 'catalog') return
-    const first = catalogOptions[0]?.id ?? null
-    setActiveId(current => current !== null && catalogOptions.some(option => option.id === current) ? current : first)
-  }, [catalogOptions, level, needle])
-
-  useEffect(() => {
-    if (level !== 'catalog' || activeId === null || document.activeElement !== searchRef.current?.input) return
-    const option = document.getElementById(activeId)
-    option?.scrollIntoView?.({ block: 'nearest' })
-  }, [activeId, document, level])
-
-  useEffect(() => {
-    if (focusMode === 'none') return
-    if (focusMode === 'search') searchRef.current?.focus()
-    else optionButtons(layerRef.current)[0]?.focus()
-    setFocusMode('none')
-  }, [focusMode, level])
+    if (!open || focusEdge === 'none') return
+    const buttons = optionButtons(layerRef.current)
+    const target = focusEdge === 'last' ? buttons[buttons.length - 1] : buttons[0]
+    target?.focus()
+    setFocusEdge('none')
+  }, [focusEdge, open])
 
   const position = () => {
     const anchor = seatRef.current
-    const primary = primaryRef.current
-    if (anchor === null || primary === null) return
+    const popover = popoverRef.current
+    if (anchor === null || popover === null) return
     const view = document.defaultView
     if (view === null) return
     const margin = 8
     const anchorBox = anchor.getBoundingClientRect()
-    const primaryWidth = primary.offsetWidth
-    const primaryHeight = primary.offsetHeight
-    const left = Math.max(margin, Math.min(anchorBox.right - primaryWidth, view.innerWidth - primaryWidth - margin))
-    const above = anchorBox.top - 6 - primaryHeight
+    const width = popover.offsetWidth
+    const height = popover.offsetHeight
+    const left = Math.max(margin, Math.min(anchorBox.right - width, view.innerWidth - width - margin))
+    const above = anchorBox.top - 6 - height
     const top = above >= margin
       ? above
-      : Math.max(margin, Math.min(anchorBox.bottom + 6, view.innerHeight - primaryHeight - margin))
-    let catalogPosition: PickerPosition | null = null
-    const catalog = catalogRef.current
-    if (catalog !== null) {
-      const width = catalog.offsetWidth
-      const height = catalog.offsetHeight
-      let catalogLeft = left + primaryWidth + 2
-      if (catalogLeft + width > view.innerWidth - margin) {
-        catalogLeft = Math.max(margin, left - 4 - width)
-      }
-      const preferred = top + Math.max(0, primaryHeight - height)
-      const catalogTop = Math.max(margin, Math.min(preferred, view.innerHeight - height - margin))
-      catalogPosition = { left: catalogLeft, top: catalogTop }
-    }
-    const nextKey = `${left}:${top}:${catalogPosition?.left ?? ''}:${catalogPosition?.top ?? ''}`
+      : Math.max(margin, Math.min(anchorBox.bottom + 6, view.innerHeight - height - margin))
+    const nextKey = `${left}:${top}`
     if (positionKey.current === nextKey) return
     positionKey.current = nextKey
-    setPositions({ primary: { left, top }, catalog: catalogPosition })
+    setCardPosition({ left, top })
   }
 
   useLayoutEffect(() => {
-    if (level === 'closed') return
-    if (resizeOnCommit.current) {
-      cardSizes.current = {
-        primary: resizeThrough(primaryRef.current, cardSizes.current.primary),
-        catalog: resizeThrough(catalogRef.current, cardSizes.current.catalog),
-      }
-      resizeOnCommit.current = false
-    } else if (![...heightAnimations.current.values()].some(animation => animation.playState === 'running')) {
-      cardSizes.current = {
-        primary: primaryRef.current?.getBoundingClientRect().height ?? null,
-        catalog: catalogRef.current?.getBoundingClientRect().height ?? null,
-      }
-    }
+    if (!open) return
     position()
     const view = document.defaultView
     const resume = () => position()
@@ -765,19 +572,20 @@ export function ModelPicker({
     document.addEventListener('scroll', resume, true)
     const Resize = view?.ResizeObserver
     const observer = Resize === undefined ? null : new Resize(resume)
-    if (observer !== null) {
-      if (primaryRef.current !== null) observer.observe(primaryRef.current)
-      if (catalogRef.current !== null) observer.observe(catalogRef.current)
-    }
+    if (observer !== null && popoverRef.current !== null) observer.observe(popoverRef.current)
     return () => {
       view?.removeEventListener('resize', resume)
       document.removeEventListener('scroll', resume, true)
       observer?.disconnect()
     }
-  }, [collapsed, copyVersion, level, needle, query])
+  }, [collapsed, copyVersion, open])
 
-  const choose = async (group: ModelGroup, model: ModelEntry) => {
+  const choose = async (group: ModelGroup, model: ModelEntry, alreadySelected: boolean) => {
     if (pendingKey !== null) return
+    if (alreadySelected) {
+      closeMenu(true)
+      return
+    }
     const epoch = ++selectionEpoch.current
     const key = `${group.id}/${model.id}`
     setPendingKey(key)
@@ -800,78 +608,15 @@ export function ModelPicker({
   }
 
   const onSeatHoverOpen = () => {
-    if (disabled || !preferences.modelHoverOpen || level !== 'closed' || closeTimer.current !== null) return
+    if (disabled || !preferences.modelHoverOpen || open || closeTimer.current !== null) return
     openTimer.current = setTimeout(() => {
       openTimer.current = null
-      openPrimary(true, 'none')
+      openMenu(true, 'none')
     }, 100)
   }
 
-  const onMoreHoverOpen = () => {
-    if (!preferences.modelHoverOpen) return
-    if (openTimer.current !== null) clearTimeout(openTimer.current)
-    cancelClose()
-    openTimer.current = setTimeout(() => {
-      openTimer.current = null
-      if (level === 'primary') openCatalog(false)
-    }, 100)
-  }
-
-  const foldCatalog = () => {
-    animateExitCard(catalogRef.current)
-    setLevel('primary')
-    setQuery('')
-    setFocusMode('none')
-  }
-
-  const onMoreHoverLeave = () => {
-    if (openTimer.current !== null) clearTimeout(openTimer.current)
-    openTimer.current = null
-    if (level !== 'catalog') return
-    if (subCloseTimer.current !== null) clearTimeout(subCloseTimer.current)
-    subCloseTimer.current = setTimeout(() => {
-      subCloseTimer.current = null
-      if (pointerNear(catalogRef.current) || catalogRef.current?.matches(':hover')) {
-        onMoreHoverLeave()
-        return
-      }
-      foldCatalog()
-    }, 150)
-  }
-
-  const searchKeyboard = (event: ReactKeyboardEvent<HTMLInputElement>) => {
-    if (event.nativeEvent.isComposing) return
-    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Home' && event.key !== 'End' && event.key !== 'Enter') return
-    if (catalogOptions.length === 0) return
-    const at = activeId === null ? -1 : catalogOptions.findIndex(option => option.id === activeId)
-    let next = at
-    if (event.key === 'ArrowDown') next = at < 0 ? 0 : Math.min(catalogOptions.length - 1, at + 1)
-    else if (event.key === 'ArrowUp') next = at <= 0 ? 0 : at - 1
-    else if (event.key === 'Home') next = 0
-    else if (event.key === 'End') next = catalogOptions.length - 1
-    if (event.key === 'Enter') {
-      event.preventDefault()
-      const option = catalogOptions[at < 0 ? 0 : at]
-      if (option !== undefined) void choose(option.group, option.model)
-      return
-    }
-    event.preventDefault()
-    const option = catalogOptions[next]
-    if (option === undefined) return
-    setActiveId(option.id)
-  }
-
-  const primaryKeyboard = (event: ReactKeyboardEvent<HTMLElement>) => {
+  const popoverKeyboard = (event: ReactKeyboardEvent<HTMLElement>) => {
     if (event.nativeEvent.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
-    const target = event.target
-    const ElementType = document.defaultView?.Element
-    const textEntry = ElementType !== undefined && target instanceof ElementType
-      && target.closest('input, textarea, select') !== null
-    if (event.key.length === 1 && event.key !== ' ' && !textEntry) {
-      event.preventDefault()
-      openCatalog(true, event.key)
-      return
-    }
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Home' && event.key !== 'End') return
     const buttons = optionButtons(layerRef.current)
     if (buttons.length === 0) return
@@ -930,16 +675,15 @@ export function ModelPicker({
   }
 
   const current = snapshot.currentEntry
-  const currentTag = current === null ? null : releaseTag(current.group.id, current.model)
   const triggerLabel = current === null ? words.select : current.model.name
   const ariaLabel = current === null
     ? words.select
-    : `${zh ? '选择模型，当前' : 'Select model, currently'} ${current.model.name}${currentTag === null ? '' : ` ${currentTag}`}`
+    : `${zh ? '选择模型，当前' : 'Select model, currently'} ${current.model.name}`
   const showLoading = snapshot.groups.length === 0 && (snapshot.phase === 'idle' || snapshot.phase === 'loading' || snapshot.phase === 'selecting')
   const showError = selectionError ?? snapshot.error
   const optionEntries = optionsSnapshot.entries
   const optionSessionId = optionsSnapshot.sessionId ?? snapshot.sessionId ?? ''
-  const showFooter = remaining.length > 0 || team.available || optionEntries.length > 0
+  const showFooter = team.available || optionEntries.length > 0
 
   useEffect(() => {
     if (!markBody) return
@@ -950,37 +694,6 @@ export function ModelPicker({
     }
   }, [current, document, markBody])
 
-  const renderGroup = (item: DisplayedGroup, index: number) => {
-    const isCollapsed = needle === '' && collapsed.has(item.group.id)
-    return (
-      <ProviderGroup
-        key={item.group.id}
-        base={base}
-        level="primary"
-        group={item.group}
-        label={item.label}
-        models={item.models}
-        current={current}
-        collapsed={isCollapsed}
-        language={languageValue}
-        copyLoaded={copy !== null}
-        preferences={preferences}
-        activeId={activeId}
-        pending={pendingKey !== null}
-        showRule={!(index === 0 && item.label === '')}
-        onToggle={() => {
-          resizeOnCommit.current = true
-          const next = new Set(collapsed)
-          if (next.has(item.group.id)) next.delete(item.group.id)
-          else next.add(item.group.id)
-          setCollapsed(next)
-        }}
-        onActivate={setActiveId}
-        onChoose={(group, model) => void choose(group, model)}
-      />
-    )
-  }
-
   return (
     <>
       <span ref={seatRef} className="dsc-model-seat" data-dsc-model-picker>
@@ -990,16 +703,16 @@ export function ModelPicker({
             type="button"
             className="dsc-model-trigger"
             aria-haspopup="dialog"
-            aria-expanded={level !== 'closed'}
-            aria-controls={level === 'catalog' ? catalogId : primaryId}
+            aria-expanded={open}
+            aria-controls={popoverId}
             aria-label={ariaLabel}
             title={current?.model.name ?? words.select}
             disabled={disabled}
             onMouseEnter={onSeatHoverOpen}
             onMouseLeave={scheduleClose}
             onClick={() => {
-              if (level === 'closed') {
-                openPrimary(false, 'none')
+              if (!open) {
+                openMenu(false, 'none')
                 return
               }
               if (openedByHover.current) {
@@ -1009,21 +722,9 @@ export function ModelPicker({
               closeMenu(true)
             }}
             onKeyDown={event => {
-              if (
-                level === 'closed'
-                && event.key.length === 1
-                && !event.ctrlKey
-                && !event.metaKey
-                && !event.altKey
-                && !event.nativeEvent.isComposing
-              ) {
-                event.preventDefault()
-                openCatalog(true, event.key)
-                return
-              }
               if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                 event.preventDefault()
-                if (level === 'closed') openPrimary(false, 'first')
+                if (!open) openMenu(false, event.key === 'ArrowUp' ? 'last' : 'first')
                 else {
                   const buttons = optionButtons(layerRef.current)
                   ;(event.key === 'ArrowDown' ? buttons[0] : buttons[buttons.length - 1])?.focus()
@@ -1036,118 +737,56 @@ export function ModelPicker({
               text={triggerLabel}
               loading={current === null}
             />
-            {currentTag === null ? null : <span className="dsc-model-tag">{currentTag}</span>}
           </button>
         </span>
         {effort === undefined || !preferences.effortEnabled ? null : <EffortSlider port={effort} language={languageValue} />}
         {showError === null ? null : <span className="dsc-sr-only" role="alert">{showError}</span>}
       </span>
 
-      {level === 'closed' ? null : createPortal(
-        <div ref={layerRef} className="dsc-model-layer" onKeyDown={primaryKeyboard}>
+      {!open ? null : createPortal(
+        <div ref={layerRef} className="dsc-model-layer" onKeyDown={popoverKeyboard}>
           <div
-            ref={primaryRef}
-            id={primaryId}
-            className="dsc-model-popover dsc-model-popover-primary"
+            ref={popoverRef}
+            id={popoverId}
+            className="dsc-model-popover"
             role="dialog"
             aria-label={words.select}
             aria-busy={pendingKey !== null || undefined}
-            style={{ left: positions.primary.left, top: positions.primary.top }}
+            style={{ left: cardPosition.left, top: cardPosition.top }}
             onMouseEnter={cancelClose}
-            onMouseOver={event => {
-              if (level !== 'catalog') return
-              const searchInput = searchRef.current?.input ?? null
-              if (searchInput !== null && document.activeElement === searchInput) return
-              const target = event.target
-              const ElementType = document.defaultView?.Element
-              if (ElementType !== undefined && target instanceof ElementType && target.closest('.dsc-model-more') !== null) {
-                if (subCloseTimer.current !== null) clearTimeout(subCloseTimer.current)
-                subCloseTimer.current = null
-                return
-              }
-              onMoreHoverLeave()
-            }}
             onMouseLeave={scheduleClose}
           >
             <div className="dsc-model-body">
               {showError === null ? null : <div className="dsc-model-error" role="alert">{showError}</div>}
               {showLoading ? <div className="dsc-model-status">{words.loading}</div> : null}
-              {!showLoading && snapshot.groups.length === 0 ? <div className="dsc-model-status">{words.empty}</div> : null}
-              {!showLoading ? sortedGroups.map(renderGroup) : null}
-              {outside === null ? null : (() => {
-                const outsideHeadingId = `${base}-outside-heading-${encodeURIComponent(outside.group.id)}`
-                const outsideLabel = outside.group.id === 'deepseek-official'
-                  ? ''
-                  : modelGroupName(outside.group.id, outside.group.name, zh)
-                const outsideRowId = modelOptionId(base, 'primary', outside.group.id, outside.model.id)
-                return (
-                  <section
-                    className="dsc-model-group"
-                    data-provider-group={outside.group.id}
-                    aria-labelledby={outsideLabel === '' ? undefined : outsideHeadingId}
-                  >
-                    {outsideLabel === '' ? null : (
-                      <div className="dsc-model-rule dsc-model-rule-titled">
-                        <span id={outsideHeadingId} className="dsc-model-rule-name">
-                          {outsideLabel}
-                        </span>
-                      </div>
-                    )}
-                    <div
-                      id={groupListId(base, 'primary', outside.group.id)}
-                      className="dsc-model-group-list"
-                      role="listbox"
-                      aria-multiselectable="false"
-                      aria-labelledby={outsideLabel === '' ? undefined : outsideHeadingId}
-                      aria-label={outsideLabel === '' ? outside.group.name : undefined}
-                    >
-                      <ModelRow
-                        id={outsideRowId}
-                        group={outside.group}
-                        model={outside.model}
-                        selected
-                        active={activeId === outsideRowId}
-                        language={languageValue}
-                        copyLoaded={copy !== null}
-                        showDescription={preferences.modelDescriptions}
-                        showRates={preferences.modelRateBadges}
-                        tabIndex={0}
-                        disabled={pendingKey !== null}
-                        onFocus={() => setActiveId(outsideRowId)}
-                        onChoose={() => closeMenu(true)}
-                      />
-                    </div>
-                  </section>
-                )
-              })()}
+              {!showLoading && sortedGroups.length === 0 ? <div className="dsc-model-status">{words.empty}</div> : null}
+              {!showLoading ? sortedGroups.map(item => (
+                <ProviderGroup
+                  key={item.group.id}
+                  base={base}
+                  group={item.group}
+                  label={item.label}
+                  models={item.models}
+                  current={current}
+                  collapsed={collapsed.has(item.group.id)}
+                  language={languageValue}
+                  copyLoaded={copy !== null}
+                  preferences={preferences}
+                  activeId={activeId}
+                  pending={pendingKey !== null}
+                  onToggle={() => {
+                    const next = new Set(collapsed)
+                    if (next.has(item.group.id)) next.delete(item.group.id)
+                    else next.add(item.group.id)
+                    setCollapsed(next)
+                  }}
+                  onActivate={setActiveId}
+                  onChoose={(group, model, selected) => void choose(group, model, selected)}
+                />
+              )) : null}
             </div>
             {showFooter ? (
               <div className="dsc-model-footer">
-                <div className="dsc-model-divider" role="separator" />
-                {remaining.length > 0 ? (
-                  <button
-                    type="button"
-                    className="dsc-model-more"
-                    aria-haspopup="dialog"
-                    aria-expanded={level === 'catalog'}
-                    aria-controls={catalogId}
-                    onMouseEnter={onMoreHoverOpen}
-                    onMouseLeave={onMoreHoverLeave}
-                    onClick={() => {
-                      if (level === 'catalog') {
-                        foldCatalog()
-                        triggerRef.current?.focus()
-                      } else {
-                        openCatalog(true)
-                      }
-                    }}
-                  >
-                    <span>{words.more}</span>
-                    <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M6 4l4 4-4 4" />
-                    </svg>
-                  </button>
-                ) : null}
                 {team.available ? (
                   <div
                     className="dsc-model-team"
@@ -1164,10 +803,10 @@ export function ModelPicker({
                           aria-label={words.teamInfo}
                           onClick={event => event.stopPropagation()}
                         >
-                          <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                            <circle cx="8" cy="8" r="6.2" />
-                            <path d="M8 7.2v3.6" />
-                            <circle cx="8" cy="5.1" r=".35" fill="currentColor" stroke="none" />
+                          <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <circle cx="8" cy="8" r="6" />
+                            <path d="M8 7.4v3.2" />
+                            <circle cx="8" cy="5.2" r="0.45" fill="currentColor" stroke="none" />
                           </svg>
                         </button>
                       </FloatingTooltip>
@@ -1203,74 +842,6 @@ export function ModelPicker({
               </div>
             ) : null}
           </div>
-
-          {level === 'catalog' ? (
-            <div
-              ref={catalogRef}
-              id={catalogId}
-              className="dsc-model-popover dsc-model-popover-catalog"
-              role="dialog"
-              aria-label={words.more}
-              style={{
-                left: positions.catalog?.left ?? positions.primary.left,
-                top: positions.catalog?.top ?? positions.primary.top,
-              }}
-              onMouseEnter={cancelClose}
-              onMouseLeave={scheduleClose}
-            >
-              <SearchField
-                ref={searchRef}
-                id={searchId}
-                query={query}
-                placeholder={words.search}
-                clearLabel={words.clearSearch}
-                ariaControls={catalogDisplay.map(item => groupListId(base, 'catalog', item.group.id)).join(' ')}
-                activeDescendant={activeId ?? undefined}
-                onChange={event => {
-                  resizeOnCommit.current = true
-                  setQuery(event.target.value)
-                  setSelectionError(null)
-                }}
-                onClear={() => {
-                  resizeOnCommit.current = true
-                  setQuery('')
-                  setActiveId(null)
-                  setSelectionError(null)
-                }}
-                onKeyDown={searchKeyboard}
-              />
-              <div className="dsc-model-scroll">
-                {catalogOptions.length === 0 ? (
-                  <div className="dsc-model-status">{needle === '' ? words.empty : words.noMatches}</div>
-                ) : catalogDisplay.map(item => (
-                  <ProviderGroup
-                    key={item.group.id}
-                    base={base}
-                    level="catalog"
-                    group={item.group}
-                    label={item.label}
-                    models={item.models}
-                    current={current}
-                    collapsed={needle === '' && collapsed.has(item.group.id)}
-                    language={languageValue}
-                    copyLoaded={copy !== null}
-                    preferences={preferences}
-                    activeId={activeId}
-                    pending={pendingKey !== null}
-                    onToggle={() => {
-                      resizeOnCommit.current = true
-                      const next = new Set(collapsed)
-                      if (next.has(item.group.id)) next.delete(item.group.id)
-                      else next.add(item.group.id)
-                      setCollapsed(next)
-                    }}
-                    onActivate={setActiveId}
-                    onChoose={(group, model) => void choose(group, model)}
-                  />
-                ))}
-              </div>
-            </div>
-          ) : null}
         </div>,
         document.body,
       )}

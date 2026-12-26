@@ -197,7 +197,7 @@ async function mountPicker(options: {
   return dispose
 }
 
-test('model picker replaces the host seat, selects a model, and restores the native seat', async () => {
+test('model picker replaces the host seat, selects a model without descriptions or 1017 tag, and restores native seat', async () => {
   const document = createDocument()
   const harness = createHarness()
   const state = createPort([official], { provider: 'deepseek-official', model: 'deepseek-flash' })
@@ -209,6 +209,8 @@ test('model picker replaces the host seat, selects a model, and restores the nat
   const trigger = document.querySelector<HTMLButtonElement>('.dsc-model-trigger')
   assert.ok(trigger)
   assert.equal(trigger.querySelector('.dsc-model-trigger-label')?.textContent, 'DeepSeek V4.1 Flash')
+  assert.equal(trigger.querySelector('.dsc-model-tag'), null)
+  assert.doesNotMatch(trigger.textContent ?? '', /1017/u)
   assert.ok(document.querySelector('style[data-dsc-model-style]'))
 
   await act(async () => trigger.click())
@@ -216,8 +218,10 @@ test('model picker replaces the host seat, selects a model, and restores the nat
   const rows = [...document.querySelectorAll<HTMLButtonElement>('.dsc-model-row')]
   assert.equal(rows.length, 2)
   assert.equal(rows[0]?.getAttribute('aria-selected'), 'true')
-  assert.match(rows[0]?.textContent ?? '', /The fast one\./u)
-  assert.match(rows[1]?.textContent ?? '', /The deeper one\./u)
+  assert.equal(document.querySelector('.dsc-model-desc'), null)
+  assert.equal(document.querySelector('.dsc-model-tag'), null)
+  assert.equal(rows[0]?.textContent, 'DeepSeek V4.1 Flash')
+  assert.equal(rows[1]?.textContent, 'DeepSeek V4 Pro')
 
   await act(async () => rows[1]?.click())
   assert.deepEqual(state.selections, [{ provider: 'deepseek-official', model: 'deepseek-pro' }])
@@ -242,63 +246,33 @@ test('a missing model host leaves the native picker visible', async () => {
   harness.dispose()
 })
 
-test('quick providers join the first level while the rest stay behind More models', async () => {
+test('all provider groups render directly in one popover without search or a second catalog card', async () => {
   const document = createDocument()
   const harness = createHarness()
-  const state = createPort([official, zai], { provider: 'deepseek-official', model: 'deepseek-flash' })
-  const settings = createSettings({ quickProviders: ['zai'] })
-  await mountPicker({ document, harness, port: state.port, settings: settings.port })
-  const trigger = document.querySelector<HTMLButtonElement>('.dsc-model-trigger')
-  assert.ok(trigger)
-  await act(async () => trigger.click())
-  assert.equal(document.querySelectorAll('.dsc-model-row').length, 3)
-  assert.equal(document.querySelectorAll('.dsc-model-more').length, 0)
-  harness.dispose()
-})
-
-test('More models opens the catalog, filters it, and resets its query on close', async () => {
-  const document = createDocument()
-  const harness = createHarness()
-  const state = createPort([official, zai], { provider: 'deepseek-official', model: 'deepseek-flash' })
+  const state = createPort([zai, official], { provider: 'zai', model: 'glm-5.3' })
   await mountPicker({ document, harness, port: state.port })
   const trigger = document.querySelector<HTMLButtonElement>('.dsc-model-trigger')
   assert.ok(trigger)
   await act(async () => trigger.click())
-  const more = document.querySelector<HTMLButtonElement>('.dsc-model-more')
-  assert.ok(more)
-  await act(async () => {
-    more.click()
-    await new Promise(resolve => setTimeout(resolve, 0))
-  })
-  const search = document.querySelector<HTMLInputElement>('.dsc-model-search input')
-  assert.ok(search)
-  assert.equal(document.activeElement === search, true)
-  assert.equal(document.querySelectorAll('.dsc-model-popover').length, 2)
-  const catalogRows = () => [...document.querySelectorAll<HTMLButtonElement>('.dsc-model-popover-catalog .dsc-model-row')]
-  assert.equal(catalogRows().length, 1)
 
-  const { Simulate } = await import('react-dom/test-utils')
-  await act(async () => Simulate.change(search, { target: { value: 'glm' } } as never))
-  assert.deepEqual(catalogRows().map(row => row.textContent), ['GLM-5.3'])
+  assert.equal(document.querySelectorAll('.dsc-model-popover').length, 1)
+  assert.equal(document.querySelector('.dsc-model-more'), null)
+  assert.equal(document.querySelector('.dsc-model-search'), null)
+  assert.equal(document.querySelector('.dsc-model-popover-catalog'), null)
 
-  await act(async () => {
-    document.dispatchEvent(new document.defaultView!.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-  })
-  assert.equal(document.querySelector<HTMLInputElement>('.dsc-model-search input')?.value, '')
-  assert.ok(document.querySelector('.dsc-model-search input'))
-  await act(async () => {
-    document.dispatchEvent(new document.defaultView!.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-  })
+  const groups = [...document.querySelectorAll<HTMLElement>('.dsc-model-group')]
+  assert.deepEqual(groups.map(group => group.getAttribute('data-provider-group')), ['deepseek-official', 'zai'])
+
+  const rows = [...document.querySelectorAll<HTMLButtonElement>('.dsc-model-row')]
+  assert.equal(rows.length, 3)
+  const selectedRow = document.querySelector<HTMLButtonElement>('[data-provider="zai"][data-model="glm-5.3"]')
+  assert.ok(selectedRow)
+  assert.equal(selectedRow.getAttribute('aria-selected'), 'true')
+
+  // Re-clicking the active model closes without firing a redundant select.
+  await act(async () => selectedRow.click())
   assert.equal(document.querySelector('.dsc-model-popover'), null)
-
-  await act(async () => trigger.click())
-  const reopenedMore = document.querySelector<HTMLButtonElement>('.dsc-model-more')
-  assert.ok(reopenedMore)
-  await act(async () => {
-    reopenedMore.click()
-    await new Promise(resolve => setTimeout(resolve, 0))
-  })
-  assert.equal(document.querySelector<HTMLInputElement>('.dsc-model-search input')?.value, '')
+  assert.equal(state.selections.length, 0)
   harness.dispose()
 })
 
@@ -321,170 +295,47 @@ test('hover opens after 100 ms, keeps a close grace period, and never steals foc
 
   await act(async () => Simulate.mouseEnter(trigger))
   await act(async () => new Promise(resolve => setTimeout(resolve, 60)))
-  assert.equal(document.querySelector('.dsc-model-popover-primary'), null)
+  assert.equal(document.querySelector('.dsc-model-popover'), null)
   await act(async () => new Promise(resolve => setTimeout(resolve, 60)))
-  assert.ok(document.querySelector('.dsc-model-popover-primary'))
+  assert.ok(document.querySelector('.dsc-model-popover'))
   assert.equal(document.activeElement, outside)
 
-  const more = document.querySelector<HTMLButtonElement>('.dsc-model-more')
-  assert.ok(more)
-  await act(async () => Simulate.mouseEnter(more))
-  await act(async () => new Promise(resolve => setTimeout(resolve, 110)))
-  assert.ok(document.querySelector('.dsc-model-popover-catalog'))
-  assert.equal(document.activeElement, outside)
-
-  await act(async () => Simulate.mouseLeave(more))
+  await act(async () => Simulate.mouseLeave(trigger))
+  await act(async () => new Promise(resolve => setTimeout(resolve, 80)))
+  assert.ok(document.querySelector('.dsc-model-popover'))
   await act(async () => new Promise(resolve => setTimeout(resolve, 100)))
-  assert.ok(document.querySelector('.dsc-model-popover-catalog'))
-  await act(async () => new Promise(resolve => setTimeout(resolve, 70)))
-  assert.equal(document.querySelector('.dsc-model-popover-catalog'), null)
+  assert.equal(document.querySelector('.dsc-model-popover'), null)
   assert.equal(document.activeElement, outside)
   harness.dispose()
 })
 
-test('search changes travel the catalog card over 300 ms', async () => {
+test('Escape closes the menu unless IME composition is active', async () => {
   const document = createDocument()
   const harness = createHarness()
   const state = createPort([official, zai], { provider: 'deepseek-official', model: 'deepseek-flash' })
-  const cardAnimations: { frames: Keyframe[]; options: KeyframeAnimationOptions; playState: AnimationPlayState; cancel(): void }[] = []
-  const proto = document.defaultView!.Element.prototype as Element & {
-    animate?: (frames: Keyframe[], options: number | KeyframeAnimationOptions) => Animation
-  }
-  proto.getBoundingClientRect = function () {
-    const rows = this.querySelectorAll?.('.dsc-model-row').length ?? 0
-    const height = this.classList?.contains('dsc-model-popover') === true ? 34 + rows * 30 : 27
-    return {
-      x: 0,
-      y: 0,
-      top: 0,
-      right: 320,
-      bottom: height,
-      left: 0,
-      width: 320,
-      height,
-      toJSON: () => ({}),
-    } as DOMRect
-  }
-  proto.animate = function (frames: Keyframe[], options: number | KeyframeAnimationOptions) {
-    const animation = {
-      frames,
-      options: typeof options === 'number' ? { duration: options } : options,
-      playState: 'running' as AnimationPlayState,
-      onfinish: null as Animation['onfinish'],
-      cancel() {
-        this.playState = 'idle'
-      },
-    }
-    cardAnimations.push(animation)
-    return animation as unknown as Animation
-  }
-
   await mountPicker({ document, harness, port: state.port })
   const trigger = document.querySelector<HTMLButtonElement>('.dsc-model-trigger')
   assert.ok(trigger)
   await act(async () => trigger.click())
-  const more = document.querySelector<HTMLButtonElement>('.dsc-model-more')
-  assert.ok(more)
-  await act(async () => more.click())
-  await act(async () => new Promise(resolve => setTimeout(resolve, 0)))
-  const search = document.querySelector<HTMLInputElement>('.dsc-model-search input')
-  assert.ok(search)
-  const { Simulate } = await import('react-dom/test-utils')
-  await act(async () => Simulate.change(search, { target: { value: 'zzzz' } } as never))
-
-  assert.equal(cardAnimations.length, 1)
-  assert.equal(cardAnimations[0]?.options.duration, 300)
-  assert.match(String(cardAnimations[0]?.frames[0]?.height), /^\d+(?:\.\d+)?px$/)
-  assert.match(String(cardAnimations[0]?.frames[1]?.height), /^\d+(?:\.\d+)?px$/)
-  harness.dispose()
-})
-
-test('the two-card gap counts as inside and IME composition does not trigger list keys', async () => {
-  const document = createDocument()
-  const harness = createHarness()
-  const state = createPort([official, zai], { provider: 'deepseek-official', model: 'deepseek-flash' })
-  const proto = document.defaultView!.Element.prototype
-  proto.getBoundingClientRect = function () {
-    const catalog = this.classList?.contains('dsc-model-popover-catalog') === true
-    return {
-      x: catalog ? 210 : 100,
-      y: catalog ? 50 : 50,
-      top: 50,
-      right: catalog ? 300 : 200,
-      bottom: 200,
-      left: catalog ? 210 : 100,
-      width: catalog ? 90 : 100,
-      height: 150,
-      toJSON: () => ({}),
-    } as DOMRect
-  }
-  await mountPicker({ document, harness, port: state.port })
-  const { Simulate } = await import('react-dom/test-utils')
-  const trigger = document.querySelector<HTMLButtonElement>('.dsc-model-trigger')
-  assert.ok(trigger)
-  await act(async () => trigger.click())
-  const more = document.querySelector<HTMLButtonElement>('.dsc-model-more')
-  assert.ok(more)
-  await act(async () => {
-    more.click()
-    await new Promise(resolve => setTimeout(resolve, 0))
-  })
-  const search = document.querySelector<HTMLInputElement>('.dsc-model-search input')
-  const primary = document.querySelector<HTMLElement>('.dsc-model-popover-primary')
-  assert.ok(search)
-  assert.ok(primary)
+  assert.ok(document.querySelector('.dsc-model-popover'))
 
   await act(async () => {
-    search.dispatchEvent(new document.defaultView!.MouseEvent('pointermove', {
+    document.dispatchEvent(new document.defaultView!.KeyboardEvent('keydown', {
       bubbles: true,
-      clientX: 205,
-      clientY: 100,
-    }))
-    Simulate.mouseLeave(more)
-  })
-  await act(async () => new Promise(resolve => setTimeout(resolve, 220)))
-  assert.ok(document.querySelector('.dsc-model-popover-catalog'), 'the pointer still sits in the gap')
-
-  await act(async () => {
-    search.dispatchEvent(new document.defaultView!.KeyboardEvent('keydown', {
-      bubbles: true,
-      key: 'Enter',
+      key: 'Escape',
       isComposing: true,
     }))
-    await Promise.resolve()
   })
-  assert.deepEqual(state.selections, [])
-  assert.ok(document.querySelector('.dsc-model-popover-catalog'))
+  assert.ok(document.querySelector('.dsc-model-popover'))
 
   await act(async () => {
-    search.dispatchEvent(new document.defaultView!.MouseEvent('pointermove', {
+    document.dispatchEvent(new document.defaultView!.KeyboardEvent('keydown', {
       bubbles: true,
-      clientX: 600,
-      clientY: 400,
+      key: 'Escape',
     }))
-    Simulate.mouseLeave(primary)
   })
-  await act(async () => new Promise(resolve => setTimeout(resolve, 180)))
-  assert.equal(document.querySelector('.dsc-model-popover-catalog'), null)
-  assert.ok(document.querySelector('.dsc-model-popover-primary'))
-  harness.dispose()
-})
-
-test('typing a printable character on the first level opens the search with that character', async () => {
-  const document = createDocument()
-  const harness = createHarness()
-  const state = createPort([official, zai], { provider: 'deepseek-official', model: 'deepseek-flash' })
-  await mountPicker({ document, harness, port: state.port })
-  const trigger = document.querySelector<HTMLButtonElement>('.dsc-model-trigger')
-  assert.ok(trigger)
-  await act(async () => trigger.click())
-  const row = document.querySelector<HTMLButtonElement>('.dsc-model-row')
-  assert.ok(row)
-  await act(async () => {
-    row.dispatchEvent(new document.defaultView!.KeyboardEvent('keydown', { key: 'g', bubbles: true }))
-    await new Promise(resolve => setTimeout(resolve, 0))
-  })
-  assert.equal(document.querySelector<HTMLInputElement>('.dsc-model-search input')?.value, 'g')
+  assert.equal(document.querySelector('.dsc-model-popover'), null)
+  assert.equal(document.activeElement, trigger)
   harness.dispose()
 })
 
@@ -492,8 +343,7 @@ test('provider groups collapse and reopen only while the picker stays open', asy
   const document = createDocument()
   const harness = createHarness()
   const state = createPort([official, zai], { provider: 'deepseek-official', model: 'deepseek-flash' })
-  const settings = createSettings({ quickProviders: ['zai'] })
-  await mountPicker({ document, harness, port: state.port, settings: settings.port })
+  await mountPicker({ document, harness, port: state.port })
   const trigger = document.querySelector<HTMLButtonElement>('.dsc-model-trigger')
   assert.ok(trigger)
   await act(async () => trigger.click())
@@ -502,6 +352,12 @@ test('provider groups collapse and reopen only while the picker stays open', asy
   assert.equal(toggle.getAttribute('aria-expanded'), 'true')
   await act(async () => toggle.click())
   assert.equal(toggle.getAttribute('aria-expanded'), 'false')
+  assert.equal(document.querySelectorAll('.dsc-model-row').length, 1)
+
+  await act(async () => trigger.click())
+  assert.equal(document.querySelector('.dsc-model-popover'), null)
+  await act(async () => trigger.click())
+  assert.equal(document.querySelectorAll('.dsc-model-row').length, 3)
   harness.dispose()
 })
 
@@ -611,7 +467,7 @@ test('the trigger announces the complete model name', async () => {
   harness.dispose()
 })
 
-test('a matching peak-rate profile renders a live badge on both menu levels', async () => {
+test('a matching peak-rate profile renders a live inline badge', async () => {
   const document = createDocument()
   const harness = createHarness()
   const profile = {
@@ -642,7 +498,7 @@ test('a matching peak-rate profile renders a live badge on both menu levels', as
   const trigger = document.querySelector<HTMLButtonElement>('.dsc-model-trigger')
   assert.ok(trigger)
   await act(async () => trigger.click())
-  const rate = document.querySelector<HTMLElement>('.dsc-model-popover-primary .dsc-model-rate')
+  const rate = document.querySelector<HTMLElement>('.dsc-model-popover .dsc-model-rate')
   assert.ok(rate)
   assert.equal(rate.getAttribute('role'), 'img')
   assert.match(rate.getAttribute('aria-label') ?? '', /Peak rate|Off-peak rate|Promotion/)
@@ -650,7 +506,7 @@ test('a matching peak-rate profile renders a live badge on both menu levels', as
   stopRateCatalog()
 })
 
-test('brand-claimed rows receive data-brand and drop subtitles on unclaimed models once rules load', async () => {
+test('brand-claimed rows render symbol-only marks and plain text names without descriptions or wordmark SVGs', async () => {
   const document = createDocument()
   const harness = createHarness()
   Object.assign(globalThis, {
@@ -690,7 +546,7 @@ test('brand-claimed rows receive data-brand and drop subtitles on unclaimed mode
     document,
     harness,
     port: state.port,
-    settings: createSettings({ quickProviders: ['custom-gateway'] }).port,
+    settings: createSettings().port,
   })
   const trigger = document.querySelector<HTMLButtonElement>('.dsc-model-trigger')
   assert.ok(trigger)
@@ -700,12 +556,17 @@ test('brand-claimed rows receive data-brand and drop subtitles on unclaimed mode
   assert.ok(claimedRow)
   assert.ok(unclaimedRow)
   assert.equal(claimedRow.getAttribute('data-brand'), 'deepseek')
-  assert.equal(claimedRow.querySelector('.dsc-model-anonymous'), null)
-  assert.equal(claimedRow.querySelector('.dsc-model-desc')?.textContent, 'Tier flash line')
+  assert.equal(claimedRow.querySelector('.dsc-model-mark-anonymous'), null)
+  assert.ok(claimedRow.querySelector('.dsc-model-mark svg'))
+  assert.equal(claimedRow.querySelector('.dsh-combine-text'), null)
+  assert.equal(claimedRow.querySelector('.dsc-model-desc'), null)
+  assert.equal(claimedRow.querySelector('.dsc-model-name')?.textContent, 'DeepSeek V4.1 Flash')
+  assert.equal(claimedRow.textContent, 'DeepSeek V4.1 Flash')
+
   assert.equal(unclaimedRow.getAttribute('data-brand'), null)
   assert.equal(unclaimedRow.querySelector('.dsc-model-desc'), null)
-  assert.ok(unclaimedRow.querySelector('.dsc-model-anonymous svg'))
-  assert.equal(unclaimedRow.querySelector('.dsc-model-name')?.getAttribute('aria-label'), 'Custom Flash')
+  assert.ok(unclaimedRow.querySelector('.dsc-model-mark-anonymous svg'))
+  assert.equal(unclaimedRow.querySelector('.dsc-model-name')?.textContent, 'Custom Flash')
   assert.equal(unclaimedRow.textContent, 'Custom Flash')
   harness.dispose()
   stopModelCopy()
@@ -856,7 +717,7 @@ test('FloatingTooltip appears on RateBadge hover and closes on leave', async () 
   stopRateCatalog()
 })
 
-test('SwappingLabel preserves single trigger textContent across switches and SearchField clear keeps focus', async () => {
+test('SwappingLabel preserves single trigger textContent across model switches', async () => {
   const document = createDocument()
   const harness = createHarness()
   const state = createPort([official, zai], { provider: 'deepseek-official', model: 'deepseek-flash' })
@@ -872,58 +733,9 @@ test('SwappingLabel preserves single trigger textContent across switches and Sea
   assert.equal(trigger.querySelector('.dsc-model-trigger-label')?.textContent, 'DeepSeek V4 Pro')
 
   await act(async () => trigger.click())
-  const more = document.querySelector<HTMLButtonElement>('.dsc-model-more')
-  assert.ok(more)
-  await act(async () => {
-    more.click()
-    await new Promise(resolve => setTimeout(resolve, 0))
-  })
-  const search = document.querySelector<HTMLInputElement>('.dsc-model-search-input')
-  assert.ok(search)
-  const { Simulate } = await import('react-dom/test-utils')
-  await act(async () => Simulate.change(search, { target: { value: 'glm' } } as never))
-  assert.equal(search.value, 'glm')
-  const clear = document.querySelector<HTMLButtonElement>('.dsc-model-search-clear')
-  assert.ok(clear)
-  await act(async () => clear.click())
-  assert.equal(search.value, '')
-  assert.equal(document.activeElement, search)
-  harness.dispose()
-})
-
-test('opening Level 2 preserves Level-1 descriptions and the single-rule outside provider row', async () => {
-  const document = createDocument()
-  const harness = createHarness()
-  const state = createPort([official, zai], { provider: 'zai', model: 'glm-5.3' })
-  await mountPicker({ document, harness, port: state.port })
-  const trigger = document.querySelector<HTMLButtonElement>('.dsc-model-trigger')
-  assert.ok(trigger)
-  await act(async () => trigger.click())
-
-  const primary = document.querySelector<HTMLElement>('.dsc-model-popover-primary')
-  assert.ok(primary)
-  assert.equal(primary.querySelectorAll('.dsc-model-rule').length, 1)
-  assert.equal(primary.querySelector('.dsc-model-rule-name')?.textContent, 'Z.ai')
-  assert.equal(primary.querySelectorAll('.dsc-model-desc').length, 2)
-  const zaiRow = primary.querySelector<HTMLButtonElement>('[data-provider="zai"][data-model="glm-5.3"]')
-  assert.ok(zaiRow)
-
-  const more = document.querySelector<HTMLButtonElement>('.dsc-model-more')
-  assert.ok(more)
-  await act(async () => {
-    more.click()
-    await new Promise(resolve => setTimeout(resolve, 0))
-  })
-
-  assert.ok(document.querySelector('.dsc-model-popover-catalog'))
-  assert.equal(primary.querySelectorAll('.dsc-model-desc').length, 2)
-  assert.ok(primary.querySelector('[data-provider="zai"][data-model="glm-5.3"]'))
-  assert.equal(primary.querySelectorAll('.dsc-model-rule').length, 1)
-
-  await act(async () => {
-    primary.querySelector<HTMLButtonElement>('[data-provider="zai"][data-model="glm-5.3"]')?.click()
-  })
-  assert.equal(document.querySelector('.dsc-model-popover'), null)
-  assert.equal(state.selections.length, 0)
+  const glmRow = document.querySelector<HTMLButtonElement>('[data-provider="zai"][data-model="glm-5.3"]')
+  assert.ok(glmRow)
+  await act(async () => glmRow.click())
+  assert.equal(trigger.querySelector('.dsc-model-trigger-label')?.textContent, 'GLM-5.3')
   harness.dispose()
 })

@@ -278,7 +278,7 @@ test('settings page is a flat text-only list without decorative chrome', async (
   })
 
   const switches = document.querySelectorAll('[data-dsc-settings] [role="switch"]')
-  assert.equal(switches.length, 1 + FEATURE_TOGGLES.length + 3)
+  assert.equal(switches.length, 1 + FEATURE_TOGGLES.length + 2)
   for (const toggle of switches) assert.ok(toggle.classList.contains('dsc-toggle'))
   const titles = Array.from(document.querySelectorAll('.dsc-settings-group-title')).map(title => title.textContent)
   assert.deepEqual(titles, FEATURE_GROUPS.map(group => group.label))
@@ -296,7 +296,7 @@ test('settings page is a flat text-only list without decorative chrome', async (
   assert.ok(modelRow)
   assert.ok(nested)
   assert.equal(modelRow.nextElementSibling, nested)
-  assert.equal(nested.querySelectorAll('.dsc-settings-row').length, 5)
+  assert.equal(nested.querySelectorAll('.dsc-settings-row').length, 3)
   await act(async () => {
     composerSection.querySelector<HTMLButtonElement>('#dsc-feature-composer-model')?.click()
   })
@@ -353,7 +353,7 @@ test('every settings control has an accessible name', async () => {
   harness.dispose()
 })
 
-test('model settings choose quick providers and edit a custom order', async () => {
+test('model settings omit removed description and quick-provider controls and edit a custom order', async () => {
   const document = createDocument()
   const harness = createHarness()
   const settings = createSettingsPort()
@@ -406,13 +406,9 @@ test('model settings choose quick providers and edit a custom order', async () =
     })
   })
 
-  const quick = document.querySelector<HTMLButtonElement>('button.dsc-settings-select')
-  assert.ok(quick)
-  await act(async () => quick.click())
-  const provider = document.querySelector<HTMLButtonElement>('.dsc-settings-provider')
-  assert.ok(provider)
-  await act(async () => provider.click())
-  assert.deepEqual(settings.writes.at(-1), { quickProviders: ['zai'] })
+  const nested = document.querySelector<HTMLElement>('[data-dsc-model-settings]')
+  assert.ok(nested)
+  assert.doesNotMatch(nested.textContent ?? '', /Model descriptions|模型描述|Quick providers|快捷供应商/)
 
   const edit = [...document.querySelectorAll<HTMLButtonElement>('button')]
     .find(button => button.textContent?.includes('Edit order') === true)

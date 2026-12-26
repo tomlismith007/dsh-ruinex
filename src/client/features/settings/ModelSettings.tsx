@@ -1,7 +1,6 @@
 import {
   useEffect,
   useId,
-  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -16,7 +15,6 @@ import {
   MODEL_ORDER_ID,
   MODEL_ORDER_ROWS_MAX,
   MODEL_ORDERS,
-  QUICK_PROVIDERS_MAX,
 } from '../../contracts/settings.ts'
 import { modelComparator, modelGroupName } from '../../shared/model-catalog.ts'
 import { Row, Toggle } from '../../ui/controls.tsx'
@@ -74,133 +72,6 @@ function allOrderedModels(
     return [{ key: row, provider: row.split('/')[0] ?? row, model: row.split('/').slice(1).join('/'), label: row, known: false }]
   })
   return [...ordered, ...byKey.values()].slice(0, MODEL_ORDER_ROWS_MAX)
-}
-
-function QuickProvidersDialog(props: {
-  readonly document: Document
-  readonly trigger: HTMLElement | null
-  readonly groups: readonly ModelGroup[]
-  readonly chosen: readonly string[]
-  readonly zh: boolean
-  readonly onChange: (next: string[]) => void
-  readonly onClose: () => void
-}) {
-  const panel = useRef<HTMLDivElement>(null)
-  const firstProvider = useRef<HTMLButtonElement>(null)
-  const [position, setPosition] = useState({ left: 8, top: 8 })
-  const [chosen, setChosen] = useState<readonly string[]>(props.chosen)
-  const leadId = props.groups.find(group => group.id === 'deepseek-official' && group.models.length > 0)?.id
-    ?? props.groups.find(group => group.id === 'deepseek-account' && group.models.length > 0)?.id
-  const providers = props.groups.filter(group => group.models.length > 0 && group.id !== leadId && group.id !== 'deepseek-official')
-  const known = new Set(providers.map(group => group.id))
-  const stale = chosen.filter(id => id !== leadId && id !== 'deepseek-official' && !known.has(id))
-
-  useEffect(() => setChosen(props.chosen), [props.chosen])
-  useEffect(() => firstProvider.current?.focus(), [])
-
-  useEffect(() => {
-    const onPointer = (event: PointerEvent) => {
-      const target = event.target
-      const NodeType = props.document.defaultView?.Node
-      if (NodeType === undefined || !(target instanceof NodeType)) return
-      if (panel.current?.contains(target) === true || props.trigger?.contains(target) === true) return
-      props.onClose()
-    }
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      event.preventDefault()
-      props.onClose()
-      props.trigger?.focus()
-    }
-    props.document.addEventListener('pointerdown', onPointer, true)
-    props.document.addEventListener('keydown', onKey, true)
-    return () => {
-      props.document.removeEventListener('pointerdown', onPointer, true)
-      props.document.removeEventListener('keydown', onKey, true)
-    }
-  }, [props.document, props.onClose, props.trigger])
-
-  useLayoutEffect(() => {
-    const trigger = props.trigger
-    if (trigger === null) return
-    const place = () => {
-      const box = trigger.getBoundingClientRect()
-      const view = props.document.defaultView
-      if (view === null) return
-      const width = Math.min(300, view.innerWidth - 24)
-      const height = panel.current?.offsetHeight ?? 180
-      const left = Math.max(12, Math.min(box.right - width, view.innerWidth - width - 12))
-      const top = box.bottom + 6 + height <= view.innerHeight - 12
-        ? box.bottom + 6
-        : Math.max(12, box.top - height - 6)
-      setPosition({ left, top })
-    }
-    place()
-    const view = props.document.defaultView
-    view?.addEventListener('resize', place)
-    props.document.addEventListener('scroll', place, true)
-    return () => {
-      view?.removeEventListener('resize', place)
-      props.document.removeEventListener('scroll', place, true)
-    }
-  }, [props.document, props.trigger])
-
-  const toggle = (id: string) => {
-    const next = chosen.includes(id)
-      ? chosen.filter(entry => entry !== id)
-      : chosen.length >= QUICK_PROVIDERS_MAX ? chosen : [...chosen, id]
-    setChosen(next)
-    props.onChange([...next])
-  }
-
-  return createPortal(
-    <div
-      ref={panel}
-      className="dsc-settings-popover"
-      role="dialog"
-      aria-label={props.zh ? '快捷供应商' : 'Quick providers'}
-      style={position}
-    >
-      <div className="dsc-settings-popover-head">
-        <strong>{props.zh ? '快捷供应商' : 'Quick providers'}</strong>
-        <span>{props.zh ? '显示在一级模型列表' : 'Shown in the primary model level'}</span>
-      </div>
-      {providers.length === 0 && stale.length === 0 ? (
-        <div className="dsc-settings-inline-status">
-          {props.zh ? '当前没有可添加的供应商。' : 'No additional providers are available.'}
-        </div>
-      ) : null}
-      <div className="dsc-settings-provider-list">
-        {providers.map(provider => {
-          const checked = chosen.includes(provider.id)
-          return (
-            <button
-              ref={provider === providers[0] ? firstProvider : undefined}
-              type="button"
-              key={provider.id}
-              className="dsc-settings-provider"
-              role="checkbox"
-              aria-checked={checked}
-              disabled={!checked && chosen.length >= QUICK_PROVIDERS_MAX}
-              onClick={() => toggle(provider.id)}
-            >
-              <span>{modelGroupName(provider.id, provider.name, props.zh)}</span>
-              <span className="dsc-settings-provider-count">{provider.models.length}</span>
-              <span className="dsc-settings-provider-check" aria-hidden="true">{checked ? '✓' : ''}</span>
-            </button>
-          )
-        })}
-        {stale.map(id => (
-          <button type="button" key={id} className="dsc-settings-provider" role="checkbox" aria-checked="true" onClick={() => toggle(id)}>
-            <span>{id}</span>
-            <span className="dsc-settings-provider-count">{props.zh ? '已移除' : 'Removed'}</span>
-            <span className="dsc-settings-provider-check" aria-hidden="true">✓</span>
-          </button>
-        ))}
-      </div>
-    </div>,
-    props.document.body,
-  )
 }
 
 function CustomOrderDialog(props: {
@@ -318,12 +189,9 @@ export function ModelSettings({ port, model, snapshot, document, zh }: {
     model?.getSnapshot ?? (() => EMPTY_MODEL),
   )
   const baseId = useId().replace(/:/g, '')
-  const quickTrigger = useRef<HTMLButtonElement>(null)
-  const [quickOpen, setQuickOpen] = useState(false)
   const [orderOpen, setOrderOpen] = useState(false)
   const orderRows = snapshot.modelOrderRows
   const groups = modelSnapshot.groups
-  const quickCount = snapshot.quickProviders.length
   const chooseOrder = (value: ModelOrder) => {
     void port.write({ modelOrder: value })
     if (value !== MODEL_ORDER_CUSTOM) setOrderOpen(false)
@@ -334,40 +202,19 @@ export function ModelSettings({ port, model, snapshot, document, zh }: {
   }, [model])
 
   const labels = zh ? {
-    descriptions: '模型描述',
     hover: '悬停打开模型菜单',
     rates: '峰谷费率',
-    quick: '快捷供应商',
-    quickNone: '未选择',
-    quickSelected: (count: number) => `已选 ${count} 个`,
     order: '模型排序',
     editOrder: '编辑顺序…',
   } : {
-    descriptions: 'Model descriptions',
     hover: 'Open model menu on hover',
     rates: 'Peak-rate badges',
-    quick: 'Quick providers',
-    quickNone: 'None',
-    quickSelected: (count: number) => `${count} selected`,
     order: 'Model order',
     editOrder: 'Edit order…',
   }
 
   return (
     <div className="dsc-settings-nested" data-dsc-model-settings>
-      <Row
-        id={`${baseId}-descriptions`}
-        label={labels.descriptions}
-        onActivate={() => void port.write({ modelDescriptions: !snapshot.modelDescriptions })}
-      >
-        <Toggle
-          id={`${baseId}-descriptions`}
-          label={labels.descriptions}
-          checked={snapshot.modelDescriptions}
-          onChange={checked => void port.write({ modelDescriptions: checked })}
-        />
-      </Row>
-
       <Row
         id={`${baseId}-hover`}
         label={labels.hover}
@@ -394,20 +241,6 @@ export function ModelSettings({ port, model, snapshot, document, zh }: {
         />
       </Row>
 
-      <Row id={`${baseId}-quick`} label={labels.quick}>
-        <button
-          ref={quickTrigger}
-          type="button"
-          className="dsc-settings-select dsc-settings-select-button"
-          aria-label={labels.quick}
-          aria-haspopup="dialog"
-          aria-expanded={quickOpen}
-          onClick={() => setQuickOpen(value => !value)}
-        >
-          {quickCount === 0 ? labels.quickNone : labels.quickSelected(quickCount)}
-        </button>
-      </Row>
-
       <Row id={`${baseId}-order`} label={labels.order}>
         <div className="dsc-settings-control dsc-settings-order-controls">
           <select
@@ -425,18 +258,6 @@ export function ModelSettings({ port, model, snapshot, document, zh }: {
           ) : null}
         </div>
       </Row>
-
-      {quickOpen ? (
-        <QuickProvidersDialog
-          document={document}
-          trigger={quickTrigger.current}
-          groups={groups}
-          chosen={snapshot.quickProviders}
-          zh={zh}
-          onChange={next => void port.write({ quickProviders: next })}
-          onClose={() => setQuickOpen(false)}
-        />
-      ) : null}
 
       {orderOpen && snapshot.modelOrder === MODEL_ORDER_CUSTOM ? (
         <CustomOrderDialog

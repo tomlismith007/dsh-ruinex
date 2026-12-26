@@ -20,10 +20,12 @@ export const MODEL_ORDER_ROW_MAX = 160
 
 export const DEFAULT_MODEL_SETTINGS = Object.freeze({
   modelHoverOpen: true,
+  /** @deprecated Kept for persisted host config compatibility; all providers now render in one level. */
   quickProviders: [] as readonly string[],
   modelOrder: MODEL_ORDER_ID as ModelOrder,
   modelOrderRows: [] as readonly string[],
-  modelDescriptions: true,
+  /** @deprecated Kept for persisted host config compatibility; model row descriptions were removed. */
+  modelDescriptions: false,
   modelRateBadges: true,
 })
 
@@ -156,8 +158,8 @@ export const FEATURE_TOGGLES = [
     labelZh: '自定义模型选择器',
     group: 'composer',
     subgroup: 'controls',
-    description: 'A model menu with search, provider groups, and an icon fallback.',
-    descriptionZh: '带搜索、供应商分组和图标回退的模型菜单。',
+    description: 'A compact single-level model menu with provider groups, brand marks, and rate readouts.',
+    descriptionZh: '带供应商分组、品牌标识与费率读数的紧凑单层模型菜单。',
   },
   {
     id: 'composer-effort',
@@ -232,9 +234,11 @@ export interface SettingsSnapshot {
   readonly enabled: boolean
   readonly features: Readonly<Record<string, boolean>>
   readonly modelHoverOpen: boolean
+  /** @deprecated Kept for persisted host config compatibility; all providers now render in one level. */
   readonly quickProviders: readonly string[]
   readonly modelOrder: ModelOrder
   readonly modelOrderRows: readonly string[]
+  /** @deprecated Kept for persisted host config compatibility; model row descriptions were removed. */
   readonly modelDescriptions: boolean
   readonly modelRateBadges: boolean
   /** @deprecated Kept for persisted host config compatibility; no longer applied by the settings page. */

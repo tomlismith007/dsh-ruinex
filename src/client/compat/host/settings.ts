@@ -64,7 +64,7 @@ function normalizeSettings(source: unknown): SettingsSnapshot {
       ? value.modelOrder as typeof MODEL_ORDERS[number]
       : DEFAULT_MODEL_SETTINGS.modelOrder,
     modelOrderRows: list(value.modelOrderRows, MODEL_ORDER_ROWS_MAX, MODEL_ORDER_ROW_MAX),
-    modelDescriptions: value.modelDescriptions !== false,
+    modelDescriptions: value.modelDescriptions === true,
     modelRateBadges: value.modelRateBadges !== false,
     accent: typeof value.accent === 'string' && /^#[0-9a-f]{6}$/i.test(value.accent)
       ? value.accent : DEFAULT_APPEARANCE.accent,
