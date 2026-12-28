@@ -515,6 +515,8 @@ test('header-band hides Windows menu at rest, pins brand row to top, and clears 
   assert.doesNotMatch(css, /--ds-transition-duration-slow:\s*220ms;/)
   assert.match(css, /--dsc-band-effective-pad-left:\s*max\(/)
   assert.match(css, /\[class\*="_sidebarCol"\]\s*\{[^}]*padding-top:\s*0\s*!important;/)
+  assert.match(css, /\[class\*="_logoRow"\]\s*\[class\*="_brandIdentity"\]\s*\{[^}]*transform:\s*none;/)
+  assert.match(css, /\[class\*="_logoRow"\]\s*>\s*:is\(span,\s*div\):not\(\[class\*="_brand"\]\)\s*\{[^}]*display:\s*inline-flex;[^}]*line-height:\s*0;/)
   assert.match(css, /\[class\*="_logoRow"\]\s*\[class\*="_toggle"\]\s*\{[^}]*position:\s*static\s*!important;/)
   assert.match(css, /button\[class\*="_newSession"\]\s*\{[^}]*left:\s*48px\s*!important;/)
   assert.doesNotMatch(css, /data-dsc-new-session-reveal/)

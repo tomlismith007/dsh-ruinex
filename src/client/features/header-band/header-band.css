@@ -62,10 +62,39 @@ html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="sidebar"] [class*=
 }
 
 html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_logoRow"] [class*="_brand"] {
+  display: inline-flex;
+  align-items: center;
   margin: 0;
   padding: 0;
   -webkit-app-region: no-drag;
   transition: opacity 150ms cubic-bezier(0.22, 1, 0.36, 1), transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Cancel the host Windows nudge ([data-windows-titlebar] ._brandIdentity {
+   transform: translateY(1px) }) and inline SVG baseline strut so the brand
+   lockup shares the exact y = 20px centerline with the collapse toggle. */
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_logoRow"] [class*="_brandIdentity"] {
+  transform: none;
+}
+
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_logoRow"] :is([data-slot="sidebar.brand.mark"], [data-slot="sidebar.brand.name"]) {
+  display: inline-flex;
+  align-items: center;
+}
+
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_logoRow"] :is([class*="_brandMark"], [class*="_brandName"], [data-slot="sidebar.brand.mark"], [data-slot="sidebar.brand.name"]) > svg {
+  display: block;
+}
+
+/* Normalize the host Tooltip wrapper around _toggle so inline baseline
+   descender space never lifts the 28px toggle off the row centerline. */
+html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="root"] > div:not([data-sidebar-collapsed="true"]) [data-slot="sidebar"] [class*="_logoRow"] > :is(span, div):not([class*="_brand"]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  height: 28px;
+  line-height: 0;
 }
 
 /* Expanded state: return the host sidebar toggle from fixed top-left back into
@@ -74,8 +103,15 @@ html[data-windows-titlebar] body[data-dsh-ruinex] [data-slot="root"] > div:not([
   position: static !important;
   top: auto !important;
   left: auto !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 28px;
   height: 28px;
+  margin: 0;
+  padding: 0;
+  line-height: 0;
+  vertical-align: middle;
   border-radius: 7px;
   color: var(--dsc-muted);
   -webkit-app-region: no-drag !important;
