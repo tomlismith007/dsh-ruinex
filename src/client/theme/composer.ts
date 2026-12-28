@@ -27,6 +27,7 @@ body[data-dsh-ruinex] [data-slot="conversation.input.permission"] button {
    input still share one edge after the host resizes. */
 
 body[data-dsh-ruinex] [data-dsc-composer-root] {
+  position: relative;
   padding-bottom: var(--dsc-composer-bottom-gap);
   container: dsc-composer / inline-size;
 }
@@ -59,17 +60,17 @@ body[data-dsh-ruinex] [data-composer-card] > [class*="_scroll"] {
   transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 
-/* The host renders the attachment rail as the editor's previous sibling inside
-   the same card (the attachments slot outlet is display: contents). Paint one
-   surface behind the rail and the editor, and let each half draw only its own
-   border: two separate boxes cast two shadows at their join and leave a
-   hairline of the page between them. No host node is moved or replaced. */
-body[data-dsh-ruinex] [data-composer-card]:has(> [data-slot="conversation.input.attachments"] > [class*="_rail"]) {
+/* The host renders the attachment rail inside the card, before the editor.
+   composer-layout stamps data-dsc-has-attachments on the card and
+   data-dsc-attachment-rail on the outer grid item so extra slot wrappers or
+   renamed host rail classes still merge into one painted surface without
+   casting a double shadow or leaving a hairline at the join. */
+body[data-dsh-ruinex] [data-composer-card][data-dsc-has-attachments] {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
 
-body[data-dsh-ruinex] [data-composer-card]:has(> [data-slot="conversation.input.attachments"] > [class*="_rail"])::before {
+body[data-dsh-ruinex] [data-composer-card][data-dsc-has-attachments]::before {
   content: "";
   grid-area: 2 / 1 / 4 / 2;
   border-radius: var(--dsc-composer-radius);
@@ -79,16 +80,16 @@ body[data-dsh-ruinex] [data-composer-card]:has(> [data-slot="conversation.input.
 }
 
 /* An optional accessory keeps the first row, outside the painted surface. */
-body[data-dsh-ruinex] [data-composer-card]:has(> [data-slot="conversation.input.attachments"] > [class*="_rail"]) > [class*="_accessory"] {
+body[data-dsh-ruinex] [data-composer-card][data-dsc-has-attachments] > [class*="_accessory"] {
   grid-area: 1 / 1;
 }
 
-body[data-dsh-ruinex] [data-composer-card]:has(> [data-slot="conversation.input.attachments"] > [class*="_rail"]) > [data-slot="conversation.input.attachments"] > [class*="_rail"] {
+body[data-dsh-ruinex] [data-composer-card][data-dsc-has-attachments] [data-dsc-attachment-rail] {
   grid-area: 2 / 1;
   box-sizing: border-box;
   min-width: 0;
   margin: 0;
-  padding: 8px var(--dsc-composer-padding-inline) 6px;
+  padding: 10px var(--dsc-composer-padding-inline) 6px;
   border: 1px solid var(--dsc-composer-border);
   border-bottom: 0;
   border-radius: var(--dsc-composer-radius) var(--dsc-composer-radius) 0 0;
@@ -96,8 +97,24 @@ body[data-dsh-ruinex] [data-composer-card]:has(> [data-slot="conversation.input.
   box-shadow: none;
 }
 
-body[data-dsh-ruinex] [data-composer-card]:has(> [data-slot="conversation.input.attachments"] > [class*="_rail"]) > [class*="_scroll"] {
+/* Neutralize any inner rail's negative bottom margin when wrapped inside an
+   outer grid-item container so it never drops over the editor surface. */
+body[data-dsh-ruinex] [data-composer-card][data-dsc-has-attachments] [data-dsc-attachment-rail] [class*="_rail"] {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+body[data-dsh-ruinex] [data-composer-card][data-dsc-has-attachments] [data-dsc-attachment-rail] [class*="_thumbnail"] {
+  border-radius: 8px;
+}
+
+body[data-dsh-ruinex] [data-composer-card][data-dsc-has-attachments] > [class*="_scroll"] {
   grid-area: 3 / 1;
+  padding-top: 4px;
   border-top: 0;
   border-radius: 0 0 var(--dsc-composer-radius) var(--dsc-composer-radius);
   background: transparent;
@@ -142,7 +159,7 @@ body[data-dsh-ruinex] [data-composer-card]:has([class*="_input"]:focus) > [class
 }
 
 /* With attachments the cap above the editor carries the same focus face. */
-body[data-dsh-ruinex] [data-composer-card]:has([class*="_input"]:focus) > [data-slot="conversation.input.attachments"] > [class*="_rail"] {
+body[data-dsh-ruinex] [data-composer-card][data-dsc-has-attachments]:has([class*="_input"]:focus) [data-dsc-attachment-rail] {
   border-color: var(--dsc-composer-border-focus);
 }
 
@@ -154,7 +171,7 @@ body[data-dsh-ruinex] [data-composer-card][class*="_cardWorkspaceTrigger"] > [cl
   border-style: dashed;
 }
 
-body[data-dsh-ruinex] [data-composer-card][class*="_cardWorkspaceTrigger"] > [data-slot="conversation.input.attachments"] > [class*="_rail"] {
+body[data-dsh-ruinex] [data-composer-card][data-dsc-has-attachments][class*="_cardWorkspaceTrigger"] [data-dsc-attachment-rail] {
   border-style: dashed;
 }
 
@@ -226,6 +243,7 @@ body[data-dsh-ruinex] [data-composer-card] > [class*="_row"] :is(
   [class*="_tools"] > button:not([class*="_primary"]),
   [class*="_modes"] > button,
   [class*="_modes"] > * > button,
+  [class*="_modes"] [data-slot] > span > button,
   [class*="_standardControls"] > * > button,
   [class*="_standardControls"] > button:not([class*="_primary"])
 ) {
@@ -246,6 +264,7 @@ body[data-dsh-ruinex] [data-composer-card] > [class*="_row"] :is(
   [class*="_tools"] > button:not([class*="_primary"]),
   [class*="_modes"] > button,
   [class*="_modes"] > * > button,
+  [class*="_modes"] [data-slot] > span > button,
   [class*="_standardControls"] > * > button,
   [class*="_standardControls"] > button:not([class*="_primary"])
 ):hover {
@@ -257,6 +276,7 @@ body[data-dsh-ruinex] [data-composer-card] > [class*="_row"] :is(
   [class*="_tools"] > button:not([class*="_primary"]),
   [class*="_modes"] > button,
   [class*="_modes"] > * > button,
+  [class*="_modes"] [data-slot] > span > button,
   [class*="_standardControls"] > * > button,
   [class*="_standardControls"] > button:not([class*="_primary"])
 ):disabled {
@@ -375,22 +395,26 @@ body[data-dsh-ruinex] [data-composer-card]:has(button[class*="_primary"] + butto
   right: 60px;
 }
 
-/* Host statistics and context meter sit on the same line as the card controls. */
+/* Host statistics and context meter sit on the same line as the card controls.
+   composer-layout locks the dock to the card's measured horizontal bounds
+   (--dsc-dock-left / --dsc-dock-width) so statistics never drift onto the
+   leading permission chip and the context ring stays anchored to the card's
+   right edge at every width. */
 body[data-dsh-ruinex] [data-composer-dock] {
   position: absolute;
-  left: 50%;
+  left: var(--dsc-dock-left, 50%);
   bottom: var(--dsc-composer-bottom-gap);
   z-index: 2;
   box-sizing: border-box;
   display: flex;
-  width: min(calc(var(--dsh-chat-content-width, 770px) + 32px), calc(100% - 32px));
+  width: var(--dsc-dock-width, min(calc(var(--dsh-chat-content-width, 770px) + 32px), calc(100% - 32px)));
   max-width: none;
   height: var(--dsc-control-row-height);
   margin: 0;
   padding: 0 var(--dsc-dock-right, 180px) 0 var(--dsc-stats-left, 128px);
   align-items: center;
   justify-content: flex-start;
-  gap: 12px;
+  gap: 10px;
   overflow: hidden;
   color: var(--dsc-text-secondary);
   font-family: var(--dsc-font-ui);
@@ -398,10 +422,18 @@ body[data-dsh-ruinex] [data-composer-dock] {
   line-height: 20px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  transform: translateX(-50%);
+  transform: var(--dsc-dock-transform, translateX(-50%));
   pointer-events: none;
   opacity: 0;
   transition: opacity 100ms ease;
+}
+
+body[data-dsh-ruinex] [data-composer-dock][data-dsc-dock-empty] {
+  padding-inline: 0;
+}
+
+body[data-dsh-ruinex] [data-composer-dock] [data-dsc-dock-overflow="true"] {
+  display: none !important;
 }
 
 body[data-dsh-ruinex] [data-dsc-layout-ready] [data-composer-dock] {
@@ -553,17 +585,7 @@ body[data-dsh-ruinex] [data-phase="hero"] [class*="_composerHero"] > :first-chil
   }
 }
 
-@media (max-width: 980px) {
-  body[data-dsh-ruinex] [data-composer-dock] > [data-dsc-dock-item] {
-    display: none;
-  }
-
-  body[data-dsh-ruinex] [data-composer-dock] [data-composer-stat] {
-    display: none !important;
-  }
-}
-
-@container dsc-composer (max-width: 700px) {
+@container dsc-composer (max-width: 460px) {
   body[data-dsh-ruinex] [data-composer-dock] > [data-dsc-dock-item] {
     display: none;
   }
@@ -596,7 +618,7 @@ body[data-dsh-ruinex] [data-phase="hero"] [class*="_composerHero"] > :first-chil
     display: none;
   }
 
-  body[data-dsh-ruinex][data-dsc-context-seat] [data-composer-card] > [class*="_row"] [class*="_trailing"] {
+  body[data-dsh-ruinex] [data-dsc-context-seat] [data-composer-card] > [class*="_row"] [class*="_trailing"] {
     margin-right: 0;
   }
 }

@@ -466,15 +466,16 @@ test('the attachment rail and the editor share one painted surface', () => {
     .map(style => style.textContent ?? '')
     .join('\n')
   // The host puts the attachment rail inside the card, before the editor. The
-  // theme paints one surface behind both; two boxes would each cast a shadow at
-  // their join and show a hairline between them.
+  // layout observer stamps data-dsc-has-attachments and data-dsc-attachment-rail
+  // so extra slot wrappers or renamed host rail classes still merge into one
+  // painted surface without casting a double shadow at their join.
   assert.match(
     css,
-    /\[data-composer-card\]:has\(> \[data-slot="conversation\.input\.attachments"\] > \[class\*="_rail"\]\) \{\s*display: grid;/,
+    /\[data-composer-card\]\[data-dsc-has-attachments\] \{\s*display: grid;/,
   )
   assert.match(
     css,
-    /\[data-composer-card\]:has\(> \[data-slot="conversation\.input\.attachments"\] > \[class\*="_rail"\]\)::before \{\s*content: "";\s*grid-area: 2 \/ 1 \/ 4 \/ 2;/,
+    /\[data-composer-card\]\[data-dsc-has-attachments\]::before \{\s*content: "";\s*grid-area: 2 \/ 1 \/ 4 \/ 2;/,
   )
   const backdrop = css.match(/::before \{[^}]*grid-area: 2 \/ 1 \/ 4 \/ 2;[^}]*\}/)?.[0] ?? ''
   assert.match(backdrop, /background: var\(--dsc-composer-surface\);/)
@@ -484,13 +485,16 @@ test('the attachment rail and the editor share one painted surface', () => {
 
   // The rail draws the top half of the border, the editor the bottom half, and
   // neither paints a surface of its own.
-  const rail = css.match(/\[data-slot="conversation\.input\.attachments"\] > \[class\*="_rail"\] \{[^}]*\}/)?.[0] ?? ''
+  const rail = css.match(/\[data-composer-card\]\[data-dsc-has-attachments\] \[data-dsc-attachment-rail\] \{[^}]*\}/)?.[0] ?? ''
   assert.match(rail, /grid-area: 2 \/ 1;/)
   assert.match(rail, /margin: 0;/)
   assert.match(rail, /border: 1px solid var\(--dsc-composer-border\);/)
   assert.match(rail, /border-bottom: 0;/)
   assert.match(rail, /background: transparent;/)
   assert.match(rail, /box-shadow: none;/)
+  const nestedRail = css.match(/\[data-dsc-attachment-rail\] \[class\*="_rail"\] \{[^}]*\}/)?.[0] ?? ''
+  assert.match(nestedRail, /margin: 0;/)
+  assert.match(nestedRail, /border: 0;/)
   const editor = css.match(/\[class\*="_scroll"\] \{\s*grid-area: 3 \/ 1;[^}]*\}/)?.[0] ?? ''
   assert.match(editor, /border-top: 0;/)
   assert.match(editor, /border-radius: 0 0 var\(--dsc-composer-radius\) var\(--dsc-composer-radius\);/)
@@ -508,12 +512,20 @@ test('the attachment rail and the editor share one painted surface', () => {
   )
   assert.match(
     css,
-    /\[data-composer-card\]:has\(\[class\*="_input"\]:focus\) > \[data-slot="conversation\.input\.attachments"\] > \[class\*="_rail"\] \{\s*border-color: var\(--dsc-composer-border-focus\);/,
+    /\[data-composer-card\]\[data-dsc-has-attachments\]:has\(\[class\*="_input"\]:focus\) \[data-dsc-attachment-rail\] \{\s*border-color: var\(--dsc-composer-border-focus\);/,
   )
   assert.match(
     css,
-    /\[data-composer-card\]\[class\*="_cardWorkspaceTrigger"\] > \[data-slot="conversation\.input\.attachments"\] > \[class\*="_rail"\] \{\s*border-style: dashed;/,
+    /\[data-composer-card\]\[data-dsc-has-attachments\]\[class\*="_cardWorkspaceTrigger"\] \[data-dsc-attachment-rail\] \{\s*border-style: dashed;/,
   )
+
+  // The composer root establishes the positioning block and the dock follows
+  // measured card bounds rather than drifting wider than the card.
+  assert.match(css, /\[data-dsc-composer-root\] \{\s*position: relative;/)
+  assert.match(css, /left: var\(--dsc-dock-left, 50%\);/)
+  assert.match(css, /width: var\(--dsc-dock-width,/)
+  assert.match(css, /\[data-composer-dock\]\[data-dsc-dock-empty\] \{\s*padding-inline: 0;/)
+  assert.match(css, /\[data-composer-dock\] \[data-dsc-dock-overflow="true"\] \{\s*display: none !important;/)
 
   // Without attachments the editor is still the only box that paints.
   const base = css.match(/\[data-composer-card\] > \[class\*="_scroll"\] \{[^}]*\}/)?.[0] ?? ''
