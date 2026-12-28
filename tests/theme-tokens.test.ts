@@ -125,15 +125,25 @@ test('left sidebar mounts Scheme B stylesheet without motion observers and can b
   assert.match(sidebarCss, /\[class\*="_scrollArea"\] \{[^}]*grid-template-rows:\s*0 max-content 0 minmax\(0, 1fr\);[^}]*overflow-y:\s*hidden;/)
   assert.match(
     sidebarCss,
+    /\[class\*="_regionArea"\] \{[^}]*min-height:\s*0;[^}]*height:\s*100%;[^}]*overflow:\s*visible;/,
+  )
+  assert.match(
+    sidebarCss,
     /\[class\*="_regionArea"\] \[class\*="_root"\]:has\(\[class\*="_listArea"\]\) \{[^}]*flex:\s*1 1 0;[^}]*height:\s*100%;[^}]*max-height:\s*100%;[^}]*min-height:\s*0;/,
   )
-  assert.match(sidebarCss, /\[class\*="_listArea"\] \{[^}]*box-sizing:\s*border-box;[^}]*padding-bottom:\s*12px;[^}]*overflow-y:\s*auto;/)
+  assert.match(
+    sidebarCss,
+    /\[class\*="_listArea"\] \{[^}]*box-sizing:\s*border-box;[^}]*margin-left:\s*0;[^}]*margin-right:\s*calc\(2px - var\(--dsh-sidebar-inline-padding\)\);[^}]*padding-left:\s*0;[^}]*padding-right:\s*max\(0px, calc\(var\(--dsh-sidebar-inline-padding\) - var\(--dsh-scrollbar-width, 5px\) - 2px\)\);[^}]*padding-bottom:\s*12px;[^}]*overflow-y:\s*auto;/,
+  )
   assert.match(sidebarCss, /\[class\*="_panelRow"\][^\{]*\{[^}]*height:\s*30px;[^}]*border:\s*0;/)
   assert.match(sidebarCss, /\[class\*="_sectionHeader"\] \{[^}]*position:\s*sticky;[^}]*top:\s*0;[^}]*background:\s*var\(--dsc-sidebar\);/)
-  assert.match(sidebarCss, /\[class\*="_projectRow"\] \{[^}]*height:\s*30px;/)
+  assert.match(sidebarCss, /\[class\*="_projectRow"\] \{[^}]*height:\s*30px;[^}]*border-radius:\s*8px;[^}]*corner-shape:\s*round;/)
   assert.match(sidebarCss, /\[class\*="_projectRow"\] \[class\*="_chevron"\] \{\s*display:\s*none;\s*\}/)
-  assert.match(sidebarCss, /\[class\*="_groupSection"\] \[class\*="_sessionRow"\]::before \{[^}]*width:\s*1px;[^}]*background:\s*var\(--dsc-hairline\);/)
-  assert.match(sidebarCss, /\[class\*="_sessionRow"\]\[class\*="_selected"\]::after \{[^}]*width:\s*2px;[^}]*background:\s*var\(--dsc-accent\);/)
+  assert.doesNotMatch(sidebarCss, /\[class\*="_groupSection"\] \[class\*="_sessionRow"\]::before/)
+  assert.match(sidebarCss, /\[class\*="_sessionRow"\] \{[^}]*padding-inline-start:\s*calc\(8px \+ var\(--dsh-workspace-indent, 0px\)\);[^}]*border-radius:\s*8px;[^}]*corner-shape:\s*round;/)
+  assert.match(sidebarCss, /\[class\*="_sessionRow"\] \[class\*="_title"\] \{[^}]*margin-inline:\s*8px 6px;/)
+  assert.doesNotMatch(sidebarCss, /\[class\*="_sessionRow"\] > \[class\*="_slot"\]/)
+  assert.match(sidebarCss, /\[class\*="_sessionRow"\]\[class\*="_selected"\]:not\(\[class\*="_dropAfter"\]\)::after \{[^}]*left:\s*2px;[^}]*width:\s*2px;[^}]*height:\s*14px;[^}]*border-radius:\s*999px;[^}]*corner-shape:\s*round;[^}]*background:\s*var\(--dsc-accent\);/)
   assert.doesNotMatch(sidebarCss, /@keyframes dsc-card-reveal-left/)
 
   const frame = document.querySelector<HTMLElement>('#frame')

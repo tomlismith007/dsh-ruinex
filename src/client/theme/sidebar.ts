@@ -77,6 +77,7 @@ body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_colla
   padding: 0 10px 0 7px;
   border: 1px solid var(--dsc-btn-border);
   border-radius: 8px;
+  corner-shape: round;
   background: var(--dsc-btn-surface);
   color: var(--dsc-text);
   box-shadow: var(--dsc-btn-shadow);
@@ -131,7 +132,7 @@ body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_colla
   min-height: 0;
   height: 100%;
   padding-inline: 0;
-  overflow: hidden;
+  overflow: visible;
 }
 
 body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_regionArea"] [class*="_root"]:has([class*="_listArea"]) {
@@ -141,13 +142,24 @@ body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_colla
   min-height: 0;
 }
 
+/* Keep the host's negative right margin so the 5px scrollbar lives in Track 3
+   of _scrollArea without indenting rows, and restore the matching right inset
+   so session-row right corners land flush with the content column edge. */
 body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_listArea"] {
   box-sizing: border-box;
   min-height: 0;
-  padding-inline: 0;
+  margin-left: 0;
+  margin-right: calc(2px - var(--dsh-sidebar-inline-padding));
+  padding-left: 0;
+  padding-right: max(0px, calc(var(--dsh-sidebar-inline-padding) - var(--dsh-scrollbar-width, 5px) - 2px));
   padding-bottom: 12px;
   overflow-x: hidden;
   overflow-y: auto;
+}
+
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_listArea"] :is([class$="_list"], [class*="_list "]) {
+  margin-left: 0;
+  padding-left: 0;
 }
 
 body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_treeBody"] {
@@ -180,6 +192,7 @@ body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_colla
   padding: 0;
   border: 0;
   border-radius: 8px;
+  corner-shape: round;
   transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -205,6 +218,7 @@ body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_colla
   padding: 0 8px;
   border: 0;
   border-radius: 8px;
+  corner-shape: round;
   color: var(--dsc-text-secondary);
   font-size: 13px;
   font-weight: 400;
@@ -319,6 +333,7 @@ body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_colla
   margin: 0;
   padding: 0;
   border-radius: 6px;
+  corner-shape: round;
   color: var(--dsc-muted);
   line-height: 0;
   vertical-align: middle;
@@ -336,7 +351,7 @@ body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_colla
 }
 
 /* Workspace groups: 30px folders aligned to the same 8px icon axis + tight 2px
-   row rhythm so the centered 1px vertical hierarchy guide renders unbroken. */
+   row rhythm. */
 body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_groupSection"] {
   position: relative;
   display: flex;
@@ -362,6 +377,7 @@ body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_colla
   padding-inline-start: calc(8px + var(--dsh-workspace-indent, 0px));
   gap: 8px;
   border-radius: 8px;
+  corner-shape: round;
   color: var(--dsc-text);
   transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -397,6 +413,10 @@ body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_colla
   letter-spacing: 0;
 }
 
+/* Session rows (Scheme A): keep the host's native left 16px status slot
+   aligned under the folder icon, align titles on the 32px axis (8px padding +
+   16px slot + 8px gap), and place the 2px DeepSeek blue active bar at the
+   leading edge of the row pill (left: 2px) with no vertical tree guide. */
 body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_sessionRow"] {
   position: relative;
   box-sizing: border-box;
@@ -406,21 +426,9 @@ body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_colla
   padding: 0 8px;
   padding-inline-start: calc(8px + var(--dsh-workspace-indent, 0px));
   border-radius: 8px;
+  corner-shape: round;
   color: var(--dsc-text-secondary);
   transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-/* 1px vertical hierarchy guide centered under the 16px folder icon (8px + 8px).
-   With 2px row gap, top/bottom -1px joins adjacent segments into one unbroken line. */
-body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_groupSection"] [class*="_sessionRow"]::before {
-  content: "";
-  position: absolute;
-  top: -1px;
-  bottom: -1px;
-  left: calc(15.5px + var(--dsh-workspace-indent, 0px));
-  width: 1px;
-  background: var(--dsc-hairline);
-  pointer-events: none;
 }
 
 body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_sessionRow"]:hover {
@@ -429,6 +437,7 @@ body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_colla
 }
 
 body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_sessionRow"] [class*="_title"] {
+  margin-inline: 8px 6px;
   font-size: 13px;
   font-weight: 400;
   line-height: 20px;
@@ -441,8 +450,8 @@ body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_colla
   color: var(--dsc-muted);
 }
 
-/* Active session: neutral step + signature 2px DeepSeek blue vertical anchor
-   centered directly over the 1px hierarchy guide. */
+/* Active session: neutral step + signature 2px DeepSeek blue anchor bar at the
+   leading edge of the row pill (left: 2px), clear of the native status slot. */
 body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_sessionRow"][class*="_selected"] {
   background: var(--dsc-selected);
   color: var(--dsc-text);
@@ -452,14 +461,15 @@ body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_colla
   font-weight: 500;
 }
 
-body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_sessionRow"][class*="_selected"]::after {
+body[data-dsh-ruinex] [data-slot="sidebar"] [class*="_root"]:not([class*="_collapsed"]) [class*="_sessionRow"][class*="_selected"]:not([class*="_dropAfter"])::after {
   content: "";
   position: absolute;
-  left: calc(15px + var(--dsh-workspace-indent, 0px));
+  left: 2px;
   top: 50%;
   width: 2px;
   height: 14px;
   border-radius: 999px;
+  corner-shape: round;
   background: var(--dsc-accent);
   transform: translateY(-50%);
   pointer-events: none;
@@ -793,6 +803,7 @@ html[data-windows-titlebar] body[data-dsh-ruinex][data-dsc-sidebar-rail="true"] 
   width: 2px;
   height: 14px;
   border-radius: 999px;
+  corner-shape: round;
   background: var(--dsc-accent);
   transform: translateY(-50%);
   pointer-events: none;
