@@ -39,11 +39,11 @@ dsh plugin --profile desktop add "D:/dsh-ruinex"
 
 > **从 `dsh-deepclaude` 迁移（破坏性更名）**：插件包名、Cordis 配置 ID（`ui-skin-deepclaude` → `ui-skin-ruinex`）及本机草稿库（`dsh-ruinex.composer-memory`）已切换。旧用户请先完全退出 DSH Desktop，执行 `dsh plugin --profile desktop remove dsh-deepclaude`，再执行 `dsh plugin --profile desktop add dsh-ruinex` 并重新确认插件设置；用量与峰谷费率缓存会在 `cache/dsh-ruinex/` 下自动重建。
 
-包通过 DSH 模块加载器暴露 `lib/client.js`，并在 `cordis.patch.yml` 中声明 bundle patch；`package.json` 声明 `engines.dsh` 为 `>=0.2.1-rc.5 <0.4.0-0`。客户端 fiber 仅静态注入 `slots`、`theme`、`locale` 三项必需服务，其余宿主服务按需惰性解析并在缺失时回退至宿主原生表面。
+包通过 DSH 模块加载器暴露 `lib/client.js`，并在 `cordis.patch.yml` 中声明 bundle patch；`package.json` 声明 `engines.dsh` 为 `>=0.2.1-rc.5 <0.5.0-0`。客户端 fiber 仅静态注入 `slots`、`theme`、`locale` 三项必需服务，其余宿主服务按需惰性解析并在缺失时回退至宿主原生表面。
 
 ## 兼容性
 
-- **平台**：面向 Windows 桌面端 DSH Desktop（`0.2.x` / `0.3.x`）；macOS 尽力支持；DSH Web 不在支持范围内。
+- **平台**：面向 Windows 桌面端 DSH Desktop（`0.2.x` / `0.3.x` / `0.4.x`）；macOS 尽力支持；DSH Web 不在支持范围内。
 - **第三方插件**：与 `dsh-better-sidebar`、`dsh-context`、`dshmarket`、`billion-context` 等使用公开插槽/端口的插件共存。主题不注册标签页、文件查看器或 `urlTarget`，不替换宿主 DOM；不支持会直接替换宿主 DOM 或抢占同一单占插槽的插件。
 
 ## 单独组合功能（可选）
